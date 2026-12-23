@@ -112,6 +112,7 @@ export { useContextMenu } from "./overlay/menu/useContextMenu";
 export { default as Overlay } from "./overlay/Overlay";
 export { default as Popover } from "./overlay/Popover";
 export { default as Tooltip } from "./overlay/Tooltip";
+export { default as TruncatedText } from "./overlay/TruncatedText";
 export { pageIdle } from "./pageIdle";
 export { default as PaneDivider } from "./panes/PaneDivider";
 export {

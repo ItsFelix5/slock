@@ -1,10 +1,13 @@
+import { defined, errorMessage } from "@slock/core";
 import { service } from "@slock/core/solid";
 import { defineMutation } from "@slock/plugins/query/client/api";
+import { uploadFilesForEdit } from "@slock/plugins/slack/client/api";
 import type { ProfileFieldDef, User, UserId } from "@slock/types";
 import { createEffect, createMemo, createStore, untrack } from "solid-js";
 import { selfInputSeed } from "./selfInputSeed";
 import { mergeMissingProfileFieldValues } from "./userProfileFieldValues";
 
+const feedback = service("feedback");
 const usersStore = service("users");
 
 export type ProfileInputKey =
@@ -33,10 +36,17 @@ const REQUIRED_SELF_FIELDS: ReadonlySet<keyof typeof SELF_FIELD_UPDATES> = new S
   "fullName",
 ]);
 
-const fieldSave = defineMutation<{ field: string; update: ProfileUpdate }, boolean>({
+const fieldSave = defineMutation<
+  { field: string; update: () => ProfileUpdate | Promise<ProfileUpdate> },
+  boolean
+>({
   key: ({ field }) => field,
   mode: "single",
-  run: ({ update }) => usersStore.updateMyProfile(update),
+  onError: (error) => {
+    console.error("Failed to save profile field", error);
+    feedback.flash("me", errorMessage(error, "Couldn't save that."), "error");
+  },
+  run: async ({ update }) => usersStore.updateMyProfile(await update()),
 });
 
 function currentValue(user: User | undefined, key: keyof typeof SELF_FIELD_UPDATES): string {
@@ -110,7 +120,7 @@ export function createProfileForm(deps: {
     const value = inputs[key].trim();
     if (!value && REQUIRED_SELF_FIELDS.has(key)) return;
     if (value === currentValue(deps.user(), key)) return;
-    return fieldSave.run({ field: key, update: SELF_FIELD_UPDATES[key](value) });
+    return fieldSave.run({ field: key, update: () => SELF_FIELD_UPDATES[key](value) });
   }
 
   function commitNickname() {
@@ -130,7 +140,17 @@ export function createProfileForm(deps: {
     if (value === current) return;
     return fieldSave.run({
       field: `custom:${id}`,
-      update: { customFields: { [id]: value } },
+      update: () => ({ customFields: { [id]: value } }),
+    });
+  }
+
+  function uploadCustomField(id: string, file: File) {
+    return fieldSave.run({
+      field: `custom:${id}`,
+      update: async () => {
+        const [uploaded] = await uploadFilesForEdit([{ file }]);
+        return { customFields: { [id]: defined(uploaded).id } };
+      },
     });
   }
 
@@ -159,6 +179,7 @@ export function createProfileForm(deps: {
     setCustomValue,
     setInput,
     togglePresence,
+    uploadCustomField,
   };
 }
 

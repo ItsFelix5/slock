@@ -2,6 +2,5 @@
   "id": "ping-warning",
   "category": "Write",
   "name": "Thread pinggroup warning",
-  "requires": ["messages", "usergroups"],
-  "boot": true
+  "requires": ["messages", "usergroups"]
 }

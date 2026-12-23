@@ -143,10 +143,12 @@ function isUpsert(value: unknown): value is CanvasUpsert {
 
 export function parseCanvasEdit(payload: unknown): CanvasEdit | null {
   if (!isRecord(payload)) return null;
-  const { controls, deleted, title, upserts } = payload;
+  // Tabs loaded before edits carried a base still send none, and must keep saving.
+  const { base = [], controls, deleted, title, upserts } = payload;
+  if (!(Array.isArray(base) && base.every(isCanvasNode))) return null;
   if (!(Array.isArray(controls) && controls.every(isCanvasControl))) return null;
   if (!(Array.isArray(deleted) && deleted.every(isString))) return null;
   if (!(Array.isArray(upserts) && upserts.every(isUpsert))) return null;
   if (title !== null && !isString(title)) return null;
-  return { controls, deleted, title, upserts };
+  return { base, controls, deleted, title, upserts };
 }

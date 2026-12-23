@@ -1,20 +1,20 @@
 import { createQueue } from "@slock/core";
 import { service } from "@slock/core/solid";
-import { defineMutation, defineQuery } from "@slock/plugins/query/client/api";
+import { defineMutation, defineQuery, isNullArg } from "@slock/plugins/query/client/api";
 import type { Overlay, Transaction } from "@slock/resource";
-import type { ChannelId, ChannelSection, UserPrefs } from "@slock/types";
+import type { ChannelId, ChannelSection, SectionSort, UserPrefs } from "@slock/types";
 import { createMemo } from "solid-js";
 import {
   moveChannelBetweenSections,
   reorderSections,
   setSectionCollapsedPreference,
   setSectionSidebarPreference,
+  setSectionSortPreference,
 } from "../api/sectionMutations";
 import { setChannelSectionsPreference } from "../requests/channels";
 import {
   createSection,
   deleteSection,
-  fetchFreshSections,
   fetchSections,
   renameSection,
   reorderSection,
@@ -43,14 +43,14 @@ export function createChannelSections(deps: {
   userPrefs: () => UserPrefs | undefined;
   overlayUserPrefs: (change: (current: UserPrefs) => UserPrefs) => Overlay;
 }) {
-  let sectionsLoaded = false;
   const sectionsQuery = defineQuery<null, ChannelSection[]>({
-    load: (_, { signal }) => {
-      const load = sectionsLoaded ? fetchFreshSections : fetchSections;
-      sectionsLoaded = true;
-      return load(signal);
-    },
+    load: (_, { signal }) => fetchSections(signal),
     name: "channelSections",
+    persist: {
+      isArg: isNullArg,
+      isData: (value): value is ChannelSection[] => Array.isArray(value),
+      version: 1,
+    },
   });
   const rawSections = sectionsQuery.state(() => null);
   const refreshSections = () => sectionsQuery.refresh(null).catch(() => undefined);
@@ -78,16 +78,13 @@ export function createChannelSections(deps: {
       moveChannelBetweenSections(list, channelId, sectionId),
     );
 
-  const structure = defineMutation<() => Promise<void>>({ mode: "single", run: (job) => job() });
+  const structure = defineMutation<() => Promise<void>>({ mode: "queue", run: (job) => job() });
   const isSectionStructurePending = () => structure.pending();
 
-  async function changeStructure<T>(job: () => Promise<T>): Promise<T | undefined> {
-    let result: T | undefined;
-    await structure.run(async () => {
-      result = await job();
+  const changeStructure = <T>(job: () => Promise<T>) =>
+    new Promise<T>((resolve, reject) => {
+      void structure.run(() => job().then(resolve, reject));
     });
-    return result;
-  }
 
   const edit = defineMutation<SectionEdit>({
     onError: (error, { failure, key }) => {
@@ -95,21 +92,19 @@ export function createChannelSections(deps: {
       feedback.flash(key, failure, "error");
     },
     optimistic: ({ optimistic }, transaction) => optimistic?.(transaction),
-    run: async ({ request }) => {
-      await request();
-      await refreshSections();
-    },
+    run: ({ request }) =>
+      changeStructure(async () => {
+        await request();
+        await refreshSections();
+      }),
   });
-
-  const editStructure = async (change: SectionEdit) =>
-    (await changeStructure(() => edit.run(change))) ?? false;
 
   async function createChannelSection(
     name: string,
     feedbackKey = name,
   ): Promise<CreatedSection | null> {
     let created: CreatedSection | undefined;
-    await editStructure({
+    await edit.run({
       failure: "Failed to create section.",
       key: feedbackKey,
       request: async () => {
@@ -120,14 +115,14 @@ export function createChannelSections(deps: {
   }
 
   const renameChannelSection = (sectionId: string, name: string) =>
-    editStructure({
+    edit.run({
       failure: "Failed to rename section.",
       key: sectionId,
       request: () => renameSection(sectionId, name),
     });
 
   const deleteChannelSection = (sectionId: string) =>
-    editStructure({
+    edit.run({
       failure: "Failed to delete section.",
       key: sectionId,
       request: () => deleteSection(sectionId),
@@ -136,7 +131,7 @@ export function createChannelSections(deps: {
   function reorderChannelSection(sectionId: string, nextSectionId: string | null) {
     if (!reorderSections(rawSections().data ?? [], sectionId, nextSectionId))
       return Promise.resolve(false);
-    return editStructure({
+    return edit.run({
       failure: "Failed to reorder section.",
       key: sectionId,
       optimistic: (transaction) =>
@@ -210,6 +205,18 @@ export function createChannelSections(deps: {
     void setChannelSectionSidebar(sectionId, section.sidebar === "all" ? "hid" : "all");
   }
 
+  function setChannelSectionSort(sectionId: string, sort: SectionSort) {
+    const prefs = deps.userPrefs();
+    if (!prefs) return Promise.resolve(false);
+    return preference.run({
+      change: (current) => setSectionSortPreference(current, sectionId, sort),
+      failure: "Failed to update section sort.",
+      key: `sort:${sectionId}`,
+      prefs,
+      sectionId,
+    });
+  }
+
   const collapsedIds = createMemo(() => {
     const sectionCollapsed = deps.userPrefs()?.sectionCollapsed ?? {};
     return new Set(Object.keys(sectionCollapsed).filter((id) => sectionCollapsed[id]));
@@ -240,6 +247,7 @@ export function createChannelSections(deps: {
       reorderChannelSection,
       retrySections: refreshSections,
       setChannelSectionSidebar,
+      setChannelSectionSort,
       sections,
       sectionsError: () => (rawSections().data ? undefined : rawSections().error),
       sectionsLoading: () => rawSections().data === undefined && rawSections().error === undefined,

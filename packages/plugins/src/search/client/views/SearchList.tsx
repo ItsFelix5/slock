@@ -9,7 +9,7 @@ import {
 } from "@slock/ui";
 import { createEffect, For, Show } from "solid-js";
 import type { SearchSession } from "../engine/session";
-import { SORT_MODES, type SortMode } from "../searchQuery";
+import { isFileScope, SORT_MODES, type SortMode } from "../searchQuery";
 import ResultRow from "./rows/ResultRow";
 
 const HIGHLIGHT = "search-match";
@@ -39,8 +39,10 @@ export default function SearchList(props: {
 }) {
   let list: HTMLDivElement | undefined;
   const request = () => props.session.typed();
-  const sortable = () =>
-    !!request().query && ["messages", "files", "canvases", "lists"].includes(request().scope);
+  const sortable = () => {
+    const { query, scope } = request();
+    return !!query && (scope === "messages" || isFileScope(scope));
+  };
   const history = () => request().scope === "messages" && !request().query;
   const status = () => {
     if (props.session.rows().length > 0 || !request().query) return "";

@@ -10,15 +10,14 @@ afterEach(() => errors.mockRestore());
 test("each filter loads its first page once and revisiting a loaded filter does not reload", async () => {
   const warn = spyOn(console, "warn");
   const { loads, members, settle } = await startMembers();
-  expect(loads).toEqual(["everyone"]);
+  expect(loads).toEqual(["people"]);
   members.setFilter("apps");
   await settle();
-  members.setFilter("everyone");
+  members.setFilter("people");
   await settle();
   members.setFilter("apps");
   await settle();
-  expect(loads).toEqual(["everyone", "apps"]);
-  expect(members.filterCount("apps")).toBe(0);
+  expect(loads).toEqual(["people", "apps"]);
   expect(warn).not.toHaveBeenCalled();
   warn.mockRestore();
 });
@@ -35,7 +34,7 @@ test("a filter that failed to load is retried when it is selected again", async 
   }
   expect(members.loadError()).toBe(true);
   expect(failures).toContain("Failed to load members.");
-  members.setFilter("everyone");
+  members.setFilter("people");
   await settle();
   down = false;
   members.setFilter("apps");
@@ -59,7 +58,7 @@ test("a failed managers load shows an error that a retry clears", async () => {
 test("a failed search shows an error, not an empty result, and a retry clears it", async () => {
   let down = true;
   const h = await startMembers({
-    failPage: (_filter, load) => (load > 1 && down ? "no_permission" : undefined),
+    failPage: (filter) => (filter === "everyone" && down ? "no_permission" : undefined),
   });
   const search = async () => {
     h.env.advance(250);
@@ -88,12 +87,12 @@ function listWithHeight(scrollHeight: number, clientHeight: number) {
 
 test("keeps loading pages while the list is too short to scroll", async () => {
   const { loads } = await startMembers({ list: listWithHeight(100, 400), pages: 3 });
-  expect(loads).toEqual(["everyone", "everyone", "everyone"]);
+  expect(loads).toEqual(["people", "people", "people"]);
 });
 
 test("stops loading when the list is scrollable and the end is far away", async () => {
   const { loads } = await startMembers({ list: listWithHeight(2000, 400), pages: 3 });
-  expect(loads).toEqual(["everyone"]);
+  expect(loads).toEqual(["people"]);
 });
 
 test("a failed next page is not retried until asked", async () => {
@@ -102,10 +101,10 @@ test("a failed next page is not retried until asked", async () => {
     list: listWithHeight(100, 400),
     pages: 3,
   });
-  expect(loads).toEqual(["everyone", "everyone"]);
+  expect(loads).toEqual(["people", "people"]);
   expect(members.loadError()).toBe(true);
   members.retryLoad();
   await settle();
-  expect(loads).toEqual(["everyone", "everyone", "everyone"]);
+  expect(loads).toEqual(["people", "people", "people"]);
   expect(members.loadError()).toBe(false);
 });

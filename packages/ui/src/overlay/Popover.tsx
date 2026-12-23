@@ -31,7 +31,7 @@ export default function Popover(props: PopoverProps) {
         align={props.align ?? "start"}
         anchor={() => rootRef}
         class={`popover surface-popover ${props.panelClass || ""}`}
-        onScroll={props.onClose}
+        onAnchorLost={props.onClose}
         open={props.open}
         panelRef={(element) => {
           panelRef = element;

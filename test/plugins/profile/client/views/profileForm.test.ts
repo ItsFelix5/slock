@@ -79,3 +79,15 @@ test("loaded custom fields fill only the values that are still missing", async (
   flush();
   expect({ ...form.customValues }).toEqual({ Xf1: "blue", Xf2: "typed" });
 });
+
+test("a protected title is locked and an ordinary one is not", async () => {
+  const { form, setFieldDefs } = await start();
+  expect(form.isLocked("title")).toBe(false);
+  setFieldDefs([{ fieldName: "title", id: "Xt", label: "Title" }]);
+  flush();
+  expect(form.isLocked("title")).toBe(false);
+  setFieldDefs([{ fieldName: "title", id: "Xt", label: "Title", readOnly: true }]);
+  flush();
+  expect(form.isLocked("title")).toBe(true);
+  expect(form.isLocked("pronouns")).toBe(false);
+});

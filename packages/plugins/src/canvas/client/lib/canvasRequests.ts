@@ -19,7 +19,7 @@ import type {
 } from "@slock/types";
 import { type CanvasMeta, readCanvas, readCanvasVersion } from "../../protocol/api";
 import type { CanvasDocModel } from "./canvasDelta";
-import { CanvasEditError } from "./canvasSync";
+import { CanvasEditError } from "./canvasSaveError";
 
 const env = service("env");
 

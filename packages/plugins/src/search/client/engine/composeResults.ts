@@ -1,6 +1,6 @@
 import { isCanvasFile } from "@slock/plugins/files/client/api/fileSummary";
 import type { SlackFile } from "@slock/types";
-import type { Scope, SearchRequest } from "../searchQuery";
+import { hasMessageOnlyFilter, parseTokens, type Scope, type SearchRequest } from "../searchQuery";
 import { jumpRows, recentRows } from "./localRows";
 import { fileRow, messageRow, type SearchRow } from "./rows";
 import type { SearchSources, Source } from "./sources";
@@ -22,16 +22,25 @@ function ofKind(scope: Scope, files: SlackFile[]): SlackFile[] {
 }
 
 function composeAll(request: SearchRequest, sources: SearchSources): Composition {
-  const { channels, titles, users } = sources;
+  const { channels, files, titles, users } = sources;
   const { jumpOnly, query, term } = request;
   if (!query) return { rows: recentRows, sources: [] };
   const jumps = () => jumpRows(term, channels.data() ?? [], users.data() ?? []);
   if (jumpOnly) return { rows: () => jumps().slice(0, LIST_LIMIT), sources: [users, channels] };
+  const messages: SearchRow = { id: "messages", kind: "messages", query };
+  if (hasMessageOnlyFilter(query)) return { rows: () => [messages], sources: [] };
+  if (parseTokens(query).length > 0) {
+    return {
+      paged: files,
+      rows: () => [messages, ...(files.data()?.items ?? []).map(fileRow)],
+      sources: [files],
+    };
+  }
   return {
     rows: () => [
-      { id: "messages", kind: "messages", query },
       ...jumps().slice(0, JUMP_LIMIT),
       ...(titles.data() ?? []).slice(0, TITLE_LIMIT).map(fileRow),
+      messages,
     ],
     sources: [users, channels, titles],
   };

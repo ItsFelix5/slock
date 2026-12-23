@@ -30,7 +30,7 @@ export default function FileDetailModal(props: { file: SlackFile; onClose: () =>
                 <IconButton
                   icon={copied() ? "check" : "link"}
                   iconSize={14}
-                  label="Copy link"
+                  aria-label="Copy link"
                   onClick={() => void copy(link(), "link")}
                   size="sm"
                 />

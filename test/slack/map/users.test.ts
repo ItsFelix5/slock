@@ -47,6 +47,26 @@ describe("mapUser", () => {
     expect(mapUser({ id: "USLACKBOT" }).avatarUrl).toContain("slackbot");
   });
 
+  test("maps deactivated, external and team", () => {
+    expect(
+      mapUser({
+        deleted: true,
+        id: "U1",
+        is_stranger: true,
+        profile: { team: "E1" },
+        team_id: "T1",
+      }),
+    ).toMatchObject({ deactivated: true, isExternal: true, teamId: "E1" });
+    expect(mapUser({ id: "U1", team_id: "T1" }).teamId).toBe("T1");
+    expect(mapUser({ id: "U1", name: "rauchg" }).username).toBe("rauchg");
+    expect(mapUser({ id: "B1", is_bot: true, name: "bot" }).username).toBeUndefined();
+    expect(mapUser({ id: "U1" })).toMatchObject({
+      deactivated: undefined,
+      isExternal: undefined,
+      teamId: undefined,
+    });
+  });
+
   test("owners are also admins", () => {
     expect(mapUser({ id: "U1", is_owner: true })).toMatchObject({
       isWorkspaceAdmin: true,

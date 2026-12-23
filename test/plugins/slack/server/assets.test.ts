@@ -83,13 +83,20 @@ describe("safeTypeHeaders", () => {
     });
   });
 
-  test("HTML and SVG are served as plain text, never as a page", () => {
+  test("HTML is served as plain text, never as a page", () => {
     const asText = {
       "content-type": "text/plain; charset=utf-8",
       "x-content-type-options": "nosniff",
     };
     expect(safeTypeHeaders("text/html")).toEqual(asText);
-    expect(safeTypeHeaders("image/svg+xml")).toEqual(asText);
+  });
+
+  test("SVG renders as an image but is sandboxed when opened directly", () => {
+    expect(safeTypeHeaders("image/svg+xml")).toEqual({
+      "content-security-policy": "sandbox",
+      "content-type": "image/svg+xml",
+      "x-content-type-options": "nosniff",
+    });
   });
 
   test("anything unknown is forced to download", () => {

@@ -15,7 +15,7 @@ export default function AppHomeButton(props: MessageHeaderProps) {
         active={isOpen()}
         class="channel-header-btn"
         icon={isOpen() ? "home-filled" : "home"}
-        label="Home"
+        aria-label="Home"
         onClick={() => (isOpen() ? appHome.closeHome() : appHome.openHome(props.id))}
       />
     </Show>

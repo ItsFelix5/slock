@@ -1,0 +1,21 @@
+.emoji-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  align-items: center;
+}
+
+.emoji-preview-img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+
+.emoji-preview-glyph {
+  font-size: 56px;
+  line-height: 64px;
+}
+
+.emoji-preview-caption {
+  text-align: center;
+}

@@ -25,6 +25,8 @@ interface QueryPersistence<Arg, T> {
   version: number;
 }
 
+export const isNullArg = (value: unknown): value is null => value === null;
+
 export interface QueryDefinition<Arg, T> {
   gcMs?: number;
   retry?: RetryPolicy;

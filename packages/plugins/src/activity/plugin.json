@@ -1,6 +1,6 @@
 {
   "id": "activity",
-  "category": "Read and catch up",
+  "category": "Core",
   "name": "Activity",
   "requires": [
     "bootstrap",

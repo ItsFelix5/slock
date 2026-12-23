@@ -2,6 +2,5 @@
   "id": "orpheus",
   "category": "Extras",
   "name": "Haiku detector",
-  "requires": ["query"],
-  "boot": true
+  "requires": ["query"]
 }

@@ -13,6 +13,7 @@ export const counts = defineQuery<null, CountsReply>({
   },
   maxAgeMs: 0,
   name: "counts",
+  revalidates: false,
 });
 
 export function fetchCounts(): Promise<CountsReply> {

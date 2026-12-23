@@ -1,6 +1,7 @@
 import type { BlockKitResolver } from "@slock/blockkit";
 import type { PaneContentOf } from "@slock/plugins/shell/client/api/types";
-import type { Attachment, ChannelId, Message, Ts, User, UserId } from "@slock/types";
+import type { Attachment, Block, ChannelId, Message, Ts, User, UserId } from "@slock/types";
+import type { IconName } from "@slock/ui";
 import type { JSX } from "@solidjs/web";
 import type { Accessor, Component } from "solid-js";
 import type { createMessageFocusRegistry } from "./api/messageFocus";
@@ -18,6 +19,8 @@ export type MessageBadgeProps = {
   showBroadcast: boolean;
 };
 
+export type MessageAuthorBadgeProps = Pick<MessageBadgeProps, "channelId" | "message">;
+
 export type MessageBodyProps = {
   msg: Message;
   channelId: ChannelId;
@@ -29,25 +32,40 @@ export type MessageBodyProps = {
 
 export type MessageFooterProps = { channelId: ChannelId; threadTs?: Ts };
 
-export type MessageMenuProps = {
-  channelId: ChannelId;
-  msg: Message;
-  threadTs?: Ts;
-  close(): void;
-  edit(): void;
-};
-
-export type MessageBarProps = {
+export type MessageActionProps = {
   channelId: ChannelId;
   msg: Message;
   threadTs?: Ts;
   onOpenThread?: (ts: Ts, options?: { pinned?: boolean }) => void;
   onReplyLink?: (msg: Message) => void;
   onEditRequest: () => void;
+};
+
+export type MessageMenuProps = MessageActionProps & { close(): void };
+
+export type MessageBarProps = MessageActionProps & {
   rowFocused: () => boolean;
   reactionPickerTs: () => Ts | null;
   onToggleReactionPicker: (ts: Ts) => void;
 };
+
+export type MessageSurface = "bar" | "menu" | "tile";
+
+export type MessageAction = {
+  id: string;
+  label: string;
+  icon: IconName;
+  show: MessageSurface[];
+  bar?: Component<MessageBarProps>;
+  menu?: Component<MessageMenuProps>;
+  tile?: Component<MessageMenuProps>;
+};
+
+export type MessageLayout = (
+  surface: MessageSurface,
+  channelId: ChannelId,
+  actions: MessageAction[],
+) => MessageAction[];
 
 type MessageDeletedHook = (channelId: ChannelId, ts: Ts) => void;
 
@@ -56,6 +74,8 @@ type MessagePatchHook = (current: Message, patch: Partial<Message>) => Partial<M
 export type MessageEditedProps = { msg: Message };
 
 type MessageQuote = (msg: Message, channelId: ChannelId) => JSX.Element | undefined;
+
+type MessageSystem = (msg: Message, channelId: ChannelId) => JSX.Element | undefined;
 
 type MessageAuthorProps = {
   userId: Accessor<UserId | undefined>;
@@ -102,12 +122,16 @@ declare module "@slock/core/types" {
     "messages.intro": Component<MessageHeaderProps>;
     "messages.titleOpen": (view: MessageHeaderProps) => void;
     "messages.author": MessageAuthorClass;
+    "messages.authorBadge": Component<MessageAuthorBadgeProps>;
     "messages.badge": Component<MessageBadgeProps>;
+    "messages.hiddenTail": (msg: Message, blocks: Block[]) => number;
     "messages.footer": Component<MessageFooterProps>;
     "messages.body": Component<MessageBodyProps>;
-    "messages.bar": Component<MessageBarProps>;
-    "messages.menu": Component<MessageMenuProps>;
+    "messages.replies": Component<MessageBodyProps>;
+    "messages.action": MessageAction;
+    "messages.layout": MessageLayout;
     "messages.quote": MessageQuote;
+    "messages.system": MessageSystem;
   }
   interface Services {
     messages: ReturnType<typeof createMessagesStore>;

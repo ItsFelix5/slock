@@ -1,5 +1,7 @@
+import type { SlackFile } from "@slock/types";
 import { createSignal } from "solid-js";
-import { startUpload } from "./attachUpload";
+import { savedUpload, startUpload } from "./attachUpload";
+import { releasePreview } from "./inlineImages";
 
 export function createPendingFilesStore() {
   const byDraft = new Map<string, File[]>();
@@ -14,7 +16,6 @@ export function createPendingFileState(opts: {
   disabled: () => boolean;
   draftKey: () => string | undefined;
   store: ReturnType<typeof createPendingFilesStore>;
-  uploadOnAttach: () => boolean;
 }) {
   const [files, setFiles] = createSignal<File[]>(() => {
     const key = opts.draftKey();
@@ -22,7 +23,8 @@ export function createPendingFileState(opts: {
   });
 
   const store = (next: File[]) => {
-    if (opts.uploadOnAttach()) for (const file of next) startUpload(file);
+    for (const file of next) startUpload(file);
+    for (const file of files()) if (!next.includes(file)) releasePreview(file);
     setFiles(next);
     const key = opts.draftKey();
     if (!key) return;
@@ -37,20 +39,23 @@ export function createPendingFileState(opts: {
     },
     clear(submittedKey: string) {
       opts.store.delete(submittedKey);
-      if (opts.draftKey() === submittedKey) setFiles([]);
+      if (opts.draftKey() !== submittedKey) return;
+      for (const file of files()) releasePreview(file);
+      setFiles([]);
     },
     files,
-    remove(index: number) {
+    saved: (): SlackFile[] => files().flatMap((file) => savedUpload(file) ?? []),
+    remove(target: File) {
       if (opts.disabled()) return;
-      store(files().filter((_, currentIndex) => currentIndex !== index));
+      store(files().filter((file) => file !== target));
     },
-    rename(index: number, name: string) {
+    rename(target: File, name: string) {
       if (opts.disabled()) return;
       const trimmed = name.trim();
       if (!trimmed) return;
       store(
-        files().map((file, currentIndex) =>
-          currentIndex === index && trimmed !== file.name
+        files().map((file) =>
+          file === target && trimmed !== file.name
             ? new File([file], trimmed, { lastModified: file.lastModified, type: file.type })
             : file,
         ),

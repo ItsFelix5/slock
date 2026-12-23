@@ -19,6 +19,16 @@ hr.pane-divider {
 .pane-row-tabbed {
   gap: 6px;
 }
+.pane-tab-strip {
+  padding: 0;
+  border-bottom: 0;
+}
+button.pane-tab {
+  border-radius: var(--radius-md);
+}
+button.pane-tab.active {
+  box-shadow: none;
+}
 hr.pane-divider::after {
   left: 2px;
   width: 2px;

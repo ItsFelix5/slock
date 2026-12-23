@@ -7,9 +7,9 @@ import {
   isCanvasFile,
 } from "@slock/plugins/files/client/api/fileSummary";
 import { SplitNavigation } from "@slock/plugins/shell/client/api/SplitNavigation";
-import { mentionText } from "@slock/plugins/users/client/api";
+import { plainTitle } from "@slock/plugins/users/client/api";
 import type { ChannelId, SlackFile, SlackLink } from "@slock/types";
-import { formatSize, Icon, imageSrc } from "@slock/ui";
+import { formatSize, Icon, imageSrc, TruncatedText } from "@slock/ui";
 import { For, Show } from "solid-js";
 import type { FilesLinksEntry } from "../api";
 import { linkDomain } from "../lib/panelView";
@@ -48,9 +48,12 @@ function FileCard(props: {
           imageClass="files-links-card-thumb"
         />
         <span class="files-links-card-body flex-col">
-          <span class="files-links-card-title truncate">
-            <EmojiText text={mentionText(props.file.title || props.file.name)} />
-          </span>
+          <TruncatedText
+            class="files-links-card-title"
+            text={plainTitle(props.file.title || props.file.name)}
+          >
+            <EmojiText text={plainTitle(props.file.title || props.file.name)} />
+          </TruncatedText>
           <span class="files-links-card-meta text-dim truncate">
             {[
               fileKindLabel(props.file),
@@ -112,7 +115,9 @@ function LinkCard(props: { channelId: ChannelId; link: SlackLink }) {
           )}
         </Show>
         <span class="files-links-card-body flex-col">
-          <span class="files-links-card-title truncate">{props.link.title || props.link.url}</span>
+          <TruncatedText class="files-links-card-title" text={props.link.title || props.link.url}>
+            {props.link.title || props.link.url}
+          </TruncatedText>
           <span class="files-links-card-meta text-dim truncate">{linkDomain(props.link.url)}</span>
         </span>
       </a>

@@ -1,12 +1,12 @@
 import { errorMessage } from "@slock/core";
 import { service } from "@slock/core/solid";
 import ComposeUserPicker from "@slock/plugins/composer/client/api/pickers/ComposeUserPicker";
-import { isWaiting } from "@slock/resource";
 import type { ChannelId, ChannelPostingPrefsPatch, UserId } from "@slock/types";
-import { AddRowButton, Avatar, IconButton, Switch } from "@slock/ui";
+import { AddRowButton, Avatar, IconButton } from "@slock/ui";
 import { createSignal, For, Show } from "solid-js";
 import { postingPrefs, savingPosting } from "../store";
 import SettingsLoadError from "./SettingsLoadError";
+import SwitchRow from "./SwitchRow";
 import "./ChannelPostingPermissions.css";
 
 const usersStore = service("users");
@@ -68,9 +68,6 @@ export default function ChannelPostingPermissions(props: { channelId: ChannelId 
   return (
     <div class="settings-section">
       <div class="settings-section-title">Posting permissions</div>
-      <Show when={isWaiting(prefs())}>
-        <p class="channel-details-meta">Loading posting permissions…</p>
-      </Show>
       <Show when={prefs().error}>
         <SettingsLoadError
           error={prefs().error}
@@ -84,16 +81,12 @@ export default function ChannelPostingPermissions(props: { channelId: ChannelId 
           <div class="channel-details-settings-error-code">{saveError()}</div>
         </div>
       </Show>
-      <div class="settings-row">
-        <div>
-          <div class="settings-row-label">Only channel managers can post</div>
-        </div>
-        <Switch
-          checked={postingRestricted()}
-          disabled={!canEdit()}
-          onChange={savePostingRestriction}
-        />
-      </div>
+      <SwitchRow
+        checked={postingRestricted()}
+        disabled={!canEdit()}
+        label="Only channel managers can post"
+        onChange={savePostingRestriction}
+      />
       <Show when={postingRestricted()}>
         <div class="channel-details-exceptions">
           <div class="channel-details-exceptions-header flex-align-center">
@@ -131,7 +124,7 @@ export default function ChannelPostingPermissions(props: { channelId: ChannelId 
                       disabled={!canEdit()}
                       icon="close-filled"
                       iconSize={14}
-                      label="Remove exception"
+                      aria-label="Remove exception"
                       onClick={() => removePostingException(userId)}
                     />
                   </div>
@@ -151,26 +144,18 @@ export default function ChannelPostingPermissions(props: { channelId: ChannelId 
           </Show>
         </div>
       </Show>
-      <div class="settings-row">
-        <div>
-          <div class="settings-row-label">Only channel managers can reply in threads</div>
-        </div>
-        <Switch
-          checked={threadsRestricted()}
-          disabled={!canEdit()}
-          onChange={saveThreadsRestriction}
-        />
-      </div>
-      <div class="settings-row">
-        <div>
-          <div class="settings-row-label">Allow @channel and @here mentions</div>
-        </div>
-        <Switch
-          checked={allowChannelMentions()}
-          disabled={!canEdit()}
-          onChange={saveChannelMentions}
-        />
-      </div>
+      <SwitchRow
+        checked={threadsRestricted()}
+        disabled={!canEdit()}
+        label="Only channel managers can reply in threads"
+        onChange={saveThreadsRestriction}
+      />
+      <SwitchRow
+        checked={allowChannelMentions()}
+        disabled={!canEdit()}
+        label="Allow @channel and @here mentions"
+        onChange={saveChannelMentions}
+      />
     </div>
   );
 }

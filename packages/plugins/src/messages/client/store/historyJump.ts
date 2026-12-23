@@ -3,6 +3,7 @@ import { service } from "@slock/core/solid";
 import { parseTs } from "@slock/slack";
 import type { ChannelId, HistoryPage, Message, Ts } from "@slock/types";
 import type { Store } from "solid-js";
+import { isShown } from "../api/deletedMessages";
 import { mergeMessages } from "../api/messageMerge";
 import { tsFromMs, tsToMs } from "../lib/tsTime";
 import type { HistoryMeta } from "./history/historyFlags";
@@ -61,7 +62,8 @@ export function createHistoryJump(deps: {
   }
 
   async function ensureChannelMessage(channelId: ChannelId, ts: Ts) {
-    if (messagesByChannel[channelId]?.some((message) => message.ts === ts)) return true;
+    if (messagesByChannel[channelId]?.some((message) => message.ts === ts && isShown(message)))
+      return true;
     const epoch = beginWindowLoad(channelId);
     try {
       const { messages, hasMore, nextCursor, pinCount } = await api.fetchHistoryAround(
@@ -70,7 +72,7 @@ export function createHistoryJump(deps: {
       );
       if (!windowEpochs.isCurrent(channelId, epoch)) return false;
       onHistoryLoaded?.(channelId, pinCount);
-      if (!messages.some((message) => message.ts === ts)) {
+      if (!messages.some((message) => message.ts === ts && isShown(message))) {
         void loadRecentHistory(channelId);
         return false;
       }

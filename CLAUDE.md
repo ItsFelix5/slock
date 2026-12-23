@@ -15,3 +15,4 @@ A plugin only holds what its own feature needs. A helper with one consumer lives
 Physically reduce surface between all parts of the codebase to keep code clean and reduce different code paths doing the same but with different bugs.
 Very few things should be locally stored. Almost everything can go through slack servers.
 Internal Slack endpoints return `{"ok":true}` even when they ignore your params. Copy the real web client's request instead of guessing.
+Heavy jobs run only through `bun run test [path]` and `bun run check`. Run them once when your work is done, never after every edit, and prefer a test path over the full suite.

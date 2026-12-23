@@ -1,7 +1,7 @@
 {
   "id": "layout-tabs-split",
   "category": "Looks and layout",
-  "name": "Tabs and splits",
+  "name": "Tabs and splits layout",
   "requires": ["shell"],
   "boot": true
 }

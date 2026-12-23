@@ -1,4 +1,4 @@
-import { narrowByType } from "@slock/core";
+import { defined, narrowByType } from "@slock/core";
 import { Isolated } from "@slock/core/solid";
 import type {
   ActionsBlock,
@@ -26,7 +26,7 @@ import type {
   VideoBlock,
 } from "@slock/types";
 import type { JSX } from "@solidjs/web";
-import { For, Match, Show, Switch } from "solid-js";
+import { For, Show } from "solid-js";
 import Mrkdwn from "./mrkdwn/mrkdwn";
 import "./BlockKit.css";
 import { dynamic } from "@solidjs/web";
@@ -35,6 +35,7 @@ import Alert from "./blocks/Alert";
 import { Card, Carousel } from "./blocks/Card";
 import Container from "./blocks/Container";
 import Context from "./blocks/Context";
+import { DataTable } from "./blocks/DataTable";
 import { DataVisualization } from "./blocks/DataVisualization";
 import Image from "./blocks/Image";
 import Input from "./blocks/Input";
@@ -44,6 +45,8 @@ import Section from "./blocks/Section";
 import { Table } from "./blocks/Table";
 import { Plan, TaskCard } from "./blocks/TaskCard";
 import Video from "./blocks/Video";
+import { withChecklistItem } from "./checklist";
+import { ChecklistContext } from "./context";
 import ElementRenderer from "./elements/ElementRenderer";
 import EmojiText from "./emoji/EmojiText";
 import Unsupported from "./Unsupported";
@@ -114,88 +117,117 @@ function BlockView(props: BlockViewProps) {
   );
 }
 
+type BlockRenderer = (props: BlockViewProps) => JSX.Element;
+
+const blockOf = <T extends Block>(props: BlockViewProps, type: T["type"]) =>
+  defined(narrowByType<Block, T>(props.block, type));
+
+const BLOCK_RENDERERS = new Map<string, BlockRenderer>([
+  [
+    "section",
+    (props) => <Section block={blockOf<SectionBlock>(props, "section")} context={props.context} />,
+  ],
+  ["divider", () => <Divider />],
+  ["header", (props) => <Header block={blockOf<HeaderBlock>(props, "header")} />],
+  ["context", (props) => <Context block={blockOf<ContextBlock>(props, "context")} />],
+  ["image", (props) => <Image block={blockOf<ImageBlock>(props, "image")} />],
+  [
+    "actions",
+    (props) => <Actions block={blockOf<ActionsBlock>(props, "actions")} context={props.context} />,
+  ],
+  [
+    "input",
+    (props) => <Input block={blockOf<InputBlock>(props, "input")} context={props.context} />,
+  ],
+  [
+    "rich_text",
+    (props) => (
+      <RichText block={blockOf<RichTextBlock>(props, "rich_text")} trailing={props.trailing} />
+    ),
+  ],
+  ["markdown", (props) => <Markdown block={blockOf<MarkdownBlock>(props, "markdown")} />],
+  ["file", (props) => <File block={blockOf<FileBlock>(props, "file")} />],
+  ["video", (props) => <Video block={blockOf<VideoBlock>(props, "video")} />],
+  ["card", (props) => <Card block={blockOf<CardBlock>(props, "card")} context={props.context} />],
+  [
+    "carousel",
+    (props) => (
+      <Carousel block={blockOf<CarouselBlock>(props, "carousel")} context={props.context} />
+    ),
+  ],
+  [
+    "container",
+    (props) => (
+      <Container
+        block={blockOf<ContainerBlock>(props, "container")}
+        render={(inner) => <BlockView block={inner} context={props.context} />}
+      />
+    ),
+  ],
+  [
+    "layout",
+    (props) => (
+      <Layout
+        block={blockOf<LayoutBlock>(props, "layout")}
+        render={(inner) => <BlockView block={inner} context={props.context} />}
+      />
+    ),
+  ],
+  [
+    "context_actions",
+    (props) => (
+      <Actions
+        block={{ ...blockOf<ContextActionsBlock>(props, "context_actions"), type: "actions" }}
+        context={props.context}
+      />
+    ),
+  ],
+  [
+    "table",
+    (props) => <Table block={blockOf<TableBlock>(props, "table")} context={props.context} />,
+  ],
+  [
+    "data_table",
+    (props) => (
+      <DataTable block={blockOf<TableBlock>(props, "data_table")} context={props.context} />
+    ),
+  ],
+  [
+    "data_visualization",
+    (props) => (
+      <DataVisualization block={blockOf<DataVisualizationBlock>(props, "data_visualization")} />
+    ),
+  ],
+  ["task_card", (props) => <TaskCard block={blockOf<TaskCardBlock>(props, "task_card")} />],
+  ["plan", (props) => <Plan block={blockOf<PlanBlock>(props, "plan")} />],
+  ["alert", (props) => <Alert block={blockOf<AlertBlock>(props, "alert")} />],
+]);
+
+const unsupportedBlock: BlockRenderer = (props) => (
+  <Unsupported kind="block" type={props.block.type} />
+);
+
 function BlockSwitch(props: BlockViewProps) {
-  const renderBlock = (inner: Block) => <BlockView block={inner} context={props.context} />;
-  return (
-    <Switch fallback={<Unsupported kind="block" type={props.block.type} />}>
-      <Match when={narrowByType<Block, SectionBlock>(props.block, "section")}>
-        {(block) => <Section block={block()} context={props.context} />}
-      </Match>
-      <Match when={props.block.type === "divider"}>
-        <Divider />
-      </Match>
-      <Match when={narrowByType<Block, HeaderBlock>(props.block, "header")}>
-        {(block) => <Header block={block()} />}
-      </Match>
-      <Match when={narrowByType<Block, ContextBlock>(props.block, "context")}>
-        {(block) => <Context block={block()} />}
-      </Match>
-      <Match when={narrowByType<Block, ImageBlock>(props.block, "image")}>
-        {(block) => <Image block={block()} />}
-      </Match>
-      <Match when={narrowByType<Block, ActionsBlock>(props.block, "actions")}>
-        {(block) => <Actions block={block()} context={props.context} />}
-      </Match>
-      <Match when={narrowByType<Block, InputBlock>(props.block, "input")}>
-        {(block) => <Input block={block()} context={props.context} />}
-      </Match>
-      <Match when={narrowByType<Block, RichTextBlock>(props.block, "rich_text")}>
-        {(block) => <RichText block={block()} trailing={props.trailing} />}
-      </Match>
-      <Match when={narrowByType<Block, MarkdownBlock>(props.block, "markdown")}>
-        {(block) => <Markdown block={block()} />}
-      </Match>
-      <Match when={narrowByType<Block, FileBlock>(props.block, "file")}>
-        {(block) => <File block={block()} />}
-      </Match>
-      <Match when={narrowByType<Block, VideoBlock>(props.block, "video")}>
-        {(block) => <Video block={block()} />}
-      </Match>
-      <Match when={narrowByType<Block, CardBlock>(props.block, "card")}>
-        {(block) => <Card block={block()} context={props.context} />}
-      </Match>
-      <Match when={narrowByType<Block, CarouselBlock>(props.block, "carousel")}>
-        {(block) => <Carousel block={block()} context={props.context} />}
-      </Match>
-      <Match when={narrowByType<Block, ContainerBlock>(props.block, "container")}>
-        {(block) => <Container block={block()} render={renderBlock} />}
-      </Match>
-      <Match when={narrowByType<Block, LayoutBlock>(props.block, "layout")}>
-        {(block) => <Layout block={block()} render={renderBlock} />}
-      </Match>
-      <Match when={narrowByType<Block, ContextActionsBlock>(props.block, "context_actions")}>
-        {(block) => <Actions block={{ ...block(), type: "actions" }} context={props.context} />}
-      </Match>
-      <Match
-        when={
-          narrowByType<Block, TableBlock>(props.block, "table") ??
-          narrowByType<Block, TableBlock>(props.block, "data_table")
-        }
-      >
-        {(block) => <Table block={block()} context={props.context} />}
-      </Match>
-      <Match when={narrowByType<Block, DataVisualizationBlock>(props.block, "data_visualization")}>
-        {(block) => <DataVisualization block={block()} />}
-      </Match>
-      <Match when={narrowByType<Block, TaskCardBlock>(props.block, "task_card")}>
-        {(block) => <TaskCard block={block()} />}
-      </Match>
-      <Match when={narrowByType<Block, PlanBlock>(props.block, "plan")}>
-        {(block) => <Plan block={block()} />}
-      </Match>
-      <Match when={narrowByType<Block, AlertBlock>(props.block, "alert")}>
-        {(block) => <Alert block={block()} />}
-      </Match>
-    </Switch>
-  );
+  const Renderer = dynamic(() => BLOCK_RENDERERS.get(props.block.type) ?? unsupportedBlock);
+  return <Renderer block={props.block} context={props.context} trailing={props.trailing} />;
 }
 
 export default function BlockKit(props: {
   blocks: Block[];
   context?: BlockActionContext;
   inert?: boolean;
+  onBlocksChange?: (blocks: Block[]) => Promise<boolean>;
   trailing?: JSX.Element;
 }) {
+  const checklist = () => {
+    const save = props.onBlocksChange;
+    if (!save) return null;
+    return {
+      toggle: (blockId: string, listIndex: number, itemIndex: number, checked: boolean) =>
+        save(withChecklistItem(props.blocks, blockId, listIndex, itemIndex, checked)),
+    };
+  };
+
   const canPlaceTrailingInline = () => {
     const lastBlock = props.blocks.at(-1);
     if (!lastBlock) return false;
@@ -205,21 +237,23 @@ export default function BlockKit(props: {
 
   return (
     <>
-      <div class="bk-root flex-col gap-sm" inert={props.inert}>
-        <For each={props.blocks}>
-          {(b, index) => (
-            <BlockView
-              block={b}
-              context={props.context}
-              trailing={
-                index() === props.blocks.length - 1 && canPlaceTrailingInline()
-                  ? props.trailing
-                  : undefined
-              }
-            />
-          )}
-        </For>
-      </div>
+      <ChecklistContext value={checklist()}>
+        <div class="bk-root flex-col gap-sm" inert={props.inert}>
+          <For each={props.blocks}>
+            {(b, index) => (
+              <BlockView
+                block={b}
+                context={props.context}
+                trailing={
+                  index() === props.blocks.length - 1 && canPlaceTrailingInline()
+                    ? props.trailing
+                    : undefined
+                }
+              />
+            )}
+          </For>
+        </div>
+      </ChecklistContext>
       <Show when={props.trailing && !canPlaceTrailingInline()}>{props.trailing}</Show>
     </>
   );

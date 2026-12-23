@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, expect, test } from "bun:test";
 import { parseChannelId, parseFileId, parseTs, parseUserId } from "@slock/slack";
-import type { CanvasLine, CanvasNode } from "@slock/types";
+import type { CanvasControl, CanvasLine, CanvasNode } from "@slock/types";
 import Quill from "@slock/ui/editor/quill";
 import { canvasToOps } from "../../../../packages/plugins/src/canvas/client/lib/canvasDelta";
 import {
@@ -60,7 +60,7 @@ function throughEditor(html: string, kind: CanvasLine["kind"] = "paragraph") {
   quill.setContents(canvasToOps({ embeds, fileIds: [], meta, nodes: [node], title: "" }, names));
   const keys = new Map([...embeds].map(([id, embed]) => [id, embedKey(embed, id)]));
   const { entries } = opsToLines(quill.getContents().ops, {
-    annotations: new Set(),
+    recorded: new Set(),
     baselineHtml: () => undefined,
     controls: [],
     names,
@@ -71,6 +71,31 @@ function throughEditor(html: string, kind: CanvasLine["kind"] = "paragraph") {
   const [line] = entries;
   return line && "html" in line.node ? line.node.html : undefined;
 }
+
+test.each<[string, Record<string, unknown>]>([
+  ["paragraph", {}],
+  ["heading", { header: 1 }],
+  ["list item", { list: "bullet" }],
+  ["code line", { "code-block": true }],
+])("a new comment on a %s saves its annotation", (_, block) => {
+  const controls: CanvasControl[] = [];
+  opsToLines(
+    [
+      { attributes: { annotation: "c1" }, insert: "noted" },
+      { attributes: block, insert: "\n" },
+    ],
+    {
+      recorded: new Set(),
+      baselineHtml: () => undefined,
+      controls,
+      names,
+      newId: () => "temp:new",
+      pool: buildPool([], new Map()),
+      retired: new Set(),
+    },
+  );
+  expect(controls).toEqual([{ id: "c1", kind: "annotation" }]);
+});
 
 const who = '<control id="who"></control>';
 const grin = '<control id="grin"></control>';
@@ -203,7 +228,7 @@ test("line breaks in a table cell are shown and saved", () => {
   const { entries } = opsToLines(
     [{ attributes: { sid: "table" }, insert: { [TABLE_EMBED]: table } }],
     {
-      annotations: new Set(),
+      recorded: new Set(),
       baselineHtml: () => undefined,
       controls: [],
       names,

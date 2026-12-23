@@ -130,6 +130,8 @@ export interface CanvasUpsert {
 }
 
 export interface CanvasEdit {
+  /** What the editor last saw of each touched node on Slack. A save with an unknown outcome adds its own version. */
+  base: CanvasNode[];
   controls: CanvasControl[];
   deleted: string[];
   title: string | null;

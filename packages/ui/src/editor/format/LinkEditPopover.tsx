@@ -1,4 +1,5 @@
-import { createEffect, createSignal } from "solid-js";
+import { createEffect, createSignal, Show } from "solid-js";
+import IconButton from "../../button/IconButton";
 import { useClickOutside } from "../../hooks/useClickOutside";
 import { useEscapeClose } from "../../hooks/useEscapeClose";
 import { useEditShortcuts } from "../../hooks/useNavShortcuts";
@@ -7,7 +8,9 @@ import "./LinkEditPopover.css";
 
 interface LinkEditPopoverProps {
   anchor: () => HTMLElement | undefined;
+  button: boolean;
   onClose: () => void;
+  onToggleButton?: () => void;
   onUpdate: (url: string, text: string) => void;
   open: boolean;
   text: string;
@@ -54,7 +57,7 @@ export default function LinkEditPopover(props: LinkEditPopoverProps) {
       anchor={props.anchor}
       class="link-edit-popover surface-popover"
       onFocusOut={handleFocusOut}
-      onScroll={props.onClose}
+      onAnchorLost={props.onClose}
       open={props.open}
       panelRef={(element) => {
         panelRef = element;
@@ -80,6 +83,18 @@ export default function LinkEditPopover(props: LinkEditPopoverProps) {
             value={url()}
           />
         </label>
+        <Show when={props.onToggleButton}>
+          {(toggle) => (
+            <IconButton
+              active={props.button}
+              class="link-edit-button"
+              icon="left-click"
+              label="Show as button"
+              onClick={toggle()}
+              size="sm"
+            />
+          )}
+        </Show>
       </div>
     </FloatingPanel>
   );

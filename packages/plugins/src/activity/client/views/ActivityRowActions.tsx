@@ -40,7 +40,7 @@ export function ActivityRowActions(props: {
           disabled={props.savePending}
           icon={props.isSaved ? "bookmark-filled" : "bookmark"}
           iconSize={14}
-          label={props.isSaved ? "Remove from Later" : "Save for later"}
+          aria-label={props.isSaved ? "Remove from Later" : "Save for later"}
           onClick={props.onToggleSave}
         />
       </Show>

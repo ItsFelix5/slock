@@ -5,99 +5,80 @@
 }
 
 .attachment-card {
-  max-width: min(460px, 100%);
-  padding: 0 0 0 9px;
-  margin-top: 6px;
-  font-size: var(--font-size-body);
-  border-left: 3px solid var(--border-strong);
-}
-
-.attachment-message-link {
-  display: inline-block;
-  margin-top: 6px;
-  font-size: var(--font-size-secondary);
-  color: var(--link-color);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-.attachment-message-link:hover,
-.attachment-channel-link:hover {
-  text-decoration: underline;
-}
-
-.attachment-message-unfurl {
   position: relative;
-  max-width: min(520px, 100%);
+  gap: var(--space-xs);
+  width: min(460px, 100%);
   padding-left: var(--space-md);
   margin-top: 6px;
+  font-size: var(--font-size-secondary);
 }
 
-.attachment-message-unfurl::before {
+.attachment-card::before {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 4px;
+  inset: 0 auto 0 0;
+  width: 3px;
   content: "";
-  background: var(--attachment-unfurl-color, var(--text-dim));
-  border-radius: var(--radius-pill);
-}
-
-.attachment-message-author {
-  gap: 6px;
-  margin-bottom: 2px;
-}
-
-.attachment-message-author-icon {
-  width: 16px;
-  height: 16px;
+  background: var(--attachment-color, var(--border-strong));
   border-radius: var(--radius-sm);
 }
 
-.attachment-service {
+.attachment-header,
+.attachment-footer {
   gap: 6px;
-  margin-bottom: 2px;
+  min-width: 0;
+  font-size: var(--font-size-meta);
+  color: var(--text-dim);
 }
 
-.attachment-author-link {
+.attachment-footer {
+  flex-wrap: wrap;
+}
+
+.attachment-source,
+.attachment-author {
+  font-weight: 600;
+}
+
+.attachment-header .message-author {
+  font-size: var(--font-size-secondary);
+}
+
+.attachment-header-time {
+  flex-shrink: 0;
+}
+
+.attachment-link {
   color: inherit;
   text-decoration: none;
 }
 
-.attachment-author-link:hover {
+.attachment-link:hover {
   text-decoration: underline;
 }
 
-.attachment-author {
-  gap: 6px;
-  margin-bottom: 2px;
-  font-weight: 800;
+.attachment-main {
+  display: flex;
+  gap: var(--space-md);
+  align-items: flex-start;
 }
 
-.attachment-author-icon {
-  width: 16px;
-  height: 16px;
-  border-radius: var(--radius-sm);
+.attachment-details {
+  gap: 2px;
 }
 
-.attachment-author-subname {
-  font-weight: 400;
-  color: var(--text-dim);
+.attachment-thumb {
+  flex-shrink: 0;
 }
 
 .attachment-title {
-  margin-bottom: 2px;
-  font-weight: 700;
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.attachment-title-link {
-  color: var(--accent);
-  text-decoration: none;
-}
-
-.attachment-title-link:hover {
-  text-decoration: underline;
+.attachment-title.attachment-link {
+  align-self: flex-start;
+  color: var(--text-primary);
 }
 
 .attachment-text {
@@ -105,23 +86,25 @@
   white-space: pre-wrap;
 }
 
-.attachment-actions {
-  margin-top: var(--space-sm);
+.attachment-card-link .attachment-text {
+  color: var(--text-secondary);
 }
 
-.attachment-message-unfurl .attachment-text {
-  color: var(--text-primary);
+.attachment-actions {
+  margin-top: var(--space-xs);
 }
 
 .attachment-fields {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-sm);
-  margin-top: 6px;
+  margin-top: var(--space-xs);
 }
 
 .attachment-field {
   flex: 1 1 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .attachment-field.short {
@@ -134,59 +117,20 @@
 
 .attachment-image,
 .attachment-video {
-  display: block;
-  max-width: min(240px, 100%);
-  max-height: 200px;
   border-radius: var(--radius-control);
 }
 
-.attachment-gif-image {
-  max-width: min(360px, 100%);
-  max-height: 320px;
-}
-
-.attachment-video {
-  height: auto;
-}
-
 .attachment-embed {
-  max-width: 360px;
-  margin-top: 6px;
   overflow: hidden;
   border-radius: var(--radius-control);
 }
 
-.attachment-footer {
-  gap: 6px;
-  margin-top: 6px;
-  font-size: var(--font-size-meta);
-  color: var(--text-dim);
-}
-
 .attachment-channel-link {
-  min-width: 0;
-  max-width: 100%;
   gap: 3px;
-  color: inherit;
-  text-decoration: none;
+  min-width: 0;
+  color: var(--text-secondary);
 }
 
-.attachment-message-footer {
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-}
-
-.attachment-view-message-link {
-  color: var(--link-color);
-  text-decoration: none;
-}
-
-.attachment-view-message-link:hover {
-  text-decoration: underline;
-}
-
-.attachment-footer-icon {
-  width: 14px;
-  height: 14px;
-  border-radius: var(--radius-sm);
+.attachment-view-message {
+  color: var(--text-secondary);
 }

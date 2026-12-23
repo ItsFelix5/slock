@@ -25,9 +25,9 @@ export function createCacheReader<K, T>(
   const any = detached(() => createSignal(0, { ownedWrite: true }));
   const bump = (signal: Signal<number> | undefined) => signal?.[1]((version) => version + 1);
 
-  cache.onChange((key) => {
+  cache.onChange((key, state) => {
     bump(versions.get(stableKey(key)));
-    bump(any);
+    if (state.status !== "loading") bump(any);
   });
 
   const observe = (key: K, hash: string) => {
@@ -78,7 +78,7 @@ export function createCacheReader<K, T>(
     peek: (key) => entry(key).data,
     values: () => {
       any[0]();
-      return cache.entries().flatMap(({ state }) => (state.data === undefined ? [] : [state.data]));
+      return cache.values();
     },
   };
 }

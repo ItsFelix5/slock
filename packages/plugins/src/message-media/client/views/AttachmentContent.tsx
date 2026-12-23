@@ -1,124 +1,85 @@
 import type { BlockActionContext } from "@slock/blockkit";
-import { EmojiText, Mrkdwn, safeMediaUrl, safeUrl, VideoEmbed } from "@slock/blockkit";
-import { decodeTextEntities } from "@slock/slack";
+import { EmojiText, Mrkdwn } from "@slock/blockkit";
 import type { Attachment } from "@slock/types";
-import { Clamp, constrainMediaDimensions, VideoPlayer } from "@slock/ui";
+import { Clamp } from "@slock/ui";
 import { For, Show } from "solid-js";
-import "./AttachmentCard.css";
+import { attachmentHref, hasPlayer } from "../api/attachmentSource";
 import MessageFiles from "../api/MessageFiles";
 import AttachmentBlocks, { ATTACHMENT_LINES } from "./AttachmentBlocks";
 import AttachmentImage from "./AttachmentImage";
+import AttachmentLink from "./AttachmentLink";
+import AttachmentMedia from "./AttachmentMedia";
+
+const LINK_PREVIEW_LINES = 4;
 
 export default function AttachmentContent(props: {
   attachment: Attachment;
   context?: BlockActionContext;
-  isUnfurl?: boolean;
 }) {
   const a = props.attachment;
+  const titleLink = attachmentHref(a);
+  const hasThumb = a.imageIsThumb && !hasPlayer(a);
   const showsMore = () =>
-    props.isUnfurl ||
+    a.isMessageUnfurl ||
     a.actions?.length ||
     a.title ||
     a.fields?.length ||
     a.imageUrl ||
-    a.videoUrl ||
-    a.embedUrl ||
+    hasPlayer(a) ||
     a.files?.length;
   const bodyText = () => a.text || (showsMore() ? undefined : a.fallback);
+  const lines = a.fromUrl && !a.isMessageUnfurl ? LINK_PREVIEW_LINES : ATTACHMENT_LINES;
   return (
     <>
-      <Show when={a.title}>
-        <Show
-          fallback={
-            <div class="attachment-title">
-              <Mrkdwn text={a.title ?? ""} />
-            </div>
-          }
-          when={safeUrl(decodeTextEntities(a.titleLink ?? ""))}
-        >
-          {(link) => (
-            <a
-              class="attachment-title attachment-title-link"
-              href={link()}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              <EmojiText text={a.title ?? ""} />
-            </a>
-          )}
-        </Show>
-      </Show>
-      <Show
-        fallback={
-          <Show when={bodyText()}>
-            {(text) => (
-              <Clamp class="attachment-text" lines={ATTACHMENT_LINES}>
-                <Mrkdwn text={text()} />
-              </Clamp>
-            )}
-          </Show>
-        }
-        when={a.blocks?.length ? a.blocks : undefined}
-      >
-        {(blocks) => <AttachmentBlocks blocks={blocks()} context={props.context} />}
-      </Show>
-      <Show when={a.fields?.length}>
-        <Clamp lines={ATTACHMENT_LINES}>
-          <div class="attachment-fields">
-            <For each={a.fields}>
-              {(f) => (
-                <div class={["attachment-field", { short: f.short }]}>
-                  <div class="attachment-field-title">
-                    <Mrkdwn text={f.title} />
-                  </div>
-                  <div class="attachment-field-value">
-                    <Mrkdwn text={f.value} />
-                  </div>
-                </div>
+      <Show when={a.title || bodyText() || a.blocks?.length || a.fields?.length || hasThumb}>
+        <div class="attachment-main">
+          <div class="attachment-details grow flex-col">
+            <Show when={a.title}>
+              {(title) => (
+                <AttachmentLink class="attachment-title" href={titleLink}>
+                  {titleLink ? <EmojiText text={title()} /> : <Mrkdwn text={title()} />}
+                </AttachmentLink>
               )}
-            </For>
-          </div>
-        </Clamp>
-      </Show>
-      <Show
-        fallback={
-          <>
-            <Show when={safeMediaUrl(a.videoUrl)}>
-              {(url) => {
-                const size = constrainMediaDimensions(
-                  a.videoWidth,
-                  a.videoHeight,
-                  360,
-                  320,
-                  360,
-                  202,
-                );
-                return (
-                  <VideoPlayer
-                    ariaLabel={a.title || "Embedded video"}
-                    class="attachment-video"
-                    height={size.height}
-                    openHref={url()}
-                    poster={a.imageUrl}
-                    src={url()}
-                    width={size.width}
-                  />
-                );
-              }}
             </Show>
-            <Show when={!a.videoUrl && a.imageUrl}>
-              <AttachmentImage attachment={a} />
+            <Show
+              fallback={
+                <Show when={bodyText()}>
+                  {(text) => (
+                    <Clamp class="attachment-text" lines={lines}>
+                      <Mrkdwn text={text()} />
+                    </Clamp>
+                  )}
+                </Show>
+              }
+              when={a.blocks?.length ? a.blocks : undefined}
+            >
+              {(blocks) => <AttachmentBlocks blocks={blocks()} context={props.context} />}
             </Show>
-          </>
-        }
-        when={a.embedUrl}
-      >
-        {(url) => (
-          <div class="attachment-embed">
-            <VideoEmbed thumbnailUrl={a.imageUrl} title={a.title ?? ""} url={url()} />
+            <Show when={a.fields?.length}>
+              <Clamp lines={ATTACHMENT_LINES}>
+                <div class="attachment-fields">
+                  <For each={a.fields}>
+                    {(f) => (
+                      <div class={["attachment-field", { short: f.short }]}>
+                        <div class="attachment-field-title">
+                          <Mrkdwn text={f.title} />
+                        </div>
+                        <Mrkdwn text={f.value} />
+                      </div>
+                    )}
+                  </For>
+                </div>
+              </Clamp>
+            </Show>
           </div>
-        )}
+          <Show when={hasThumb}>
+            <div class="attachment-thumb">
+              <AttachmentImage attachment={a} size="thumb" />
+            </div>
+          </Show>
+        </div>
       </Show>
+      <AttachmentMedia attachment={a} />
       <Show when={a.files?.length ? a.files : undefined}>
         {(files) => <MessageFiles files={files()} />}
       </Show>

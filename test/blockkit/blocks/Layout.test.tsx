@@ -43,3 +43,26 @@ describe("layout block", () => {
     expect(wide?.dataset.align).toBe("end");
   });
 });
+
+describe("layout rules", () => {
+  test("skips markdown items and caps a row at 3 items", () => {
+    const wide: LayoutBlock = {
+      label: "Rules",
+      rows: [
+        {
+          items: [
+            { block: { text: "# no", type: "markdown" } },
+            { block: section("a") },
+            { block: section("b") },
+            { block: section("c") },
+            { block: section("d") },
+          ],
+        },
+      ],
+      type: "layout",
+    };
+    const root = mount(() => <BlockKit blocks={[wide]} />);
+    const items = [...root.querySelectorAll(".bk-layout-item")].map((item) => item.textContent);
+    expect(items).toEqual(["a", "b", "c"]);
+  });
+});

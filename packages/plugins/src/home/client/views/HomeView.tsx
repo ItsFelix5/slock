@@ -1,7 +1,6 @@
 import { Slot, service } from "@slock/core/solid";
 import { Button } from "@slock/ui";
 import { type Accessor, createSignal, Show } from "solid-js";
-import { SidebarSkeleton } from "./rows/SidebarSkeleton";
 import SidebarUnreadEdgeIndicator from "./SidebarUnreadEdgeIndicator";
 
 function ResourceError(props: {
@@ -19,7 +18,10 @@ function ResourceError(props: {
   );
 }
 
-export default function HomeView(props: { unreadsOnly: Accessor<boolean> }) {
+export default function HomeView(props: {
+  holdRows: (held: boolean) => void;
+  unreadsOnly: Accessor<boolean>;
+}) {
   const bootstrap = service("bootstrap");
   const channels = service("channels");
   const [scrollEl, setScrollEl] = createSignal<HTMLDivElement>();
@@ -27,9 +29,13 @@ export default function HomeView(props: { unreadsOnly: Accessor<boolean> }) {
 
   return (
     <div class="sidebar-scroll-wrap">
-      <div class="sidebar-scroll" ref={setScrollEl}>
+      <div
+        class="sidebar-scroll"
+        onPointerEnter={() => props.holdRows(true)}
+        onPointerLeave={() => props.holdRows(false)}
+        ref={setScrollEl}
+      >
         <Show
-          fallback={<SidebarSkeleton />}
           when={
             !(
               bootstrap.bootstrap().status === "loading" ||

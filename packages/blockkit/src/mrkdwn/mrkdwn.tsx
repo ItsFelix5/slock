@@ -1,6 +1,6 @@
 import { assertNever } from "@slock/core";
 import type { JSX } from "@solidjs/web";
-import { createMemo, For } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { InertTokensContext } from "../context";
 import EmojiText from "../emoji/EmojiText";
 import { type BlockNode, parseMrkdwn } from "./mrkdwnBlocks";
@@ -96,9 +96,12 @@ function renderBlock(b: BlockNode, inline: boolean | undefined) {
 
 export default function Mrkdwn(props: { inline?: boolean; text: string }): JSX.Element {
   const blocks = createMemo(() => parseMrkdwn(props.text ?? ""));
+  const rendered = () => <For each={blocks()}>{(b) => renderBlock(b, props.inline)}</For>;
   return (
     <InertTokensContext value={!!props.inline}>
-      <For each={blocks()}>{(b) => renderBlock(b, props.inline)}</For>
+      <Show fallback={rendered()} when={props.inline}>
+        <span class="bk-inert">{rendered()}</span>
+      </Show>
     </InertTokensContext>
   );
 }

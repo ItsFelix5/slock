@@ -1,6 +1,6 @@
 {
   "id": "threads",
-  "category": "Read and catch up",
+  "category": "Core",
   "name": "Threads",
   "requires": [
     "channels",

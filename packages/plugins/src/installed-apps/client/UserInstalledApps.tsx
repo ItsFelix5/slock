@@ -1,5 +1,5 @@
 import type { ProfileMetaProps } from "@slock/plugins/profile/client/api";
-import { imageSrc } from "@slock/ui";
+import { imageSrc, TruncatedText } from "@slock/ui";
 import { Errored, For, Loading, Show } from "solid-js";
 import { installedApps } from "./fetch";
 import "./InstalledApps.css";
@@ -22,7 +22,7 @@ export default function UserInstalledApps(props: ProfileMetaProps) {
                     >
                       <img alt="" class="installed-app-icon" src={imageSrc(app.icon)} />
                     </Show>
-                    <span class="truncate">{app.name}</span>
+                    <TruncatedText text={app.name}>{app.name}</TruncatedText>
                   </li>
                 )}
               </For>

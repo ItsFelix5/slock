@@ -1,11 +1,8 @@
 import { isRecord } from "@slock/core";
 import type { RealtimeTrim } from "@slock/plugins/realtime/server/api";
+import { savedKey } from "@slock/plugins/slack/server/api/savedItems";
 import { trimBotProfile } from "@slock/plugins/slack/server/api/trim/slackMessages";
 import type { RawActivityEntry, RawActivityFeedEntry, RawActivityMessage } from "@slock/types";
-
-export function reminderKey(payload: { item_id?: string; item_id_2?: string }) {
-  return `${payload.item_id}:${payload.item_id_2}`;
-}
 
 export function trimActivityItem(
   raw: RawActivityFeedEntry,
@@ -13,7 +10,7 @@ export function trimActivityItem(
 ): RawActivityFeedEntry {
   const item = raw.item ?? {};
   const saved = item.saved_reminder_payload;
-  const reminderText = saved ? reminders.get(reminderKey(saved)) : undefined;
+  const reminderText = saved ? reminders.get(savedKey(saved.item_id, saved.item_id_2)) : undefined;
   const reminderMessage = saved?.item_type === "message" ? saved : undefined;
   const payload = item.bundle_info?.payload;
   const quietlyAdded = item.quietly_added_to_channel_payload;
@@ -28,7 +25,7 @@ export function trimActivityItem(
     feed_ts: raw.feed_ts,
     is_unread: raw.is_unread,
     item: {
-      activity_text: reminderText ?? findActivityText(item),
+      activity_text: (reminderMessage ? undefined : reminderText) ?? findActivityText(item),
       actor_user_id: item.actor_user_id,
       author_user_id: item.author_user_id,
       bundle_info:

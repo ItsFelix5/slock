@@ -35,8 +35,10 @@ export function createMessageListScroll(deps: {
 
   const feed = createFeedScroll({
     isLive,
+    onJump: () => pagination.reset(),
     onMove: (direction) => {
       if (!feed.ready()) return;
+      if (direction) landing.settleProvisional();
       whenView(
         (id) =>
           scrollAnchors.remember(id, feed.atBottom() && isLive() ? undefined : feed.topAnchor()),
@@ -63,7 +65,7 @@ export function createMessageListScroll(deps: {
     ready: () => feed.ready(),
     scroller: () => feed.element(),
     settle: feed.settle,
-    size: () => deps.messages().length,
+    loaded: () => whenView(messagesStore.messagesInChannel, undefined),
   });
 
   const landing = createMessageListLanding({
@@ -75,7 +77,9 @@ export function createMessageListScroll(deps: {
     },
   });
 
-  unreadStore.trackBottomSeen(viewId, () => feed.ready() && feed.atBottom() && isLive());
+  const reading = () => feed.ready() && isLive() && !landing.provisional();
+  unreadStore.trackBottomSeen(viewId, () => reading() && feed.atBottom());
+  unreadStore.trackSeenTs(viewId, () => (reading() ? feed.seenTs() : undefined));
 
   const visibleDay = () => {
     const ts = feed.topTs();

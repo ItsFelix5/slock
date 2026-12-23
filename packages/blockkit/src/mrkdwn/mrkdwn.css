@@ -26,3 +26,8 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
 }
+
+.bk-inert {
+  display: contents;
+  pointer-events: none;
+}

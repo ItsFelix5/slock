@@ -1,6 +1,6 @@
 {
   "id": "app-home",
-  "category": "People and channels",
+  "category": "Core",
   "name": "App home",
   "requires": ["dms", "query", "users"],
   "boot": true

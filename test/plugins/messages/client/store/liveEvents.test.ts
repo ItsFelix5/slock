@@ -48,14 +48,14 @@ describe("one message living in several stores", () => {
     }
   });
 
-  test("deleting a thread parent drops the channel copy and the whole thread", async () => {
+  test("deleting a thread parent keeps it as deleted along with its replies", async () => {
     const parent = await threadParent();
     const ts = stamp(parent.ts);
     h.deliver(h.slack.echo(C1, h.slack.say(C1, OTHER, "r1", { threadTs: stamp(parent.ts) })));
     expect(h.thread(ts)).toHaveLength(2);
     h.deliver(h.slack.deleted(C1, stamp(parent.ts)));
-    expect(texts(C1)).toEqual([]);
-    expect(h.thread(ts)).toEqual([]);
+    expect(find(C1, ts)?.deleted).toBe(true);
+    expect(h.thread(ts).map((m) => m.text)).toEqual(["parent", "r1"]);
     expect(h.deleted).toEqual([`C1:${parent.ts}`]);
   });
 
@@ -90,6 +90,16 @@ describe("unread flags", () => {
     expect(h.unreadChannels()).toEqual([]);
     h.deliver(h.slack.echo(C2, h.slack.say(C2, OTHER, "theirs")));
     expect(h.unreadChannels()).toEqual([C2]);
+  });
+
+  test("every unread dm message from others adds to the dm count", () => {
+    const D1 = ch("D1");
+    h.deliver(h.slack.echo(D1, h.slack.say(D1, OTHER, "one")));
+    h.deliver(h.slack.echo(D1, h.slack.say(D1, OTHER, "two")));
+    h.deliver(h.slack.echo(D1, h.slack.say(D1, ME, "mine")));
+    expect(h.dmMentions[D1]).toBe(2);
+    h.deliver(h.slack.echo(C2, h.slack.say(C2, OTHER, "channel")));
+    expect(h.dmMentions[C2]).toBeUndefined();
   });
 
   test("my own thread reply moves the thread read marker, theirs does not", () => {

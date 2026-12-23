@@ -1,5 +1,4 @@
 import type { Setup } from "@slock/core";
-import { slackPart } from "@slock/plugins/bootstrap/server/api";
 import {
   errorResponse,
   jsonResponse,
@@ -8,7 +7,7 @@ import {
 import type { Route } from "@slock/plugins/slack/server/api/router";
 import { mutate, prefWrite, route, routes } from "@slock/plugins/slack/server/api/router";
 import { callSlack } from "@slock/plugins/slack/server/api/slackClient";
-import type { BootstrapPayload, BootstrapSection, RawChannelSection } from "@slock/types";
+import type { RawChannelSection } from "@slock/types";
 
 const list: Route[] = [
   route("GET", "sections", async (ctx) => {
@@ -101,27 +100,8 @@ const list: Route[] = [
   }),
 ];
 
-function trimSections(data: ChannelSectionsReply): BootstrapPayload {
-  const sections: Record<string, BootstrapSection> = {};
-  for (const section of data.channel_sections ?? []) {
-    const id = section.channel_section_id ?? section.id;
-    if (!id) continue;
-    sections[id] = {
-      channel_ids: section.channel_ids ?? section.channel_ids_page?.channel_ids ?? section.channels,
-      filtering: section.sidebar,
-      name: section.name,
-      type: section.type,
-    };
-  }
-  return { sections };
-}
-
 const setup: Setup = (ctx) => {
   ctx.add("http", routes(list));
-  ctx.add(
-    "bootstrap.part",
-    slackPart<ChannelSectionsReply>("sections", "users.channelSections.list", trimSections),
-  );
 };
 
 export default setup;

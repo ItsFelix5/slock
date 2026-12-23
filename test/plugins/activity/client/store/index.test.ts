@@ -14,7 +14,6 @@ const reactedMessage = (users: ReturnType<typeof uid>[]): Message => ({
   kind: "normal",
   reactions: [{ count: users.length, name: "tada", users }],
   text: "",
-  time: "",
   ts: stamp("3.3"),
   userId: uid("U2"),
 });

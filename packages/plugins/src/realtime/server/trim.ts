@@ -34,6 +34,7 @@ type RawGatewayEvent = Omit<RawMessage, "ts" | "type"> &
     item?: { channel?: string; message?: { ts?: string }; ts?: string; type?: string };
     item_user?: string;
     message?: RawMessage;
+    previous_message?: RawMessage;
     launchUri?: string;
     mention_count?: number;
     mention_count_display?: number;
@@ -104,6 +105,10 @@ export function trimSlackGatewayPayload(payload: RawGatewayEvent): GatewayEvent 
         channel: channelId(payload.channel),
         deleted_ts: payload.deleted_ts,
         message: payload.message ? trimMessage(payload.message) : undefined,
+        previous_message:
+          payload.subtype === "message_deleted" && payload.previous_message
+            ? trimMessage(payload.previous_message)
+            : undefined,
         purpose: payload.purpose,
         topic: payload.topic,
         type: "message",
@@ -210,8 +215,9 @@ export function trimSlackGatewayPayload(payload: RawGatewayEvent): GatewayEvent 
     case "subteam_members_changed":
       return { subteam_id: payload.subteam_id, type: payload.type };
     case "user_change":
+    case "user_profile_changed":
       return payload.user && typeof payload.user === "object"
-        ? { type: payload.type, user: trimUser(payload.user) }
+        ? { type: "user_change", user: trimUser(payload.user) }
         : null;
     case "dnd_updated":
       return {

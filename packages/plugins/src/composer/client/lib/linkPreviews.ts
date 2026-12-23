@@ -4,7 +4,7 @@ import { defineQuery } from "@slock/plugins/query/client/api";
 import { mapAttachment, replyError } from "@slock/slack";
 import { apiPost } from "@slock/slack/client";
 import type { Attachment, Block, ChannelId, RawAttachment } from "@slock/types";
-import { createMemo, createSignal } from "solid-js";
+import { createMemo } from "solid-js";
 
 import { previewableLinks } from "./blockLinks";
 
@@ -36,10 +36,10 @@ const unfurls = defineQuery<Link, Attachment | null>({
 export function createLinkPreviews(opts: {
   blocks: () => Block[] | undefined;
   channelId: () => ChannelId | undefined;
+  dismissed: () => ReadonlySet<string>;
+  onDismiss: (urls: string[]) => void;
   enabled: () => boolean;
 }) {
-  const [dismissed, setDismissed] = createSignal<ReadonlySet<string>>(new Set());
-
   const urls = createMemo(() => (opts.enabled() ? previewableLinks(opts.blocks()) : []), {
     equals: sameItems,
   });
@@ -47,7 +47,7 @@ export function createLinkPreviews(opts: {
   const wanted = (): Link[] => {
     const channelId = opts.channelId();
     if (!channelId) return [];
-    return urls().flatMap((url) => (dismissed().has(url) ? [] : [{ channelId, url }]));
+    return urls().flatMap((url) => (opts.dismissed().has(url) ? [] : [{ channelId, url }]));
   };
 
   const collect = (lookup: (link: Link) => Attachment | null | undefined): LinkPreview[] =>
@@ -59,11 +59,10 @@ export function createLinkPreviews(opts: {
   const previews = createMemo(() => collect(unfurls.peek));
 
   return {
-    dismiss: (url: string) => setDismissed((prev) => new Set(prev).add(url)),
-    hasLinks: () => urls().length > 0,
-    dismissAll: () => setDismissed((prev) => new Set([...prev, ...urls()])),
+    dismiss: (url: string) => opts.onDismiss([url]),
+    dismissAll: () => opts.onDismiss(urls()),
     previews,
-    reset: () => setDismissed(new Set<string>()),
+    shown: () => wanted().map((link) => link.url),
     async urlsToSend() {
       const loading = wanted()
         .filter((link) => unfurls.entry(link).status !== "error")

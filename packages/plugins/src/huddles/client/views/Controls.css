@@ -1,0 +1,66 @@
+.huddle-controls {
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-lg);
+  padding: var(--space-md) var(--space-lg) var(--space-lg);
+}
+
+.huddle-control-group {
+  gap: var(--space-xs);
+}
+
+.huddle-control-pair,
+.icon-btn.huddle-control {
+  background: var(--hover-bg);
+}
+
+.huddle-control-pair {
+  border-radius: var(--radius-control);
+}
+
+.icon-btn.huddle-control-caret {
+  align-self: stretch;
+  width: var(--space-lg);
+  height: auto;
+}
+
+.huddle-control-pair .icon-btn.huddle-control,
+.huddle-control-pair .icon-btn.huddle-control-caret {
+  background: none;
+}
+
+.icon-btn.huddle-control:hover:not(:disabled, .active, .huddle-control-off),
+.icon-btn.huddle-control-caret:hover:not(:disabled) {
+  background: var(--active-bg);
+}
+
+.icon-btn.huddle-control.active {
+  color: var(--accent);
+  background: var(--accent-muted);
+}
+
+.icon-btn.huddle-control.huddle-control-off {
+  color: var(--danger);
+  background: var(--danger-muted);
+}
+
+.huddle-leave {
+  align-self: stretch;
+  background: var(--danger-muted);
+}
+
+.huddle-device-menu {
+  width: 280px;
+}
+
+.huddle-menu-title {
+  padding: var(--space-xs) 10px;
+}
+
+.huddle-menu-volume {
+  padding: var(--space-xs) 10px;
+}
+
+.huddle-menu-volume .slider {
+  flex: 1;
+}

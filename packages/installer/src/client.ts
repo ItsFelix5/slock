@@ -5,6 +5,7 @@ import { LIBS_ID, type LibExports, libShims, libStubs, libsModule, probeLibExpor
 import {
   type Built,
   entryCss,
+  mergeStylesheets,
   type Outputs,
   runBuildResult,
   staticImports,
@@ -157,8 +158,11 @@ export async function linkClient(units: Unit[], base: Base, minify: boolean): Pr
   const { imports } = base;
   const importMap = JSON.stringify({ imports });
   const preloads = await startupClosure(sources, imports, entry);
-  const stylesheets = [...base.stylesheets, ...entryCss(outputs, new Set(["boot"]))];
-  const parts = { entry, importMap, preloads, stylesheets };
+  const stylesheet = await mergeStylesheets(files, [
+    ...base.stylesheets,
+    ...entryCss(outputs, new Set(["boot"])),
+  ]);
+  const parts = { entry, importMap, preloads, stylesheets: [stylesheet] };
   return {
     entry,
     files,

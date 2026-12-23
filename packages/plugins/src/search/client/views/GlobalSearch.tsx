@@ -12,6 +12,10 @@ export default function GlobalSearch(props: { onClose: () => void }) {
     share.clearPendingShare();
     props.onClose();
   };
+  const searchMessages = (query: string) => {
+    close();
+    searchStore.openSearch(query);
+  };
   return (
     <Modal align="top" ariaLabel="Search Slack" class="search-modal" onClose={close}>
       <Show when={share.pendingShareText()}>
@@ -23,13 +27,10 @@ export default function GlobalSearch(props: { onClose: () => void }) {
         )}
       </Show>
       <SearchSurface
-        expand={(inputs) => {
-          close();
-          searchStore.show(inputs);
-        }}
         initial={DEFAULT_INPUTS}
         jumpOnly={!!share.pendingShareText()}
         onOpened={props.onClose}
+        searchMessages={searchMessages}
       />
     </Modal>
   );

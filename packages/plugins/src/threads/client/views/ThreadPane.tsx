@@ -2,6 +2,8 @@ import { firstTruthy } from "@slock/core";
 import { Slot, service, usePoint } from "@slock/core/solid";
 import { prepareReplyLink } from "@slock/plugins/message-links/client/api/messageLinks";
 import type { ThreadPaneContent } from "@slock/plugins/messages/client/api";
+import { isMergeableDeleted, isShown } from "@slock/plugins/messages/client/api/deletedMessages";
+import { createMessageGrouper } from "@slock/plugins/messages/client/api/groupMessages";
 import { createMessageFocus } from "@slock/plugins/messages/client/api/messageFocus";
 import ComposerGate from "@slock/plugins/messages/client/api/pane/ComposerGate";
 import InPaneSearchBar from "@slock/plugins/messages/client/api/pane/InPaneSearchBar";
@@ -30,7 +32,10 @@ export default function ThreadPane(props: { pane: Pane<ThreadPaneContent> }) {
     null,
   );
 
-  const messages = createMemo(() => messagesStore.messagesInThread(thread().ts) ?? []);
+  const groupMessages = createMessageGrouper(isMergeableDeleted);
+  const messages = createMemo(() =>
+    groupMessages((messagesStore.messagesInThread(thread().ts) ?? []).filter(isShown)),
+  );
   const hasMore = () =>
     messagesStore.hasMoreReplies(thread().ts) || messagesStore.missingReplies(thread().ts) > 0;
 
@@ -41,6 +46,7 @@ export default function ThreadPane(props: { pane: Pane<ThreadPaneContent> }) {
 
   const feed = createFeedScroll({
     isLive: () => !hasMore(),
+    onJump: () => pagination.reset(),
     onMove: (direction) => {
       if (!feed.ready()) return;
       scrollAnchors.remember(
@@ -67,7 +73,7 @@ export default function ThreadPane(props: { pane: Pane<ThreadPaneContent> }) {
     ready: feed.ready,
     scroller: feed.element,
     settle: feed.settle,
-    size: () => messages().length,
+    loaded: () => messagesStore.messagesInThread(thread().ts),
   });
 
   const messageFocus = createMessageFocus(messages, feed, () => thread().channelId, {
@@ -218,6 +224,7 @@ export default function ThreadPane(props: { pane: Pane<ThreadPaneContent> }) {
         <Slot channelId={thread().channelId} point="messages.footer" threadTs={thread().ts} />
         <ComposerGate
           channelId={thread().channelId}
+          inThread
           locked={messages()[0]?.isLocked}
           notice={override()?.notice?.()}
         >
@@ -233,6 +240,7 @@ export default function ThreadPane(props: { pane: Pane<ThreadPaneContent> }) {
                     message: replyTargetMessage(),
                     onCancel: cancelReply,
                     onJump: jumpToReplyTarget,
+                    onRestore: () => setReplyTarget(rt),
                     onSent: cancelReply,
                     permalink: rt.permalink,
                   }

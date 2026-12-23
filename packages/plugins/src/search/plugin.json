@@ -1,6 +1,6 @@
 {
   "id": "search",
-  "category": "Search and files",
+  "category": "Core",
   "name": "Search",
   "requires": [
     "bootstrap",

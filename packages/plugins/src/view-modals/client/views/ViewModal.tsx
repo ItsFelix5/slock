@@ -138,7 +138,7 @@ export default function ViewModal() {
                 class="panel-close-btn"
                 icon="arrow-left"
                 iconSize={14}
-                label="Back"
+                aria-label="Back"
                 onClick={dismissTop}
               />
             </Show>

@@ -1,8 +1,8 @@
 import { EmojiText } from "@slock/blockkit";
-import { fileKindLabel, isCanvasFile } from "@slock/plugins/files/client/api/fileSummary";
-import { mentionText } from "@slock/plugins/users/client/api";
+import { fileMeta } from "@slock/plugins/files/client/api/fileSummary";
+import { plainTitle } from "@slock/plugins/users/client/api";
 import type { SlackFile } from "@slock/types";
-import { formatSize, Icon, type IconName } from "@slock/ui";
+import { Icon, type IconName } from "@slock/ui";
 import { Show } from "solid-js";
 import "./MessageFiles.css";
 
@@ -23,11 +23,9 @@ export default function FileCardInfo(props: { file: SlackFile; icon: IconName; l
       <Icon name={props.icon} size={20} />
       <span class="message-file-info flex-col">
         <span class="message-file-name truncate" data-link-url={props.linkUrl}>
-          <EmojiText text={mentionText(name())} />
+          <EmojiText text={plainTitle(name())} />
         </span>
-        <span class="message-file-meta meta-dim">
-          {fileKindLabel(props.file)} {isCanvasFile(props.file) ? "" : formatSize(props.file.size)}
-        </span>
+        <span class="message-file-meta meta-dim">{fileMeta(props.file)}</span>
       </span>
     </Show>
   );

@@ -1,6 +1,6 @@
 {
   "id": "profile",
-  "category": "People and channels",
+  "category": "Core",
   "name": "Profiles",
   "requires": ["dms", "query", "shell", "users"],
   "boot": true

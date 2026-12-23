@@ -14,17 +14,6 @@ export default function UserProfileSelfFields(props: { form: ProfileForm }) {
         type="text"
         value={form.inputs.name}
       />
-      <input
-        aria-label="Full name"
-        class="user-profile-pronouns-input"
-        data-commit-on-enter
-        disabled={form.isSavingField("fullName")}
-        onBlur={() => form.commitSelfField("fullName")}
-        onInput={(e) => form.setInput("fullName", e.currentTarget.value)}
-        placeholder="Full name"
-        type="text"
-        value={form.inputs.fullName}
-      />
       <textarea
         aria-label="Title"
         class="user-profile-title-input"

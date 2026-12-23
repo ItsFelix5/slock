@@ -1,4 +1,6 @@
+import { formatDayTime } from "@slock/core";
 import { service } from "@slock/core/solid";
+import { deletedThreadSize } from "@slock/plugins/messages/client/api/deletedMessages";
 import type { OpenThreadHandler } from "@slock/plugins/messages/client/api/messageFocus";
 import { formatInteractorNames } from "@slock/plugins/users/client/api";
 import type { ChannelId, Message } from "@slock/types";
@@ -8,12 +10,18 @@ import { Show } from "solid-js";
 const unreadStore = service("unread");
 const usersStore = service("users");
 const typingStore = service("typing");
+const env = service("env");
 
 export default function MessageRepliesButton(props: {
   channelId: ChannelId;
   msg: Message;
   onOpenThread: OpenThreadHandler;
 }) {
+  const label = () => {
+    const deleted = deletedThreadSize(props.msg);
+    const count = deleted || props.msg.replyCount;
+    return `${count} ${deleted ? "deleted " : ""}${count === 1 ? "reply" : "replies"}`;
+  };
   return (
     <button
       class="message-replies btn-reset flex-align-center icon-shift"
@@ -45,11 +53,13 @@ export default function MessageRepliesButton(props: {
       <Show when={unreadStore.isThreadUnread(props.msg)}>
         <span class="message-replies-unread" />
       </Show>
-      <span class="message-replies-count">
-        {props.msg.replyCount} {props.msg.replyCount === 1 ? "reply" : "replies"}
-      </span>
-      <Show when={props.msg.lastReplyLabel}>
-        <span class="message-replies-last truncate">Last reply {props.msg.lastReplyLabel}</span>
+      <span class="message-replies-count">{label()}</span>
+      <Show when={props.msg.latestReply}>
+        {(latest) => (
+          <span class="message-replies-last truncate">
+            Last reply {formatDayTime(latest(), env.now())}
+          </span>
+        )}
       </Show>
       <TypingIndicator
         inline

@@ -8,10 +8,9 @@ declare module "@slock/core/types" {
   }
 }
 
-export { draftCacheKey } from "./draftStore";
+export { draftCacheKey, type StoredDraft } from "./draftStore";
 
 const drafts = service("drafts");
 
-export const channelHasDraft = (channelId: ChannelId) => drafts.channelHasDraft(channelId);
 export const draftsForChannel = (channelId: ChannelId) => drafts.draftsForChannel(channelId);
 export const deleteEntry = (key: string, id: string) => drafts.deleteEntry(key, id);

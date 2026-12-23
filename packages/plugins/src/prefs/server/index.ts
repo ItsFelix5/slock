@@ -10,7 +10,6 @@ const setup: Setup = (ctx) => {
       channel_sections: prefs.channel_sections,
       emoji_use: prefs.emoji_use,
       frecency: trimFrecency(prefs),
-      muted_channels: prefs.muted_channels,
       notification_prefs: prefs.all_notifications_prefs,
     })),
   );

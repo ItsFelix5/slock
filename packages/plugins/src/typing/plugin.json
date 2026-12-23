@@ -1,6 +1,6 @@
 {
   "id": "typing",
-  "category": "People and channels",
+  "category": "Core",
   "name": "Typing indicator",
   "requires": ["realtime", "users"],
   "boot": true

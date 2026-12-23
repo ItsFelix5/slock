@@ -8,7 +8,8 @@ export {
   fetchConversationView,
   invalidateConversationView,
 } from "./channels";
-export { uploadFilesForEdit } from "./content";
+export type { UploadedFile } from "./content";
+export { completeUploads, uploadBytes, uploadFilesForEdit } from "./content";
 export { fetchCounts } from "./counts";
 export {
   fetchMessagesByIds,

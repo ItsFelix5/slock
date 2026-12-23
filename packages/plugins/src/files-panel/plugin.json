@@ -1,6 +1,6 @@
 {
   "id": "files-panel",
-  "category": "Search and files",
+  "category": "Core",
   "name": "Files panel",
   "requires": ["composer", "files", "message-links", "query", "search", "shell"],
   "boot": true

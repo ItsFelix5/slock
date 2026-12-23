@@ -1,4 +1,4 @@
-import { createCopyFeedback, fuzzySearch, ICON_NAMES, Icon } from "@slock/ui";
+import { createCopyFeedback, fuzzySearch, ICON_NAMES, Icon, TruncatedText } from "@slock/ui";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import "./IconsTab.css";
 
@@ -40,7 +40,9 @@ export default function IconsTab() {
                 type="button"
               >
                 <Icon name={copiedKey() === name ? "check" : name} size={20} />
-                <span class="debug-icon-cell-name truncate">{name}</span>
+                <TruncatedText class="debug-icon-cell-name" text={name}>
+                  {name}
+                </TruncatedText>
               </button>
             )}
           </For>

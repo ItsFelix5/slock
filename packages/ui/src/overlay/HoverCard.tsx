@@ -51,7 +51,7 @@ export default function HoverCard(props: HoverCardProps) {
         onFocusOut={handleFocusOut}
         onMouseEnter={() => intent().cancelClose()}
         onMouseLeave={() => intent().scheduleClose()}
-        onScroll={close}
+        onAnchorLost={close}
         open
         panelRef={(element) => {
           panelRef = element;

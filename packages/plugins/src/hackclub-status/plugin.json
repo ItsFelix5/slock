@@ -2,6 +2,5 @@
   "id": "hackclub-status",
   "category": "Looks and layout",
   "name": "Hack Club status",
-  "requires": ["appearance", "query"],
-  "boot": true
+  "requires": ["appearance", "query"]
 }

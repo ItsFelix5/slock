@@ -1,7 +1,7 @@
 import { EmojiText } from "@slock/blockkit";
 import { Slot, service } from "@slock/core/solid";
 import { copyCanvasLink } from "@slock/plugins/message-links/client/api/messageLinks";
-import { mentionText } from "@slock/plugins/users/client/api";
+import { plainTitle } from "@slock/plugins/users/client/api";
 import { Button, IconButton, InlineFeedback, type Pane, PanelHeader } from "@slock/ui";
 import { Show } from "solid-js";
 import type { CanvasPaneContent } from "../api";
@@ -67,7 +67,7 @@ export default function CanvasPane(props: { pane: Pane<CanvasPaneContent> }) {
       >
         <div class="canvas-panel-header-info flex-align-center">
           <div class="canvas-panel-title truncate title-sm">
-            <EmojiText text={mentionText(props.pane.content.title) || "Untitled canvas"} />
+            <EmojiText text={plainTitle(props.pane.content.title) || "Untitled canvas"} />
           </div>
           <Show when={file().data?.permalink}>
             {(link) => (
@@ -75,7 +75,7 @@ export default function CanvasPane(props: { pane: Pane<CanvasPaneContent> }) {
                 class="canvas-panel-copy-link"
                 icon="link"
                 iconSize={15}
-                label="Copy link"
+                aria-label="Copy link"
                 onClick={() => copyCanvasLink(fileId(), link())}
                 size="sm"
               />
@@ -84,7 +84,7 @@ export default function CanvasPane(props: { pane: Pane<CanvasPaneContent> }) {
           <IconButton
             icon="info"
             iconSize={15}
-            label="File details"
+            aria-label="File details"
             onClick={() =>
               files.open({
                 filetype: "quip",
@@ -101,7 +101,7 @@ export default function CanvasPane(props: { pane: Pane<CanvasPaneContent> }) {
             active={panels.commentsOpen()}
             icon="comments"
             iconSize={15}
-            label="Comments"
+            aria-label="Comments"
             onClick={panels.toggleComments}
             ref={(element) => {
               commentsButton = element;
@@ -113,7 +113,7 @@ export default function CanvasPane(props: { pane: Pane<CanvasPaneContent> }) {
             class="canvas-panel-history"
             icon="history"
             iconSize={15}
-            label="Version history"
+            aria-label="Version history"
             onClick={panels.toggleHistory}
             ref={(element) => {
               historyButton = element;
@@ -147,6 +147,11 @@ export default function CanvasPane(props: { pane: Pane<CanvasPaneContent> }) {
         </Show>
         <Show when={!loading() && content().data?.doc}>
           <div class="canvas-panel-scroll-row">
+            <CanvasOutlineNav
+              activeIndex={outline.activeIndex()}
+              headings={outline.headings()}
+              onNavigate={outline.jumpTo}
+            />
             <Show
               fallback={
                 <Show keyed when={editorKey()}>
@@ -200,11 +205,6 @@ export default function CanvasPane(props: { pane: Pane<CanvasPaneContent> }) {
                 versions={history.versions().data ?? []}
               />
             </Show>
-            <CanvasOutlineNav
-              activeIndex={outline.activeIndex()}
-              headings={outline.headings()}
-              onNavigate={outline.jumpTo}
-            />
           </div>
         </Show>
       </div>

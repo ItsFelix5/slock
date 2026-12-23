@@ -1,7 +1,7 @@
 import { defined } from "@slock/core";
-import { compareTs } from "@slock/slack";
 import type { ChannelId, Message } from "@slock/types";
 import { confirmsPending, dedupeMessages, isPendingMessage } from "../../api/messageMerge";
+import { compareMessages } from "../../api/messageOrder";
 
 export function createMessageMergeActions(deps: {
   updateChannelMessages: (channelId: ChannelId, update: (existing: Message[]) => Message[]) => void;
@@ -10,7 +10,7 @@ export function createMessageMergeActions(deps: {
     deps.updateChannelMessages(channelId, (existing) => {
       const messages = dedupeMessages(existing);
       if (messages.some((m) => m.ts === msg.ts)) return messages;
-      const idx = messages.findIndex((m) => compareTs(m.ts, msg.ts) > 0);
+      const idx = messages.findIndex((m) => compareMessages(m, msg) > 0);
       if (idx === -1) return [...messages, msg];
       return [...messages.slice(0, idx), msg, ...messages.slice(idx)];
     });
@@ -32,7 +32,7 @@ export function createMessageMergeActions(deps: {
       return dedupeMessages(next);
     }
     const last = existing.at(-1);
-    if (!last || compareTs(last.ts, msg.ts) < 0) return [...existing, msg];
+    if (!last || compareMessages(last, msg) < 0) return [...existing, msg];
     return dedupeMessages([...existing, msg]);
   }
   return { insertMessageInOrder, mergeIncomingMessage };

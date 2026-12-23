@@ -1,4 +1,4 @@
-import type { Env, TimerHandle } from "@slock/core";
+import { backoff, type Env, type TimerHandle } from "@slock/core";
 import {
   type Credentials,
   enterpriseIdFromRoute,
@@ -6,7 +6,6 @@ import {
 } from "@slock/plugins/slack/server/api/auth";
 import { isFileId, isUserId } from "@slock/slack";
 import type { FileId, UserId } from "@slock/types";
-import { backoff } from "../protocol/backoff";
 import type { GatewayEvent, RealtimeEventHook, RealtimeTrim } from "./api";
 import { parseFrame } from "./frame";
 import { trimSlackGatewayPayload } from "./trim";

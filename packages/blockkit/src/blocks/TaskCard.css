@@ -3,8 +3,11 @@
   width: fit-content;
   font-size: var(--font-size-control);
   color: var(--text-secondary);
-  cursor: pointer;
   list-style: none;
+}
+
+summary.bk-disclosure-summary {
+  cursor: pointer;
 }
 
 .bk-disclosure-summary::-webkit-details-marker {
@@ -24,23 +27,17 @@
 }
 
 .bk-task-status {
-  width: 5px;
-  height: 5px;
-  margin: 0 4.5px;
-  background: var(--text-dim);
-  border-radius: var(--radius-circle);
-}
-
-.bk-task-status--in_progress {
-  background: var(--text-secondary);
+  flex-shrink: 0;
+  color: var(--text-secondary);
 }
 
 .bk-task-status--error {
-  background: var(--block-kit-button-danger);
+  color: var(--error-text);
 }
 
-.bk-task-done {
-  color: var(--text-secondary);
+.bk-task-meta {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
 }
 
 .bk-task-sources {

@@ -5,9 +5,9 @@ import {
   fetchConversationView,
   invalidateConversationView,
 } from "@slock/plugins/slack/client/api/conversationView";
-import { mentionText } from "@slock/plugins/users/client/api";
+import { plainTitle } from "@slock/plugins/users/client/api";
 import type { CanvasListItem, ChannelId, FileId } from "@slock/types";
-import { createStore } from "solid-js";
+import { createStore, untrack } from "solid-js";
 import {
   CanvasReadError,
   canvasFileTitle,
@@ -21,6 +21,7 @@ export function createCanvasStore(deps: {
 }) {
   const notVisible = createFlags<FileId>();
   const [remoteChanges, setRemoteChanges] = createStore<Record<FileId, number>>({});
+  const loadedChanges = new Map<FileId, number>();
 
   const titles = defineQuery<FileId, string>({
     gcMs: Number.POSITIVE_INFINITY,
@@ -51,6 +52,10 @@ export function createCanvasStore(deps: {
   }
 
   async function fetchVisibleCanvas(fileId: FileId, signal?: AbortSignal): Promise<LoadedCanvas> {
+    loadedChanges.set(
+      fileId,
+      untrack(() => remoteChanges[fileId] ?? 0),
+    );
     try {
       const canvas = await fetchCanvas(fileId, signal);
       notVisible.set(fileId, false);
@@ -77,7 +82,7 @@ export function createCanvasStore(deps: {
   return {
     canvasesFor,
     canvasTitle: (fileId: FileId): string | undefined =>
-      mentionText(titles.peek(fileId) ?? "") || undefined,
+      plainTitle(titles.peek(fileId) ?? "") || undefined,
     rawCanvasTitle: (fileId: FileId): string | undefined => titles.peek(fileId) || undefined,
     createCanvasContentQuery: (fileId: () => FileId) => canvasContent.state(fileId),
     peekCanvasContent: (fileId: FileId) => canvasContent.peek(fileId),
@@ -92,7 +97,11 @@ export function createCanvasStore(deps: {
         draft[fileId] = (draft[fileId] ?? 0) + 1;
       }),
     openCanvasPane,
-    remoteChangeTick: (fileId: FileId) => remoteChanges[fileId] ?? 0,
+    // Zero once a load started after the latest change, so a fresh editor knows whether it is behind.
+    remoteChangeTick(fileId: FileId) {
+      const tick = remoteChanges[fileId] ?? 0;
+      return tick > (loadedChanges.get(fileId) ?? 0) ? tick : 0;
+    },
     setCanvasTitle(paneId: string, fileId: FileId, title: string) {
       titles.set(fileId, title);
       deps.panes.setPaneContent(paneId, { fileId, kind: "canvas", title });

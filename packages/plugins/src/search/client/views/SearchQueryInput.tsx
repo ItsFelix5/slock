@@ -1,6 +1,7 @@
 import { service } from "@slock/core/solid";
 import { createListboxActiveIndex, FloatingPanel, Icon, SuggestionList } from "@slock/ui";
 import { createMemo, createSignal, createUniqueId, onSettled, untrack } from "solid-js";
+import { partialToken } from "./lib/queryToken";
 import { createSearchQueryEditor, type SearchQueryEditorDeps } from "./lib/searchQueryEditor";
 import { createTokenEntitySearch, mergeById } from "./lib/tokenEntitySearch";
 import {
@@ -17,7 +18,7 @@ const usersStore = service("users");
 const SUGGESTION_LIMIT = 8;
 
 export interface SearchQueryInputHandle {
-  focus: () => void;
+  focus: (selectAll?: boolean) => void;
   insert: (text: string) => void;
   setQuery: (text: string) => void;
 }
@@ -32,12 +33,14 @@ export default function SearchQueryInput(props: {
   onRemove?: () => boolean;
   onSubmit: (split: boolean) => void;
   placeholder: string;
+  suggestSigils?: boolean;
+  suggestWords?: boolean;
 }) {
   let containerEl: HTMLDivElement | undefined;
   let suggestionsListRef: HTMLDivElement | undefined;
 
   const [text, setText] = createSignal({ aligned: "", cursor: 0 });
-  const [dismissed, setDismissed] = createSignal(false);
+  const [dismissed, setDismissed] = createSignal(true);
   const suggestionListId = createUniqueId();
 
   const editor = createSearchQueryEditor({
@@ -54,7 +57,7 @@ export default function SearchQueryInput(props: {
       props.onQuery(query);
       if (!typed) return;
       setDismissed(false);
-      setActiveSuggestion(0);
+      setActiveSuggestion(null);
     },
     onRemove: () => !!props.onRemove?.(),
     onSubmit: (split) => props.onSubmit(split),
@@ -74,7 +77,12 @@ export default function SearchQueryInput(props: {
       text().cursor,
       mergeById(usersStore.knownUsers(), remoteUsers()),
       mergeById<{ id: string; name: string }>(channelsStore.channels(), remoteChannels()),
-      { ...activeViewSuggestionContext(), modifiers: props.modifiers },
+      {
+        ...activeViewSuggestionContext(),
+        modifiers: props.modifiers,
+        sigils: props.suggestSigils,
+        words: props.suggestWords,
+      },
     ).slice(0, SUGGESTION_LIMIT),
   );
   const suggestionsOpen = createMemo(() => suggestions().length > 0 && !dismissed());
@@ -83,6 +91,8 @@ export default function SearchQueryInput(props: {
       () => suggestions().length,
       suggestionListId,
       () => suggestionsListRef,
+      // Only a typed "filter:" lets Enter take a suggestion; bare words still submit.
+      () => (partialToken(text().aligned, text().cursor)?.modifier ? 0 : null),
     );
 
   onSettled(() => {
@@ -92,7 +102,10 @@ export default function SearchQueryInput(props: {
     untrack(() => {
       editor.setQueryText(props.initial ?? "");
       props.handle?.({
-        focus: () => quill.focus(),
+        focus: (selectAll) => {
+          quill.focus();
+          if (selectAll) quill.setSelection(0, quill.getLength() - 1);
+        },
         insert: editor.insert,
         setQuery: editor.setQueryText,
       });

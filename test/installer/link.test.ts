@@ -29,3 +29,24 @@ test(
   },
   BUILD_TIMEOUT,
 );
+
+test(
+  "the entry stylesheets ship as one request",
+  async () => {
+    const plugin = writePlugin(
+      root,
+      "plain",
+      { boot: true },
+      { "client/index.ts": "export default () => {};\n" },
+    );
+    const base = await buildBase(false);
+    const client = await linkClient([unitOf(plugin)], base, false);
+    const links = client.html(false).match(/rel="stylesheet"/g) ?? [];
+
+    expect(links).toHaveLength(1);
+    const href = client.html(false).match(/href="([^"]+\.css)" rel="stylesheet"/)?.[1] ?? "";
+    expect(client.files.get(href)?.contentType).toBe("text/css;charset=utf-8");
+    expect([...client.files.keys()].filter((url) => url.endsWith(".css"))).toEqual([href]);
+  },
+  BUILD_TIMEOUT,
+);

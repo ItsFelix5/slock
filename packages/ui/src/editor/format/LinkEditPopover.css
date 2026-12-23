@@ -12,3 +12,7 @@
   border-color: var(--accent);
   outline: none;
 }
+
+.link-edit-button {
+  align-self: flex-end;
+}

@@ -43,6 +43,7 @@ export function trimUser(user: RawUser): RawUser {
     is_bot: user.is_bot,
     is_owner: user.is_owner,
     is_primary_owner: user.is_primary_owner,
+    is_stranger: user.is_stranger,
     name: user.name,
     presence: user.presence,
     profile: trimProfile(user.profile ?? {}),

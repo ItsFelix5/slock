@@ -47,10 +47,11 @@ export async function reportFlaronChannelNames(
   names: string[],
   request: Requester = fetch,
 ): Promise<void> {
-  await request("https://flaron.halceon.dev/cnames", {
+  const response = await request("https://flaron.halceon.dev/cnames", {
     body: JSON.stringify(names),
     headers: { "content-type": "application/json" },
     method: "POST",
     signal: AbortSignal.timeout(5000),
   });
+  if (!response.ok) throw new Error(`Flaron responded ${response.status}`);
 }

@@ -1,6 +1,6 @@
 import type { Services } from "@slock/core/types";
 import type { User } from "@slock/types";
-import { createRoot, flush } from "solid-js";
+import { createRoot, createSignal, flush } from "solid-js";
 import { createFakeEnv, partialService } from "../../../support/core";
 import { startQueryHost } from "../../../support/queryHost";
 import { ch, uid } from "../../../support/slack";
@@ -12,6 +12,8 @@ export const person: User = partialService<User>({ id: ANA, name: "Ana" });
 
 const MEMBERS = /\/members\?/;
 const MANAGERS = /\/managers$/;
+const COUNTS = /\/counts$/;
+const PEOPLE = /\/people$/;
 
 export const json = (body: object) => new Response(JSON.stringify(body));
 export const refusal = (error: string) => new Response(JSON.stringify({ error }), { status: 400 });
@@ -22,6 +24,7 @@ export async function startMembers(
     failPage?: (filter: string, load: number) => string | undefined;
     list?: HTMLElement;
     pages?: number;
+    presence?: "active" | "away";
   } = {},
 ) {
   const { failPage, list, pages = 1 } = options;
@@ -38,6 +41,8 @@ export async function startMembers(
     if (error) return refusal(error);
     return json({ next_marker: load < pages ? `page${load}` : "", results: [] });
   });
+  env.fetch.respond(COUNTS, () => json({ counts: { apps: 0, people: 1 } }));
+  env.fetch.respond(PEOPLE, () => json({ complete: true, ids: [ANA] }));
   env.fetch.respond(MANAGERS, () =>
     failManagers ? refusal("no_permission") : json({ userIds: [] }),
   );
@@ -62,8 +67,16 @@ export async function startMembers(
         }),
       );
       ctx.provide(
+        "realtime",
+        partialService<Services["realtime"]>({
+          gatewayConnected: createSignal(true)[0],
+          send: () => true,
+        }),
+      );
+      ctx.provide(
         "users",
         partialService<Services["users"]>({
+          knownPresence: () => options.presence,
           searchUsers: () => Promise.resolve([]),
           userById: () => person,
         }),
@@ -86,7 +99,6 @@ export async function startMembers(
       channelName: () => "general",
       groupChat: () => false,
       list: () => list,
-      memberCount: () => 0,
       onMembersChanged: () => changed++,
     }),
   );

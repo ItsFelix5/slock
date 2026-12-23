@@ -2,69 +2,85 @@ import { type EmojiSource, standardEmojiEntries } from "@slock/blockkit";
 import { service } from "@slock/core/solid";
 import { fuzzySearch } from "@slock/ui";
 import { createMemo } from "solid-js";
-import { mergeEmojiEntries } from "../emojiPickerEntries";
 
 const prefsStore = service("prefs");
 
-function spaced(text: string): string {
-  return text.replace(/[\s_-]+/g, " ");
-}
-
 export interface EmojiEntry {
+  aliases: string[];
   name: string;
-  searchText: string;
   unicode?: string;
 }
 
-const STANDARD_EMOJI_ENTRIES: EmojiEntry[] = standardEmojiEntries().map(
-  (e): EmojiEntry => ({
-    name: e.name,
-    searchText: spaced([e.name, ...e.aliases].join(" ")),
-    unicode: e.unicode,
-  }),
-);
-
-const STANDARD_EMOJI_BY_NAME = new Map(STANDARD_EMOJI_ENTRIES.map((e) => [e.name, e.unicode]));
-
-export function standardEmojiUnicode(name: string): string | undefined {
-  return STANDARD_EMOJI_BY_NAME.get(name);
+export interface EmojiMatch {
+  entry: EmojiEntry;
+  matched: string;
 }
 
-function customEmojiEntries(source: EmojiSource): EmojiEntry[] {
-  return source
-    .names()
-    .filter((n) => source.url(n))
-    .map((name): EmojiEntry => ({ name, searchText: spaced(name) }));
+const spaced = (text: string) => text.replace(/[\s:_-]+/g, " ").trim();
+
+function buildEntries(source: EmojiSource) {
+  const names = source.names();
+  const custom = names
+    .filter((name) => source.url(name) && !source.aliasTarget(name))
+    .map((name): EmojiEntry => ({ aliases: [], name }));
+  const standard = standardEmojiEntries().map(
+    (entry): EmojiEntry => ({ ...entry, aliases: [...entry.aliases] }),
+  );
+  const byName = new Map<string, EmojiEntry>();
+  for (const entry of [...standard, ...custom])
+    for (const name of [entry.name, ...entry.aliases]) byName.set(name, entry);
+  for (const alias of names) {
+    const target = source.aliasTarget(alias);
+    const entry = target && byName.get(target);
+    if (!entry) continue;
+    entry.aliases.push(alias);
+    byName.set(alias, entry);
+  }
+  return { byName, custom, standard };
 }
 
 export function createEmojiIndex(source: EmojiSource) {
-  const allEmojiEntries = createMemo(() =>
-    mergeEmojiEntries(customEmojiEntries(source), STANDARD_EMOJI_ENTRIES),
+  const built = createMemo(() => buildEntries(source));
+  const emojiEntryByName = (name: string) => built().byName.get(name);
+
+  const allEmojiEntries = createMemo(() => {
+    const { byName, custom, standard } = built();
+    return [...standard.filter((entry) => byName.get(entry.name) === entry), ...custom];
+  });
+
+  const candidates = createMemo(() =>
+    allEmojiEntries().flatMap((entry) =>
+      [entry.name, ...entry.aliases].map((matched) => ({
+        entry,
+        matched,
+        text: spaced(matched),
+      })),
+    ),
   );
-  const byName = createMemo(() => new Map(allEmojiEntries().map((entry) => [entry.name, entry])));
-  const emojiEntryByName = (name: string): EmojiEntry | undefined => byName().get(name);
 
-  function searchEmoji(entries: EmojiEntry[], query: string): EmojiEntry[] {
-    if (!query.trim()) return [];
-    return fuzzySearch(entries, {
-      altText: (e) => e.searchText,
-      frequency: (e) => prefsStore.emojiUseScore(e.name),
+  const useScores = createMemo(() => {
+    const scores = new Map<EmojiEntry, number>();
+    for (const name of prefsStore.usedEmojiNames()) {
+      const entry = emojiEntryByName(name);
+      const score = prefsStore.emojiUseScore(name);
+      if (entry && score > 0) scores.set(entry, (scores.get(entry) ?? 0) + score);
+    }
+    return scores;
+  });
+
+  function searchEmoji(query: string): EmojiMatch[] {
+    const ranked = fuzzySearch(candidates(), {
+      frequency: ({ entry }) => useScores().get(entry) ?? 0,
       query: spaced(query),
-      text: (e) => spaced(e.name),
+      text: ({ text }) => text,
     });
+    const best = new Map<EmojiEntry, EmojiMatch>();
+    for (const match of ranked) if (!best.has(match.entry)) best.set(match.entry, match);
+    return [...best.values()];
   }
 
-  function frequentEmoji(): EmojiEntry[] {
-    return prefsStore
-      .usedEmojiNames()
-      .flatMap((name) => {
-        const entry = emojiEntryByName(name);
-        const score = prefsStore.emojiUseScore(name);
-        return entry && score > 0 ? [{ entry, score }] : [];
-      })
-      .sort((a, b) => b.score - a.score)
-      .map((x) => x.entry);
-  }
+  const frequentEmoji = () =>
+    [...useScores()].sort(([, a], [, b]) => b - a).map(([entry]) => entry);
 
   return { allEmojiEntries, emojiEntryByName, frequentEmoji, searchEmoji, source };
 }

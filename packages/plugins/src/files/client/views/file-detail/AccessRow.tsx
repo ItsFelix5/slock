@@ -47,7 +47,13 @@ export default function AccessRow(props: {
       </Show>
       <Show fallback={<span />} when={props.onRemove}>
         {(onRemove) => (
-          <IconButton icon="close" iconSize={14} label="Remove" onClick={onRemove()} size="sm" />
+          <IconButton
+            icon="close"
+            iconSize={14}
+            aria-label="Remove"
+            onClick={onRemove()}
+            size="sm"
+          />
         )}
       </Show>
     </div>

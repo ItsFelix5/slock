@@ -1,9 +1,6 @@
-import { service } from "@slock/core/solid";
-import { ifPresent, isUserId, parseUserId, RELAY_BOT_ID } from "@slock/slack";
+import { isUserId, parseUserId } from "@slock/slack";
 import type { Attachment, Message, TeamId, UserId } from "@slock/types";
 import { DEFAULT_AVATAR_COLOR } from "@slock/ui";
-
-const usersStore = service("users");
 
 const USER_PROFILE_ID_RE = /^[UW]/;
 const SLACKBOT_ID = parseUserId("USLACKBOT");
@@ -20,17 +17,11 @@ export function resolveBotProfileUserId(
     : undefined;
 }
 
-function resolveRelaySenderId(msg: Pick<Message, "botId" | "botName">): UserId | undefined {
-  return msg.botId === RELAY_BOT_ID && msg.botName
-    ? ifPresent(parseUserId, usersStore.userIdByName(msg.botName))
-    : undefined;
-}
-
 export function resolveProfileUserId(
   msg: Pick<Message, "botId" | "botName" | "userId">,
 ): UserId | undefined {
   if (msg.userId && USER_PROFILE_ID_RE.test(msg.userId)) return msg.userId;
-  return resolveRelaySenderId(msg) ?? resolveBotProfileUserId(msg);
+  return resolveBotProfileUserId(msg);
 }
 
 export function isRealUserId(id: string | undefined): id is UserId {
@@ -46,7 +37,7 @@ export interface MessageAuthorFields {
 }
 
 export function hasRealMessageAuthor(msg: MessageAuthorFields): boolean {
-  return (!!msg.userId && msg.userId !== msg.botId) || !!resolveRelaySenderId(msg);
+  return !!msg.userId && msg.userId !== msg.botId;
 }
 
 export function isBareLinkUnfurl(a: Attachment) {
@@ -74,6 +65,19 @@ export function resolveAttachmentAuthorName(
   return (
     (attachment.authorId ? userById(attachment.authorId)?.name : undefined) ?? attachment.authorName
   );
+}
+
+export function resolveAttachmentAuthor(
+  attachment: Pick<Attachment, "authorIcon" | "authorId" | "authorName">,
+  userById: (id: UserId) => { avatarUrl?: string; name: string } | undefined,
+): MessageAuthorAvatarView {
+  const { authorIcon, authorId } = attachment;
+  return {
+    avatarColor: DEFAULT_AVATAR_COLOR,
+    avatarUrl: authorIcon ?? (authorId && userById(authorId)?.avatarUrl),
+    id: authorId ?? "",
+    name: resolveAttachmentAuthorName(attachment, userById) ?? "Forwarded message",
+  };
 }
 
 export function resolveAuthorDisplayName(

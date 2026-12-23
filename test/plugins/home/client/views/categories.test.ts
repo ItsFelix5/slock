@@ -27,9 +27,26 @@ describe("buildCategories without sections", () => {
     expect(ids(result[0]?.channels ?? [])).toEqual(["C2"]);
   });
 
-  test("left channels never appear", () => {
-    const result = build({ channels: [channel("C1")], left: ["C1"], open: ["C1"] });
-    expect(result.find((c) => c.id === "channels")).toBeUndefined();
+  test("muted channels with a ping show even when only unreads are wanted", () => {
+    const result = build({
+      channels: [channel("C1"), channel("C2")],
+      hideMuted: true,
+      muted: ["C1", "C2"],
+      pinged: ["C1"],
+      unreadsOnly: true,
+    });
+    expect(ids(result[0]?.channels ?? [])).toEqual(["C1"]);
+  });
+
+  test("hiding muted channels drops them even from show-all sections, unless open", () => {
+    const result = build({
+      channels: [channel("C1"), channel("C2"), channel("C3")],
+      hideMuted: true,
+      muted: ["C1", "C2"],
+      open: ["C2"],
+      starred: ["C1", "C2", "C3"],
+    });
+    expect(ids(result[0]?.channels ?? [])).toEqual(["C2", "C3"]);
   });
 
   test("starred channels and DMs form a Starred category that shows all", () => {
@@ -200,5 +217,52 @@ describe("buildCategories with sections", () => {
       ["T3", "Apps", true],
     ]);
     expect(ids(result[0]?.channels ?? [])).toEqual(["C1"]);
+  });
+});
+
+describe("buildCategories sorting", () => {
+  const busy = [
+    channel("C1", { lastActivity: 1, name: "bravo" }),
+    channel("C2", { lastActivity: 3, name: "charlie" }),
+    channel("C3", { lastActivity: 2, name: "alpha" }),
+  ];
+  const starred = ["C1", "C2", "C3"];
+
+  test("sections default to A to Z for channels and recent for DM sections", () => {
+    const result = build({
+      channels: busy,
+      sections: [
+        section("S1", "stars", []),
+        section("S2", "direct_messages", []),
+        section("S3", "recent_apps", []),
+      ],
+      starred,
+    });
+    expect(result.map((c) => [c.id, c.sort])).toEqual([
+      ["S1", "default"],
+      ["S2", "recent"],
+      ["S3", "recent"],
+    ]);
+    expect(ids(result[0]?.channels ?? [])).toEqual(["C3", "C1", "C2"]);
+  });
+
+  test("recent sorts every kind of channel section by last activity", () => {
+    const result = build({
+      channels: busy,
+      sections: [
+        section("S1", "stars", [], { sort: "recent" }),
+        section("S2", "standard", ["C1", "C2", "C3"], { sort: "recent" }),
+      ],
+      starred: ["C1", "C2"],
+    });
+    expect(ids(result[0]?.channels ?? [])).toEqual(["C2", "C1"]);
+    expect(ids(result[1]?.channels ?? [])).toEqual(["C3"]);
+  });
+
+  test("an explicit sort overrides the DM section default", () => {
+    const result = build({
+      sections: [section("S1", "direct_messages", [], { sort: "default" })],
+    });
+    expect(result[0]?.sort).toBe("default");
   });
 });

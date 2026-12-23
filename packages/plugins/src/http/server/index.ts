@@ -3,7 +3,7 @@ import { errorMessage } from "@slock/core";
 import type { HttpContext } from "@slock/core/http";
 import { UPGRADED } from "@slock/core/http";
 import { compressResponse } from "./api/compression";
-import type { CspDirectives } from "./api/csp";
+import { type CspDirectives, needsCsp } from "./api/csp";
 
 const BASE_CSP: CspDirectives = {
   "base-uri": ["'none'"],
@@ -52,7 +52,7 @@ const setup: Setup = (ctx) => {
       try {
         const res = (await next()) ?? new Response("not found", { status: 404 });
         if (res === UPGRADED) return res;
-        res.headers.set("content-security-policy", policy(contributions()));
+        if (needsCsp(res)) res.headers.append("content-security-policy", policy(contributions()));
         res.headers.set("x-content-type-options", "nosniff");
         return await compressResponse(res, c.req.headers.get("accept-encoding"));
       } catch (error) {

@@ -7,8 +7,10 @@ const TENOR_KEY = "3Z0688EVWYKH";
 const TENOR_URL = "https://g.tenor.com/v1";
 const LIMIT = 30;
 
+type TenorMedia = { url: string; dims: [number, number] };
+
 type TenorResponse = {
-  results: { itemurl: string; media: { gif: { url: string }; tinygif: { url: string } }[] }[];
+  results: { itemurl: string; media: { gif: TenorMedia; tinygif: TenorMedia }[] }[];
 };
 
 async function fetchTenor(
@@ -27,7 +29,11 @@ async function fetchTenor(
   const data: TenorResponse = await response.json();
   return data.results.flatMap((result) => {
     const [media] = result.media;
-    return media ? [{ media: media.gif.url, preview: media.tinygif.url, url: result.itemurl }] : [];
+    if (!media) return [];
+    const [width, height] = media.tinygif.dims;
+    return [
+      { height, media: media.gif.url, preview: media.tinygif.url, url: result.itemurl, width },
+    ];
   });
 }
 

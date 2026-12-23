@@ -5,7 +5,7 @@ import {
 } from "../../../../packages/plugins/src/drafts/client/draftSession";
 import { stamp } from "../../../support/slack";
 import { blocks } from "./composerHarness";
-import { entry, kinds, sync } from "./draftSessionFacts";
+import { bodyOf, entry, kinds, sync } from "./draftSessionFacts";
 
 describe("default draft for a key", () => {
   test("waits for the store and adopts the newest draft", () => {
@@ -51,7 +51,7 @@ describe("orphaned draft id", () => {
   });
 
   test("typed text is parked on the new draft instead of reloaded", () => {
-    const text = { blocks: blocks("keep me"), empty: false };
+    const text = { body: bodyOf(blocks("keep me")), empty: false };
     const before = sync(initialSession, { ...withOrphan, ...text }).state;
     const step = sync(before, { ...afterRemoval, ...text });
     expect(step.state).toMatchObject({ loadedFor: "C1::new", persistedFor: "C1::new" });
@@ -62,7 +62,20 @@ describe("orphaned draft id", () => {
     const step = sync(loaded(), afterRemoval);
     expect(step.state.loadedFor).toBe("C1::gone");
     const next = sync(step.state, { activeDraftId: undefined, entries: [entry("D1")] });
-    expect(next.effects).toContainEqual({ blocks: [], kind: "loadIntoEditor" });
+    expect(next.effects).toContainEqual({ body: bodyOf([]), kind: "loadIntoEditor" });
+  });
+
+  test("a draft removed for being emptied is not reloaded over the editor", () => {
+    const entries = [entry("D1")];
+    const open = sync(initialSession, { activeDraftId: "D1", entries }).state;
+    const emptied = sync(open, { activeDraftId: "D1", body: bodyOf([]), empty: true, entries });
+    expect(kinds(emptied.effects)).toContain("removeDraft");
+
+    const gone = sync(emptied.state, { activeDraftId: "D1", empty: true, entries: [] });
+    const settled = sync(gone.state, { activeDraftId: undefined, empty: true, entries: [] });
+    const effects = kinds([...gone.effects, ...settled.effects]);
+    expect(effects).not.toContain("loadIntoEditor");
+    expect(effects).toContain("flushPendingSave");
   });
 
   test("is not orphaned before the store is ready", () => {
@@ -77,11 +90,14 @@ describe("loading into the editor", () => {
 
   test("loads the active draft once per token", () => {
     const first = sync(initialSession, { activeDraftId: "D1", entries });
-    expect(first.effects).toContainEqual({ blocks: blocks("text D1"), kind: "loadIntoEditor" });
+    expect(first.effects).toContainEqual({
+      body: bodyOf(blocks("text D1")),
+      kind: "loadIntoEditor",
+    });
 
     const typing = sync(first.state, {
       activeDraftId: "D1",
-      blocks: blocks("x"),
+      body: bodyOf(blocks("x")),
       empty: false,
       entries,
     });
@@ -91,16 +107,22 @@ describe("loading into the editor", () => {
   test("loads again when the id changes", () => {
     const first = sync(initialSession, { activeDraftId: "D1", entries });
     const next = sync(first.state, { activeDraftId: "D2", entries });
-    expect(next.effects).toContainEqual({ blocks: blocks("text D2"), kind: "loadIntoEditor" });
+    expect(next.effects).toContainEqual({
+      body: bodyOf(blocks("text D2")),
+      kind: "loadIntoEditor",
+    });
   });
 
   test("falls back to unsaved text, then to an empty editor", () => {
     const unsaved = blocks("unsaved");
-    expect(sync(initialSession, { unsaved }).effects).toContainEqual({
-      blocks: unsaved,
+    expect(sync(initialSession, { unsaved: bodyOf(unsaved) }).effects).toContainEqual({
+      body: bodyOf(unsaved),
       kind: "loadIntoEditor",
     });
-    expect(sync(initialSession).effects).toContainEqual({ blocks: [], kind: "loadIntoEditor" });
+    expect(sync(initialSession).effects).toContainEqual({
+      body: bodyOf([]),
+      kind: "loadIntoEditor",
+    });
   });
 
   test("does nothing until the editor and store are ready", () => {
@@ -134,7 +156,7 @@ describe("tokens set by other events", () => {
 
   test("the new draft after a send is not reloaded over typed text", () => {
     const { state } = reduceSession(initialSession, { draftKey: "C1", kind: "sent" });
-    const step = sync(state, { blocks: blocks("typed"), empty: false });
+    const step = sync(state, { body: bodyOf(blocks("typed")), empty: false });
     expect(kinds(step.effects)).not.toContain("loadIntoEditor");
   });
 });

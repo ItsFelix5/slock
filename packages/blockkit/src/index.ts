@@ -18,13 +18,14 @@ export {
 } from "./context";
 export { formatLastSeen, formatSlackDate, formatSlackDateTokens } from "./dateFormat";
 export { BLOCKS_CLIPBOARD_TYPE, fragmentToBlocks } from "./domToBlocks";
+export { default as EmojiPreview } from "./emoji/EmojiPreview";
 export { default as EmojiText } from "./emoji/EmojiText";
 export {
   EMOJI_TOKEN_RE,
   resolveEmojiGlyph,
   standardEmojiEntries,
 } from "./emoji/emoji";
-export type { EmojiList, EmojiSource } from "./emoji/emojiSource";
+export type { EmojiList, EmojiPatch, EmojiSource } from "./emoji/emojiSource";
 export { createEmojiSource, EmojiSourceContext } from "./emoji/emojiSource";
 export type { EntityKind, EntitySource } from "./entitySource";
 export { splitHighlightWords } from "./highlightWords";

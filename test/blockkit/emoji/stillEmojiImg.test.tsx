@@ -38,10 +38,10 @@ function stillSource() {
   const source: EmojiSource = {
     aliasTarget: () => undefined,
     failed: () => false,
-    invalidate: () => {},
     load: () => Promise.resolve(),
     loading: () => false,
     names: () => [],
+    patch: () => {},
     still: (target) => {
       const request = Promise.withResolvers<StillEmoji>();
       requests.set(target, request);

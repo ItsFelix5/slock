@@ -50,11 +50,17 @@ const setup: Setup = (ctx) => {
       ? { cancel: "The example plugin blocked this message." }
       : undefined,
   );
-  ctx.add("messages.menu", (props) => (
-    <button class="menu-item" onClick={props.close} type="button">
-      Hello from a plugin
-    </button>
-  ));
+  ctx.add("messages.action", {
+    icon: "bug",
+    id: "example.hello",
+    label: "Hello from a plugin",
+    menu: (props) => (
+      <button class="menu-item" onClick={props.close} type="button">
+        Hello from a plugin
+      </button>
+    ),
+    show: ["menu"],
+  });
 };
 
 export default setup;

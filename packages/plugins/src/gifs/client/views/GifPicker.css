@@ -21,27 +21,48 @@
 }
 
 .gif-picker-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.gif-picker-row {
+  display: flex;
   gap: var(--space-xs);
 }
 
 .gif-picker-tile {
   position: relative;
-  height: 100px;
+  flex: var(--ratio) 1 0px;
+  min-width: 0;
+  aspect-ratio: var(--ratio);
   overflow: hidden;
-  cursor: pointer;
   background: var(--hover-bg);
   border-radius: var(--radius-control);
 }
 
-.gif-picker-tile img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.gif-picker-tile:only-child {
+  flex: 0 1 calc(50% - var(--space-xs) / 2);
 }
 
-.gif-picker-tile:focus-visible {
+.gif-picker-select {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.gif-picker-select img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.gif-picker-select:focus-visible {
   --focus-offset: -2px;
 }
 

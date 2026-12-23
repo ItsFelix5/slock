@@ -1,33 +1,24 @@
 import { replyError } from "@slock/slack";
 import { apiDelete, apiGet, apiPut } from "@slock/slack/client";
-import type { ChannelId } from "@slock/types";
-import { type PairedPreferenceValues, writePairedPreference } from "./pairedPreferenceWrite";
+import type { ChannelId, ChannelNotify } from "@slock/types";
 
-export const notifyValue = (notifyAll: boolean) => (notifyAll ? "everything" : "mentions_dms");
+const WIRE_NAMES = {
+  desktop: "desktop",
+  mobile: "mobile",
+  muted: "muted",
+  suppressAtChannel: "suppress_at_channel",
+} satisfies Record<keyof ChannelNotify, string>;
 
-export async function setChannelNotifyAll(
+export async function setChannelNotification(
   channelId: ChannelId,
-  notifyAll: boolean,
-  previous: { desktop?: string; mobile?: string } = {},
+  key: keyof ChannelNotify,
+  value: string | boolean,
 ): Promise<void> {
-  const value = notifyValue(notifyAll);
-  const fallbackPrevious = notifyValue(!notifyAll);
-  const previousValues: PairedPreferenceValues = {
-    desktop: previous.desktop ?? fallbackPrevious,
-    mobile: previous.mobile ?? fallbackPrevious,
-  };
-  await writePairedPreference(value, previousValues, async (target, targetValue) => {
-    const result = await apiPut(`/api/channels/${channelId}/notifications`, {
-      target,
-      value: targetValue,
-    });
-    return !!result.ok;
+  const data = await apiPut(`/api/channels/${channelId}/notifications`, {
+    name: WIRE_NAMES[key],
+    value: String(value),
   });
-}
-
-export async function setMutedChannels(channelIds: ChannelId[]): Promise<void> {
-  const data = await apiPut("/api/preferences/muted-channels", { channelIds });
-  if (!data.ok) throw replyError(data, "users.prefs.set failed");
+  if (!data.ok) throw replyError(data, "users.prefs.setNotifications failed");
 }
 
 export async function setHighlightWords(words: string[]): Promise<void> {

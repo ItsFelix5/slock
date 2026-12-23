@@ -113,6 +113,16 @@ describe("channels", () => {
     expect(channelReads).toEqual([]);
   });
 
+  test("reads up to the message above a trailing ephemeral", async () => {
+    const { channelReads, store } = wired(
+      [message("3.200000"), message("3.000300", { isEphemeral: true })],
+      2000,
+    );
+    store.setBottomSeen(ch("C1"), true);
+    await flush();
+    expect(channelReads).toEqual([["C1", "3.200000"]]);
+  });
+
   test("marks again when a newer message arrives while viewed", async () => {
     const { channelReads, setMessages, store } = wired([message("3.000")], 2000);
     store.setBottomSeen(ch("C1"), true);
@@ -207,5 +217,52 @@ describe("threads", () => {
     expect(env.threadReads).toHaveLength(1);
     expect(env.flashes).toEqual([]);
     expect(env.store.threadReadTsFor(stamp("1.000"))).toBe(stamp("2.000"));
+  });
+});
+
+describe("view seeded last read", () => {
+  function waitingForCounts() {
+    return mount(() => {
+      const env = harness({
+        channels: [channel("C1", true)],
+        countsLoaded: false,
+        directMessages: [],
+        lastReadByChannel: {},
+      });
+      const [messagesByChannel] = createStore<Record<string, Message[]>>({
+        C1: [message("1.000"), message("3.000")],
+      });
+      env.store.wireReadTracking({
+        hasNewerHistory: () => false,
+        messagesByChannel,
+        threadMessages: {},
+        visibleThreads: () => [],
+        visibleViews: () => [{ id: C1, kind: "channel" }],
+      });
+      return env;
+    });
+  }
+
+  test("anchors the divider before counts arrive", () => {
+    const { store } = waitingForCounts();
+    expect(store.unreadDividerTsForChannel(ch("C1"))).toBeUndefined();
+    store.seedLastRead(ch("C1"), 2000);
+    flushSolid();
+    expect(store.unreadDividerTsForChannel(ch("C1"))).toBe(2000);
+  });
+
+  test("late counts do not undo a read or replace the cursor", () => {
+    const { setBootstrap, store } = waitingForCounts();
+    store.seedLastRead(ch("C1"), 2000);
+    store.setUnreadChannelIds(ch("C1"), false);
+    setBootstrap({
+      channels: [channel("C1", true)],
+      countsLoaded: true,
+      directMessages: [],
+      lastReadByChannel: { C1: 1000 },
+    });
+    flushSolid();
+    expect(store.lastReadFor(ch("C1"))).toBe(2000);
+    expect(store.isChannelUnread(ch("C1"))).toBe(false);
   });
 });

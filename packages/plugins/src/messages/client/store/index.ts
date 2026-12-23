@@ -1,14 +1,13 @@
+import { addBounded } from "@slock/core";
 import type { ChannelMessageTarget, View } from "@slock/plugins/conversations/client/api/types";
-import type { ChannelId, ConversationViewData, Message, Ts, User, UserId } from "@slock/types";
+import type { ChannelId, ConversationViewData, Message, Ts, User } from "@slock/types";
 import { reconcile, snapshot } from "solid-js";
 import type { ThreadRef } from "../api";
 import {
   createMessageLocator,
-  latestMessageTsMsByUser as findLatestMessageTsMsByUser,
   type MessageLocation,
   reactionMessageKey,
 } from "../lib/messageLocations";
-import { isMyRelayedMessage } from "../lib/relayedMessages";
 import { createMessageMergeActions } from "./merge/messageMergeActions";
 import { createMessageHistory } from "./messageHistory";
 import { createMessageMutations } from "./messageMutations";
@@ -17,12 +16,15 @@ import { createMessageSending } from "./messageSending";
 import { createMessageStatusActions } from "./messageStatusActions";
 import { createReactionEvents } from "./reactionEvents";
 
+const MAX_REMEMBERED_DELETIONS = 5000;
+
 export function createMessagesStore(deps: {
   currentUser: () => User | undefined;
   clearChannelUnread: (channelId: ChannelId) => void;
   lastReadFor: (channelId: ChannelId) => number | undefined;
   unreadDividerTsFor: (channelId: ChannelId) => number | undefined;
   threadReadTsFor: (threadTs: Ts) => Ts | undefined;
+  setThreadReadTs: (threadTs: Ts, ts: Ts) => void;
   setLastReadByChannel: (channelId: ChannelId, ts: number) => void;
   setUnreadDividerTs: (channelId: ChannelId, ts: number) => void;
   setUnreadChannelIds: (channelId: ChannelId, unread: boolean) => void;
@@ -80,6 +82,7 @@ export function createMessagesStore(deps: {
     isLoadingHistory,
     isLoadingThread,
     isThreadStale,
+    latestMessageTsMsByUser,
     ensureChannelMessage,
     ensureThreadRepliesLoaded,
     jumpToBeginning,
@@ -100,6 +103,7 @@ export function createMessagesStore(deps: {
     setChannelRead: deps.setChannelRead,
     setThreadRead: deps.setThreadRead,
     threadReadTsFor: deps.threadReadTsFor,
+    setThreadReadTs: deps.setThreadReadTs,
     setUnreadChannelIds: deps.setUnreadChannelIds,
     setUnreadDividerTs: deps.setUnreadDividerTs,
     syncChannelRead: deps.syncChannelRead,
@@ -118,8 +122,6 @@ export function createMessagesStore(deps: {
     else if (location.store === "thread") editThreadList(location.key, edit);
     else editReactionList(location.key, edit);
   }
-  const latestMessageTsMsByUser = (userId: UserId) =>
-    findLatestMessageTsMsByUser(messagesByChannel, threadMessages, userId);
   const messagesInChannel = (channelId: ChannelId) => messagesByChannel[channelId];
   const messagesInThread = (threadTs: Ts) => threadMessages[threadTs];
   const reactionMessageFor = (channelId: ChannelId, ts: Ts) =>
@@ -143,25 +145,49 @@ export function createMessagesStore(deps: {
       if (idx !== -1) messages.splice(idx, 1);
     });
   }
-  function markDeleted(channelId: ChannelId, ts: Ts) {
+  const findMessage = (channelId: ChannelId, ts: Ts) =>
+    findAllMessageLocations(channelId, ts)[0]?.list.find((m) => m.ts === ts);
+  const countedDeletions = new Set<string>();
+  function markDeleted(channelId: ChannelId, ts: Ts, previous?: Message) {
     deps.onMessageDeleted(channelId, ts);
-    const locations = findAllMessageLocations(channelId, ts);
-    const msg = locations[0]?.list.find((m) => m.ts === ts);
-    if (msg && deps.retainsDeleted(msg)) patchMessage(channelId, ts, { deleted: true });
+    const msg = findMessage(channelId, ts) ?? previous;
+    const retained = !!msg && deps.retainsDeleted(msg);
+    const key = `${channelId}:${ts}`;
+    if (msg?.threadTs && !countedDeletions.has(key)) {
+      addBounded(countedDeletions, key, MAX_REMEMBERED_DELETIONS);
+      dropReply(
+        channelId,
+        msg.threadTs,
+        retained ? { ...snapshot(msg), deleted: true } : undefined,
+      );
+    }
+    if (retained || msg?.replyCount) patchMessage(channelId, ts, { deleted: true });
     else {
       history.forgetRemoved(channelId, ts);
-      for (const { location } of locations) removeMessage(location, ts);
+      for (const { location } of findAllMessageLocations(channelId, ts))
+        removeMessage(location, ts);
       dropThreadMessages(ts);
-      if (msg?.threadTs && msg.threadTs !== ts) dropReplyFromCount(channelId, msg.threadTs);
     }
   }
-  function dropReplyFromCount(channelId: ChannelId, threadTs: Ts) {
-    const root = findAllMessageLocations(channelId, threadTs)[0]?.list.find(
-      (m) => m.ts === threadTs,
-    );
-    if (root?.replyCount) patchMessage(channelId, threadTs, { replyCount: root.replyCount - 1 });
+  function removeBroadcastCopy(channelId: ChannelId, ts: Ts) {
+    patchMessage(channelId, ts, { isBroadcast: false });
+    removeMessage({ key: channelId, store: "channel" }, ts);
+  }
+  function dropReply(channelId: ChannelId, threadTs: Ts, kept: Message | undefined) {
+    const root = findMessage(channelId, threadTs);
+    if (!root) return;
+    patchMessage(channelId, threadTs, {
+      deletedReplies: kept ? [...(root.deletedReplies ?? []), kept] : root.deletedReplies,
+      replyCount: Math.max(0, (root.replyCount ?? 0) - 1),
+    });
   }
   const dismissMessage = (channelId: ChannelId, ts: Ts) => {
+    const threadTs = findMessage(channelId, ts)?.threadTs;
+    const root = threadTs && findMessage(channelId, threadTs);
+    if (root?.deletedReplies)
+      patchMessage(channelId, root.ts, {
+        deletedReplies: root.deletedReplies.filter((reply) => reply.ts !== ts),
+      });
     for (const { location } of findAllMessageLocations(channelId, ts)) removeMessage(location, ts);
   };
   const { applyReactionEvent } = createReactionEvents({
@@ -181,18 +207,17 @@ export function createMessagesStore(deps: {
     removeMessage,
     editList,
   });
-  const { broadcastThreadReply, deleteMessageAt, editMessageText } = createMessageMutations({
-    currentUser: deps.currentUser,
-    findAllMessageLocations,
-    insertMessageInOrder: mergeActions.insertMessageInOrder,
-    isChannelLoaded: (channelId) => loadedChannels.has(channelId),
-    markDeleted,
-    patchMessage,
-  });
-  const isMine = (msg: Message) => {
-    const me = deps.currentUser();
-    return me?.id === msg.userId || isMyRelayedMessage(msg, me);
-  };
+  const { broadcastThreadReply, deleteMessageAt, editMessageText, removeThreadReplyBroadcast } =
+    createMessageMutations({
+      currentUser: deps.currentUser,
+      findAllMessageLocations,
+      insertMessageInOrder: mergeActions.insertMessageInOrder,
+      isChannelLoaded: (channelId) => loadedChannels.has(channelId),
+      markDeleted,
+      patchMessage,
+      removeBroadcastCopy,
+    });
+  const isMine = (msg: Message) => deps.currentUser()?.id === msg.userId;
   return {
     ensureChannelMessage,
     ensureThreadRepliesLoaded,
@@ -236,12 +261,16 @@ export function createMessagesStore(deps: {
     reactionMessageFor,
     refreshThreadReplies,
     resyncThreads,
+    removeBroadcastCopy,
     removeMessage,
+    removeThreadReplyBroadcast,
     threadMessages,
     updateChannelMessages,
     updateThreadMessages,
     visibleThreads: deps.visibleThreads,
     broadcastThreadReply,
+    canRemoveBroadcast: (msg: Message) =>
+      !!msg.isBroadcast && deps.currentUser()?.id === msg.userId,
     deleteMessageAt,
     dismissMessage,
     editMessageText,

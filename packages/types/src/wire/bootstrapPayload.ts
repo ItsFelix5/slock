@@ -1,4 +1,5 @@
-import type { RawChannel, RawCountGroup, RawUser } from "./rawTypes";
+import type { RawChannel, RawCountGroup } from "./rawTypes";
+import type { RawUser } from "./rawUsers";
 
 interface RawBootIm {
   created?: number;
@@ -6,13 +7,6 @@ interface RawBootIm {
   is_open?: boolean;
   updated?: number;
   user?: string;
-}
-
-export interface BootstrapSection {
-  channel_ids?: string[];
-  filtering?: string;
-  name?: string;
-  type?: string;
 }
 
 export interface BootstrapPayload {
@@ -24,15 +18,13 @@ export interface BootstrapPayload {
   ims?: RawBootIm[];
   is_open?: string[];
   mpims?: RawChannel[];
-  muted_channels?: string;
   notification_prefs?: string;
   notifications?: Record<string, number>;
-  pending?: string[];
   retry_after?: Record<string, string>;
-  sections?: Record<string, BootstrapSection>;
   self?: RawUser;
   starred?: (string | { channel?: string; id?: string })[];
   subteams?: { all?: string[]; self?: string[] };
+  time24?: boolean;
   unreads?: {
     channels?: RawCountGroup[];
     ims?: RawCountGroup[];

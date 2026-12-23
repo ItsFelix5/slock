@@ -5,6 +5,7 @@ import { Icon } from "@slock/ui";
 import { Show } from "solid-js";
 import { AppBadge } from "../api/AppBadge";
 import type { ProfileForm } from "./profileForm";
+import { UserAccountNote } from "./UserAccountNote";
 import UserProfileAvatar from "./UserProfileAvatar";
 import UserProfileSelfFields from "./UserProfileSelfFields";
 import UserProfileStatus from "./UserProfileStatus";
@@ -47,9 +48,6 @@ export default function UserProfileInfo(props: {
             <AppBadge />
           </Show>
         </div>
-        <Show when={!nickname().trim() && u().realName && u().realName !== u().name}>
-          <p class="user-profile-original-name text-dim text-sm">Full name: {u().realName}</p>
-        </Show>
         <Show when={nickname().trim() && nickname().trim() !== realName()}>
           <p class="user-profile-original-name text-dim text-sm">{realName()}</p>
         </Show>
@@ -60,6 +58,7 @@ export default function UserProfileInfo(props: {
             </Show>
           </p>
         </Show>
+        <UserAccountNote user={u()} />
         <Show when={u().isWorkspaceAdmin}>
           <p class="user-profile-title text-muted">
             Workspace {u().isWorkspaceOwner ? "Owner" : "Admin"}
@@ -76,7 +75,7 @@ export default function UserProfileInfo(props: {
         statusText={props.isSelf ? props.form.inputs.statusText : (u().statusText ?? "")}
       />
       <Show when={props.localTime}>
-        <p class="user-profile-meta text-muted text-sm">
+        <p class="user-profile-meta text-muted text-sm" title={u().tz}>
           {props.localTime} local time{props.tzSuffix}
         </p>
       </Show>

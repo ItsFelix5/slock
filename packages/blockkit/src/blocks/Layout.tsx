@@ -3,6 +3,7 @@ import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
 import "./Layout.css";
 
+const MAX_ROW_ITEMS = 3;
 const WEIGHT = { narrow: 1, standard: 2, wide: 3 };
 
 export default function Layout(props: {
@@ -17,7 +18,11 @@ export default function Layout(props: {
       <For each={props.block.rows}>
         {(row) => (
           <div class="bk-layout-row">
-            <For each={row.items}>
+            <For
+              each={row.items
+                .filter((item) => item.block.type !== "markdown")
+                .slice(0, MAX_ROW_ITEMS)}
+            >
               {(item) => (
                 <div
                   class="bk-layout-item"

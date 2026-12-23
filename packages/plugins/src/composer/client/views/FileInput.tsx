@@ -57,7 +57,7 @@ export default function FileInput(props: FileInputProps) {
             <span class="grow truncate">{file.name}</span>
             <IconButton
               icon="close"
-              label={`Remove ${file.name}`}
+              aria-label={`Remove ${file.name}`}
               onClick={() => commit(files().filter((other) => other.id !== file.id))}
             />
           </div>

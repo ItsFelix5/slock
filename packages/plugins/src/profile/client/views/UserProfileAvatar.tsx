@@ -17,7 +17,23 @@ export default function UserProfileAvatar(props: {
 }) {
   const [photoInput, setPhotoInput] = createSignal<HTMLInputElement>();
   const saving = () => usersStore.isSavingPhoto();
+  const [dragOver, setDragOver] = createSignal(false);
   const Wrap = dynamic(() => (props.isSelf ? "button" : "div"));
+
+  const onDragOver = (event: DragEvent) => {
+    if (!props.isSelf || saving() || !event.dataTransfer?.types.includes("Files")) return;
+    event.preventDefault();
+    setDragOver(true);
+  };
+
+  const onDrop = (event: DragEvent) => {
+    event.preventDefault();
+    setDragOver(false);
+    const file = Array.from(event.dataTransfer?.files ?? []).find((f) =>
+      f.type.startsWith("image/"),
+    );
+    if (file) props.onPhotoSelected(file);
+  };
 
   onSettled(() => {
     const onWindowPaste = (event: ClipboardEvent) => {
@@ -44,15 +60,25 @@ export default function UserProfileAvatar(props: {
       <Wrap
         aria-busy={props.isSelf ? ariaBoolean(saving()) : undefined}
         aria-label={props.isSelf ? photoLabel() : undefined}
-        class={["user-profile-avatar flex-center", { "is-editable": props.isSelf }]}
+        class={[
+          "user-profile-avatar flex-center",
+          {
+            "avatar-deactivated": props.user.deactivated,
+            "drag-over": dragOver(),
+            "is-editable": props.isSelf,
+          },
+        ]}
         disabled={props.isSelf ? saving() : undefined}
         onClick={() => {
           if (!saving()) photoInput()?.click();
         }}
+        onDragLeave={() => setDragOver(false)}
+        onDragOver={onDragOver}
+        onDrop={onDrop}
         style={{ background: props.user.avatarColor }}
         type={props.isSelf ? "button" : undefined}
       >
-        <AvatarImage avatarUrl={props.user.avatarUrl} />
+        <AvatarImage avatarUrl={props.user.avatarUrl} full />
         <Show when={props.isSelf}>
           <input
             accept="image/*"

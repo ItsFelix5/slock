@@ -37,20 +37,17 @@ function mount(item: ReturnType<typeof defineQuery<string, number>>) {
   return dispose;
 }
 
-test("online refetches active queries once and respects the throttle", async () => {
+const reconnect = (host: Awaited<ReturnType<typeof startQueryHost>>) => {
+  for (const onReconnect of host.items("realtime.reconnect")) onReconnect();
+};
+
+test("every realtime reconnect refetches active queries", async () => {
   const t = await start();
   mount(t.item);
   await settle();
-  expect(t.loads()).toBe(1);
-  t.browser.goOnline();
+  reconnect(t.host);
   await settle();
-  expect(t.loads()).toBe(2);
-  t.env.advance(1_000);
-  t.browser.goOnline();
-  await settle();
-  expect(t.loads()).toBe(2);
-  t.env.advance(5_000);
-  t.browser.goOnline();
+  reconnect(t.host);
   await settle();
   expect(t.loads()).toBe(3);
 });
@@ -58,20 +55,18 @@ test("online refetches active queries once and respects the throttle", async () 
 test("unmounted queries are not refetched", async () => {
   const t = await start();
   await t.item.ensure("a");
-  t.browser.goOnline();
+  reconnect(t.host);
   await settle();
   expect(t.loads()).toBe(1);
 });
 
-test("realtime reconnect revalidates even right after another trigger", async () => {
+test("going online alone leaves the refetch to the reconnect", async () => {
   const t = await start();
   mount(t.item);
   await settle();
   t.browser.goOnline();
   await settle();
-  for (const onReconnect of t.host.items("realtime.reconnect")) onReconnect();
-  await settle();
-  expect(t.loads()).toBe(3);
+  expect(t.loads()).toBe(1);
 });
 
 test("restart does not duplicate window listeners", async () => {

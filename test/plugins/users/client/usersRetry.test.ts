@@ -127,11 +127,11 @@ describe("profile fields", () => {
       fetchUserProfile: () =>
         down ? Promise.reject(offline()) : Promise.resolve({ startDate: "2024-01-02" }),
     });
-    const stop = watch(() => store.profileStartDateFor(uid("U2")));
+    const stop = watch(() => store.profileFor(uid("U2"))?.startDate);
     await elapse(env, 1_000);
     down = false;
     await elapse(env, 30_000);
-    expect(store.profileStartDateFor(uid("U2"))).toBe("2024-01-02");
+    expect(store.profileFor(uid("U2"))?.startDate).toBe("2024-01-02");
     stop();
   });
 

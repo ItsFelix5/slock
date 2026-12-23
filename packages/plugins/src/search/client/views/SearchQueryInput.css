@@ -9,7 +9,7 @@
   overflow-x: auto;
   font-size: var(--font-size-body);
   font-family: inherit;
-  white-space: nowrap;
+  white-space: pre;
 }
 
 .search-filter-pill {

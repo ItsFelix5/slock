@@ -82,6 +82,8 @@ const TIME_RE = new RegExp(
   "gi",
 );
 
+const DIGIT_RE = /\d/;
+
 function hour24(rawHour: string, ampm: string | undefined): number | undefined {
   const hour = Number(rawHour);
   if (!ampm) return hour;
@@ -110,6 +112,7 @@ export function findTimeMentions(
   anchorMs: number,
   senderTz: string | undefined,
 ): TimeMention[] {
+  if (!DIGIT_RE.test(text)) return [];
   const mentions: TimeMention[] = [];
   for (const match of text.matchAll(TIME_RE)) {
     const [, h24, m24, ampm24, h12, m12, ampm12, tz] = match;

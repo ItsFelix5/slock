@@ -12,6 +12,7 @@ interface LayoutRow {
 
 export interface LayoutBlock {
   block_id?: string;
+  fallback?: Block[];
   grid_lines?: "none" | "rows" | "outer";
   is_label_visible?: boolean;
   label: string;

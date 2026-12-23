@@ -13,7 +13,7 @@ export default function RemoveRowButton(props: RemoveRowButtonProps) {
       disabled={props.disabled}
       icon="close-filled"
       iconSize={14}
-      label={props.label}
+      aria-label={props.label}
       onClick={props.onClick}
     />
   );

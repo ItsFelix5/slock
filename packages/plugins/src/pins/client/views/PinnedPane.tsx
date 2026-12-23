@@ -1,4 +1,5 @@
 import { service } from "@slock/core/solid";
+import MessageFiles from "@slock/plugins/message-media/client/api/MessageFiles";
 import { createMessageFocus } from "@slock/plugins/messages/client/api/messageFocus";
 import MessageRows from "@slock/plugins/messages/client/api/pane/MessageRows";
 import { createFeedScroll } from "@slock/plugins/messages/client/api/pane/scroll/feedScroll";
@@ -25,6 +26,7 @@ export default function PinnedPane(props: { pane: Pane<PinnedPaneContent> }) {
   const messages = createMemo(() =>
     (pins() ?? []).flatMap((pin) => (pin.message ? [pin.message] : [])),
   );
+  const files = () => (pins() ?? []).flatMap((pin) => (pin.file ? [pin.file] : []));
   const loading = () => pinned.isPinnedMessagesLoading(channelId());
   const loadError = () => pinned.hasPinnedMessagesError(channelId());
 
@@ -107,6 +109,11 @@ export default function PinnedPane(props: { pane: Pane<PinnedPaneContent> }) {
                 onToggleReactionPicker={messageFocus.onToggleReactionPicker}
                 reactionPickerTs={messageFocus.reactionPickerTs}
               />
+              <Show when={files().length}>
+                <div class="pinned-panel-files">
+                  <MessageFiles files={files()} />
+                </div>
+              </Show>
             </Show>
           )}
         </Show>

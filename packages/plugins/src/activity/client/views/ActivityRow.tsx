@@ -1,3 +1,4 @@
+import { Mrkdwn } from "@slock/blockkit";
 import { maybeService, service } from "@slock/core/solid";
 import ReactionRow from "@slock/plugins/reactions/client/api/ReactionRow";
 import { SplitNavigation } from "@slock/plugins/shell/client/api/SplitNavigation";
@@ -12,6 +13,7 @@ import ActivityRowMenuItems from "./ActivityRowMenuItems";
 import ActivityTimelineRow from "./ActivityTimelineRow";
 import "./ActivityThread.css";
 import { defined } from "@slock/core";
+import { hasChannel, rowTarget } from "../kinds";
 import { createActivityRowDisplay } from "./activityRowDisplay";
 import { openActivityRow } from "./activityRowOpen";
 import { ActivityMessageText } from "./activityThreadMessage";
@@ -30,11 +32,6 @@ export interface ActivityRow {
   key: string;
 }
 
-function rowTarget(row: ActivityRow) {
-  const latest = defined(row.items[0]);
-  return { channelId: latest.channelId, ts: latest.threadTs ?? latest.ts };
-}
-
 export default function ActivityRow(props: {
   row: ActivityRow;
   onSeen: (items: readonly ActivityItem[]) => void;
@@ -43,7 +40,7 @@ export default function ActivityRow(props: {
   const ctxMenu = useContextMenu();
   const latest = createMemo(() => defined(props.row.items[0]));
   const isThreadGroup = () => props.row.isThread;
-  const threadTs = createMemo(() => latest().threadTs ?? rowTarget(props.row).ts);
+  const threadTs = createMemo(() => latest().threadTs ?? latest().ts);
   const saveTarget = createMemo(() => rowTarget(props.row));
   const isSaved = createMemo(
     () => !!later()?.isSavedForLater(saveTarget().channelId, saveTarget().ts),
@@ -55,6 +52,11 @@ export default function ActivityRow(props: {
   );
 
   const display = createActivityRowDisplay({ items: () => props.row.items, latest });
+  const isReminder = () => latest().activityType === "saved_reminder";
+  const isEmptyReminder = () => {
+    const { attachments, blocks, files, text } = latest();
+    return isReminder() && !(text || attachments?.length || blocks?.length || files?.length);
+  };
   const { isArchived, isUnread, reactedMessage, reactions, replierIds } = display;
   const isReactionGroup = createMemo(() => latest().kind === "reaction" && replierIds().length > 1);
 
@@ -145,28 +147,38 @@ export default function ActivityRow(props: {
                 latest={latest()}
               />
               <Show when={latest().reminderNote}>
-                {(note) => <span class="activity-reminder-note">{note()}</span>}
+                {(note) => (
+                  <span class="activity-reminder-note">
+                    <Mrkdwn inline text={note()} />
+                  </span>
+                )}
               </Show>
               <Show when={!isThreadGroup()}>
                 <span
                   class={[
                     "activity-snippet",
                     {
-                      "activity-snippet-reminder":
-                        latest().activityType === "saved_reminder" && !latest().reminderNote,
+                      "activity-snippet-reminder": isReminder() && !latest().reminderNote,
                     },
                   ]}
                 >
-                  <ActivityMessageText
-                    attachments={latest().attachments}
-                    author={latest()}
-                    blocks={latest().blocks}
-                    channelId={latest().channelId}
-                    files={latest().files}
-                    text={latest().text}
-                    threadTs={latest().threadTs}
-                    ts={latest().ts}
-                  />
+                  <Show
+                    fallback={
+                      hasChannel(latest()) ? "Message unavailable" : "Couldn't load this reminder"
+                    }
+                    when={!isEmptyReminder()}
+                  >
+                    <ActivityMessageText
+                      attachments={latest().attachments}
+                      author={latest()}
+                      blocks={latest().blocks}
+                      channelId={latest().channelId}
+                      files={latest().files}
+                      text={latest().text}
+                      threadTs={latest().threadTs}
+                      ts={latest().ts}
+                    />
+                  </Show>
                 </span>
               </Show>
             </span>
@@ -220,7 +232,7 @@ export default function ActivityRow(props: {
         onArchive={() => activityStore.archiveActivity(latest())}
         onMarkRead={() => props.onSeen(props.row.items)}
         onToggleSave={
-          later()
+          later() && hasChannel(latest())
             ? () => later()?.toggleSaveForLater(saveTarget().channelId, saveTarget().ts)
             : undefined
         }

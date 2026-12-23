@@ -118,7 +118,7 @@ export function CopyJsonButton(props: { value: unknown; label?: string }) {
   return (
     <IconButton
       icon={copiedKey() === "json" ? "check" : "copy"}
-      label={props.label ?? "Copy all"}
+      aria-label={props.label ?? "Copy all"}
       onClick={() => void copy(JSON.stringify(props.value, null, 2) ?? "", "json")}
       size="sm"
     />

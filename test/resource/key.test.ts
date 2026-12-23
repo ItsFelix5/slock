@@ -21,3 +21,28 @@ describe("stableKey", () => {
     expect(loader.calls).toHaveLength(1);
   });
 });
+
+describe("stableKey encoding", () => {
+  const reference = (key: unknown) =>
+    JSON.stringify(key, (_name, value: unknown) =>
+      typeof value === "object" && value !== null && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+        : value,
+    ) ?? "undefined";
+
+  test("matches the sorted JSON form for every key shape", () => {
+    const keys = [
+      "U1",
+      5,
+      null,
+      undefined,
+      { b: 1, a: undefined, c: null },
+      {},
+      { channelId: "C1", ts: "1.2" },
+      { a: { z: 1, y: 2 } },
+      [1, { b: 1, a: 2 }],
+      new Date(0),
+    ];
+    for (const key of keys) expect(stableKey(key)).toBe(reference(key));
+  });
+});

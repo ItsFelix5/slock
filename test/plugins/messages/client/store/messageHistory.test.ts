@@ -157,13 +157,22 @@ describe("history paging", () => {
     dispose();
   });
 
+  test("a message link to a deleted message finds nothing", async () => {
+    const { dispose, flush, history, server } = createHarness(500);
+    const target = defined(server.all[100]);
+    target.deleted = true;
+    expect(await history.ensureChannelMessage(CHANNEL, target.ts)).toBe(false);
+    await flush();
+    dispose();
+  });
+
   test("a message link loads metadata once and asks for newer messages once", async () => {
     const { dispose, flush, history, server } = createHarness(500);
     await history.ensureChannelMessage(CHANNEL, defined(server.all[100]).ts);
     await flush();
     await history.loadNewerMessages(CHANNEL);
     expect(server.calls.views).toBe(1);
-    expect(server.calls.newerHints).toEqual([60]);
+    expect(server.calls.newerHints).toEqual([100]);
     dispose();
   });
 

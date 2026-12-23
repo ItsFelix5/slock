@@ -133,7 +133,7 @@ export function ImageLightbox(props: {
               class="panel-close-btn"
               icon="info"
               iconSize={18}
-              label="File info"
+              aria-label="File info"
               onClick={() => {
                 props.onClose();
                 onInfo()();

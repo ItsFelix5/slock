@@ -1,9 +1,5 @@
-import { fetchCounts } from "@slock/plugins/slack/client/api/counts";
-import {
-  completePending,
-  fetchInitialData,
-  isPending,
-} from "@slock/plugins/slack/client/api/initialData";
+import { type CountsReply, fetchCounts } from "@slock/plugins/slack/client/api/counts";
+import { fetchInitialData } from "@slock/plugins/slack/client/api/initialData";
 import { fetchPrefsPayload, mapUserPrefs } from "@slock/plugins/slack/client/api/preferences";
 import {
   buildUnreadMap,
@@ -16,6 +12,7 @@ import {
 } from "@slock/slack";
 import type {
   Bootstrap,
+  BootstrapPayload,
   Channel,
   ChannelId,
   DirectMessage,
@@ -26,9 +23,13 @@ import type {
   UserPrefs,
 } from "@slock/types";
 
-export async function fetchBootstrap(onCountsLoaded: () => void): Promise<Bootstrap> {
+export async function fetchBootstrap(publish: (boot: Bootstrap) => void): Promise<Bootstrap> {
+  let countsSettled = false;
+  const countsLoad = loadCounts().then((late) => {
+    countsSettled = true;
+    return late;
+  });
   const initial = await fetchInitialData();
-  if (isPending(initial, "counts")) void completePending("counts", loadCounts).then(onCountsLoaded);
   if (initial.error?.bootstrap) {
     throw slackErrorOf({
       code: initial.error.bootstrap,
@@ -36,10 +37,19 @@ export async function fetchBootstrap(onCountsLoaded: () => void): Promise<Bootst
       retryAfter: initial.retry_after?.bootstrap,
     });
   }
-  const boot = initial;
+  if (countsSettled) return buildBootstrap(initial, await countsLoad, true);
+  void countsLoad.then((late) => publish(buildBootstrap(initial, late, true)));
+  return buildBootstrap(initial, {}, false);
+}
+
+function buildBootstrap(
+  boot: BootstrapPayload,
+  late: CountsReply,
+  countsLoaded: boolean,
+): Bootstrap {
   const counts: RawCounts = {
-    ...initial.unreads,
-    activity_v2: initial.notifications,
+    ...late.unreads,
+    activity_v2: late.notifications,
   };
 
   const unreadMap = buildUnreadMap(counts);
@@ -130,7 +140,7 @@ export async function fetchBootstrap(onCountsLoaded: () => void): Promise<Bootst
     activityCounts: counts.activity_v2,
     allUsergroupIds,
     channels,
-    countsLoaded: !isPending(initial, "counts"),
+    countsLoaded,
     currentUser,
     directMessages,
     lastReadByChannel,
@@ -139,9 +149,8 @@ export async function fetchBootstrap(onCountsLoaded: () => void): Promise<Bootst
   };
 }
 
-async function loadCounts() {
-  const counts = await fetchCounts().catch(() => undefined);
-  return { notifications: counts?.notifications, unreads: counts?.unreads };
+function loadCounts(): Promise<CountsReply> {
+  return fetchCounts().catch(() => ({}));
 }
 
 function latestById(groups: RawCountGroup[] | undefined) {

@@ -7,6 +7,7 @@ const ICONS: Record<string, IconName> = {
   channel_join: "user-add",
   channel_leave: "sign-out",
   channel_name: "edit",
+  channel_posting_permissions: "megaphone",
   channel_purpose: "edit",
   channel_topic: "edit",
   channel_unarchive: "unarchive",

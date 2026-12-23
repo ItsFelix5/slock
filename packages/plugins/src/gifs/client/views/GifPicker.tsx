@@ -1,7 +1,6 @@
 import { service, useDebouncer } from "@slock/core/solid";
 import {
   gridNavigationIndex,
-  IconButton,
   type NavDirection,
   SegmentedControl,
   useClickOutside,
@@ -12,6 +11,7 @@ import {
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { gifsQuery } from "../queries";
 import type { Gif } from "../store";
+import GifTile from "./GifTile";
 import "./GifPicker.css";
 
 const gifs = service("gifs");
@@ -38,18 +38,26 @@ export default function GifPicker(props: { onClose: () => void; onSelect: (gif: 
     return () => cancelAnimationFrame(frame);
   });
 
-  const showingFavorites = () => tab() === "favorites" && !query();
+  const showingFavorites = () => tab() === "favorites";
   const entries = createMemo(() => (showingFavorites() ? gifs.favorites() : (tenor().data ?? [])));
-
-  const selectTab = (next: "favorites" | "trending") => {
-    setTab(next);
-    setActiveIndex(0);
-  };
+  const rows = createMemo(() => {
+    const list = entries();
+    return Array.from({ length: Math.ceil(list.length / COLS) }, (_, row) =>
+      list.slice(row * COLS, (row + 1) * COLS),
+    );
+  });
 
   const onInput = (value: string) => {
     setInput(value);
     setActiveIndex(0);
     search.schedule(value);
+    if (value) setTab("trending");
+  };
+
+  const selectTab = (next: "favorites" | "trending") => {
+    setTab(next);
+    setActiveIndex(0);
+    if (next === "favorites") onInput("");
   };
 
   const focusTile = (index: number) =>
@@ -77,7 +85,7 @@ export default function GifPicker(props: { onClose: () => void; onSelect: (gif: 
   };
 
   useListShortcuts({ edges: false, move, root: () => searchRef, submit: selectActive });
-  useGridShortcuts({ move, root: () => bodyRef, submit: selectActive });
+  useGridShortcuts({ move, root: () => bodyRef });
 
   return (
     <div class="gif-picker surface-popover flex-col">
@@ -118,30 +126,22 @@ export default function GifPicker(props: { onClose: () => void; onSelect: (gif: 
           <div class="gif-picker-status">No GIFs found</div>
         </Show>
         <div class="gif-picker-grid">
-          <For each={entries()}>
-            {(gif, index) => (
-              <div
-                class="gif-picker-tile"
-                data-gif-index={index()}
-                onClick={() => props.onSelect(gif)}
-                onKeyDown={(e) => {
-                  if (e.key === "f") gifs.toggleFavorite(gif);
-                }}
-                role="button"
-                tabindex={0}
-              >
-                <img alt="" loading="lazy" src={gif.preview} />
-                <IconButton
-                  active={gifs.isFavorite(gif)}
-                  class="gif-picker-star"
-                  icon={gifs.isFavorite(gif) ? "star-filled" : "star"}
-                  label={gifs.isFavorite(gif) ? "Remove from favorites" : "Add to favorites"}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    gifs.toggleFavorite(gif);
+          <For each={rows()}>
+            {(row, rowIndex) => (
+              <div class="gif-picker-row">
+                <For each={row}>
+                  {(gif, column) => {
+                    const index = () => rowIndex() * COLS + column();
+                    return (
+                      <GifTile
+                        gif={gif}
+                        index={index()}
+                        onFocus={() => setActiveIndex(index())}
+                        onSelect={() => props.onSelect(gif)}
+                      />
+                    );
                   }}
-                  size="sm"
-                />
+                </For>
               </div>
             )}
           </For>

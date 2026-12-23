@@ -2,32 +2,25 @@ import { Isolated, maybeService, Slot, service } from "@slock/core/solid";
 import type { ChannelId, Message, Ts } from "@slock/types";
 import { ContextMenu, useContextMenu } from "@slock/ui";
 import { createMemo, createSignal, Show } from "solid-js";
-import { retainsDeleted } from "../api/deletedMessages";
+import { deletedThreadSize, retainsDeleted } from "../api/deletedMessages";
 import type { OpenThreadHandler } from "../api/messageFocus";
 import { isMessageBackgroundContextMenu } from "../messageContextMenuTarget";
+import RowReferences from "./parts/RowReferences";
 import "./MessageList.css";
-import MessageActionsMenuItems from "../api/cards/MessageActionsMenuItems";
-import ReplyReferenceRow from "../api/cards/ReplyReferenceRow";
-import {
-  resolveAuthorAvatarUrl,
-  resolveAuthorDisplayName,
-  resolveBotProfileUserId,
-  resolveProfileUserId,
-} from "../api/messageAuthor";
+import { MenuActions } from "../api/MessageActions";
+import { resolveAuthorDisplayName, resolveProfileUserId } from "../api/messageAuthor";
 import { resolveMessageContent, resolveMessageNeighbors } from "../lib/messageRenderState";
 import { createRowEngagement } from "./createRowEngagement";
-import MessageMeta from "./MessageMeta";
+import AuthoredMessage from "./parts/AuthoredMessage";
 import BrokenMessageRow from "./parts/BrokenMessageRow";
-import DeletedMessageClue from "./parts/DeletedMessageClue";
+import DeletedMessage from "./parts/DeletedMessage";
+import DeletedOriginals from "./parts/DeletedOriginals";
 import MessageActionsBar from "./parts/MessageActionsBar";
-import MessageRowAvatar from "./parts/MessageRowAvatar";
-import MessageTextContent from "./parts/MessageTextContent";
 import { MessageDayDivider, RepliesDivider } from "./parts/messageDividers";
 import SystemMessageContent from "./parts/SystemMessageContent";
 
 const unreadStore = service("unread");
 const usersStore = service("users");
-const messagesStore = service("messages");
 
 const pinned = maybeService("pins");
 
@@ -78,7 +71,6 @@ function MessageRowContent(props: MessageRowProps) {
       channelId: props.channelId,
       isPinned: isPinned(),
       messages: () => props.messages,
-      showDeleted: retainsDeleted(msg()),
       threadTs: props.threadTs,
       unreadDividerTs: unreadStore.unreadDividerTsForChannel(props.channelId),
     }),
@@ -86,76 +78,52 @@ function MessageRowContent(props: MessageRowProps) {
   const dayChanged = () => neighbors().dayChanged;
   const showUnreadDivider = () => neighbors().showUnreadDivider;
   const showRepliesDivider = () => neighbors().showRepliesDivider;
-  const replyRef = () => content().replyRef;
-  const messageText = () => content().messageText;
-  const renderBlocks = () => content().renderBlocks;
-  const hasEnlargedEmojiOnlyText = () => content().hasEnlargedEmojiOnlyText;
-  const referencedMessage = createMemo(() => {
-    const ref = replyRef();
-    if (!ref) return;
-    return (
-      props.messageByTs().get(ref.ts) ??
-      messagesStore
-        .findAllMessageLocations(ref.channelId, ref.ts)[0]
-        ?.list.find((m) => m.ts === ref.ts)
-    );
-  });
-  const replyUnfurl = createMemo(() => {
-    const ref = replyRef();
-    return ref ? msg().attachments?.find((a) => a.isMessageUnfurl && a.ts === ref.ts) : undefined;
-  });
-  const showThreadContext = () => content().showThreadContext;
-  const threadParent = createMemo(() => {
-    const rootTs = msg().threadTs;
-    if (!(showThreadContext() && rootTs)) return;
-    return (
-      msg().threadRoot ??
-      props.messageByTs().get(rootTs) ??
-      messagesStore
-        .findAllMessageLocations(props.channelId, rootTs)[0]
-        ?.list.find((m) => m.ts === rootTs)
-    );
-  });
-  const hasNewerReplies = () => {
-    const latest = threadParent()?.latestReply;
-    return !!latest && latest > msg().ts;
-  };
   const visibleAttachments = () => content().visibleAttachments;
   const sameAuthorAsPrev = () => neighbors().sameAuthorAsPrev;
-  const showBroadcastBadge = () => content().showBroadcastBadge;
-  const profileUserId = () => resolveProfileUserId(msg());
-  const botProfileUserId = () => resolveBotProfileUserId(msg());
-  const user = createMemo(() => {
-    const id = profileUserId();
-    return id ? usersStore.userById(id) : undefined;
-  });
-  const displayName = () => resolveAuthorDisplayName(msg(), user()?.name, "Unknown");
-  const avatarUrl = () => resolveAuthorAvatarUrl(msg(), user()?.avatarUrl);
+  const displayName = () => {
+    const id = resolveProfileUserId(msg());
+    return resolveAuthorDisplayName(
+      msg(),
+      id ? usersStore.userById(id)?.name : undefined,
+      "Unknown",
+    );
+  };
   const isEditing = () => props.editingTs?.() === msg().ts;
   const focused = () => props.focusedTs?.() === msg().ts;
   const ctxMenu = useContextMenu();
 
   const saved = () => !!later()?.isSavedForLater(props.channelId, msg().ts);
-  const { engaged, events: rowEvents, keyboardFocus } = createRowEngagement();
+  const { engaged, events: rowEvents, keyboardFocus, rowRef } = createRowEngagement();
   const [revealed, setRevealed] = createSignal(false);
   const collapsed = () => !!msg().deleted && !revealed();
   const isSystem = () => msg().kind === "system";
   const showActions = () =>
-    !(collapsed() || isSystem()) &&
+    !isSystem() &&
     (engaged() ||
       focused() ||
       props.reactionPickerTs?.() === msg().ts ||
       props.moreMenuTs?.() === msg().ts);
 
+  const replies = () => (
+    <Slot
+      attachments={visibleAttachments()}
+      channelId={props.channelId}
+      isEditing={isEditing()}
+      msg={msg()}
+      onOpenThread={props.onOpenThread}
+      point="messages.replies"
+      threadTs={props.threadTs}
+    />
+  );
+
   return (
-    <Show when={neighbors().showMessage}>
+    <>
       <MessageDayDivider day={msg().day} dayChanged={dayChanged()} unread={showUnreadDivider()} />
       <div
         class={[
           "message-row-group",
           {
-            collapsed: collapsed(),
-            compact: sameAuthorAsPrev(),
+            compact: !msg().deleted && sameAuthorAsPrev(),
             deleted: msg().deleted,
             ephemeral: msg().isEphemeral,
             "has-actions": showActions(),
@@ -164,34 +132,28 @@ function MessageRowContent(props: MessageRowProps) {
             "kb-within": keyboardFocus() === "within",
             pending: msg().pending,
             saved: saved(),
-            system: isSystem(),
+            system: isSystem() || !!msg().deleted,
           },
         ]}
       >
-        <Show when={!collapsed() && replyRef()}>
-          {(ref) => (
-            <ReplyReferenceRow
-              attachment={replyUnfurl()}
-              message={referencedMessage()}
-              onJump={() => props.onJumpToMessage?.(ref().ts)}
-              permalink={ref().url}
-            />
-          )}
-        </Show>
-        <Show when={!collapsed() && showThreadContext() && msg().threadTs}>
-          {(threadTs) => (
-            <ReplyReferenceRow
-              icon="threads"
-              message={threadParent()}
-              newerReplies={hasNewerReplies()}
-              onJump={() => props.onOpenThread?.(threadTs())}
-            />
-          )}
+        <Show when={!collapsed()}>
+          <RowReferences
+            channelId={props.channelId}
+            content={content()}
+            messageByTs={props.messageByTs}
+            msg={msg()}
+            onJumpToMessage={props.onJumpToMessage}
+            onOpenThread={props.onOpenThread}
+          />
         </Show>
         <div
           class="message-row"
+          data-grouped-ts={msg()
+            .grouped?.map((member) => member.ts)
+            .join(" ")}
           data-message-ts={msg().ts}
           {...rowEvents}
+          ref={rowRef}
           onContextMenu={(e) => {
             if (isEditing()) return;
             if (!isMessageBackgroundContextMenu(e)) return;
@@ -215,75 +177,61 @@ function MessageRowContent(props: MessageRowProps) {
             />
             <Show when={ctxMenu.isOpen()}>
               <ContextMenu onClose={ctxMenu.close} open x={ctxMenu.x()} y={ctxMenu.y()}>
-                <MessageActionsMenuItems
+                <MenuActions
                   channelId={props.channelId}
+                  close={ctxMenu.close}
                   msg={msg()}
-                  onClose={ctxMenu.close}
                   onEditRequest={() => props.onStartEdit?.(msg().ts)}
+                  onOpenThread={props.onOpenThread}
+                  onReplyLink={props.onReplyLink}
                   threadTs={props.threadTs}
                 />
               </ContextMenu>
             </Show>
           </Show>
           <Show
-            fallback={<DeletedMessageClue onReveal={() => setRevealed(true)} />}
-            when={!collapsed()}
+            fallback={
+              <DeletedMessage
+                author={displayName()}
+                count={msg().grouped?.length ?? 1}
+                expanded={revealed()}
+                isThread={deletedThreadSize(msg()) > 0}
+                onToggle={retainsDeleted(msg()) ? () => setRevealed((open) => !open) : undefined}
+                originals={
+                  <Show when={revealed()}>
+                    <DeletedOriginals
+                      channelId={props.channelId}
+                      messages={props.messages}
+                      onOpenThread={props.onOpenThread}
+                      originals={msg().grouped ?? [msg()]}
+                      threadTs={props.threadTs}
+                    />
+                  </Show>
+                }
+                ts={msg().ts}
+              >
+                {replies()}
+              </DeletedMessage>
+            }
+            when={!msg().deleted}
           >
-            <Show fallback={<SystemMessageContent msg={msg()} />} when={!isSystem()}>
-              <Show fallback={<div class="message-avatar-spacer" />} when={!sameAuthorAsPrev()}>
-                <MessageRowAvatar
-                  avatarUrl={avatarUrl()}
-                  displayName={displayName()}
-                  fallbackUserId={msg().userId}
-                  focused={focused()}
-                  profileUserId={profileUserId()}
-                  user={user()}
-                />
-              </Show>
-              <div class="message-body">
-                <Show when={!sameAuthorAsPrev()}>
-                  <MessageMeta
-                    channelId={props.channelId}
-                    displayName={displayName}
-                    threadTs={props.threadTs}
-                    botUserId={botProfileUserId()}
-                    onOpenBot={() => {
-                      const id = botProfileUserId();
-                      if (id) usersStore.openUserProfile(id);
-                    }}
-                    showBroadcastBadge={showBroadcastBadge}
-                    tabbable={focused}
-                    message={msg()}
-                    onOpenUser={() => {
-                      const id = profileUserId();
-                      if (id) usersStore.openUserProfile(id);
-                    }}
-                    user={user}
-                    userId={profileUserId()}
-                  />
-                </Show>
-                <MessageTextContent
-                  attachments={visibleAttachments()}
-                  channelId={props.channelId}
-                  hasEnlargedEmojiOnlyText={hasEnlargedEmojiOnlyText()}
-                  isEditing={isEditing()}
-                  messageText={messageText()}
-                  msg={msg()}
-                  onStopEdit={props.onStopEdit}
-                  renderBlocks={renderBlocks()}
-                  replyRef={replyRef()}
-                  tz={user()?.tz}
-                />
-                <Slot
-                  attachments={visibleAttachments()}
-                  channelId={props.channelId}
-                  isEditing={isEditing()}
-                  msg={msg()}
-                  onOpenThread={props.onOpenThread}
-                  point="messages.body"
-                  threadTs={props.threadTs}
-                />
-              </div>
+            <Show
+              fallback={<SystemMessageContent channelId={props.channelId} msg={msg()} />}
+              when={!isSystem()}
+            >
+              <AuthoredMessage
+                channelId={props.channelId}
+                content={content()}
+                focused={focused()}
+                isEditing={isEditing()}
+                msg={msg()}
+                onOpenThread={props.onOpenThread}
+                onStopEdit={props.onStopEdit}
+                showMeta={!sameAuthorAsPrev()}
+                threadTs={props.threadTs}
+              >
+                {replies()}
+              </AuthoredMessage>
             </Show>
           </Show>
         </div>
@@ -291,6 +239,6 @@ function MessageRowContent(props: MessageRowProps) {
       <Show when={showRepliesDivider()}>
         <RepliesDivider count={neighbors().repliesCount} day={neighbors().repliesDividerDay} />
       </Show>
-    </Show>
+    </>
   );
 }

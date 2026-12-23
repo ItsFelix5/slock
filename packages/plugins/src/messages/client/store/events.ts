@@ -14,9 +14,12 @@ export function createMessageEvents(
   messages: Messages,
   deps: {
     channels: Pick<Services["channels"], "isChannelMember" | "patchChannel">;
-    dms: Pick<Services["dms"], "closedDmIds" | "dmById" | "ensureDm" | "setClosedDmIds">;
+    dms: Pick<
+      Services["dms"],
+      "closedDmIds" | "dmById" | "ensureDm" | "patchDm" | "setClosedDmIds"
+    >;
     conversations: Pick<Services["conversations"], "mountedViews">;
-    unread: Pick<Services["unread"], "isViewed" | "setThreadReadTs" | "setUnreadChannelIds">;
+    unread: Pick<Services["unread"], "readsOnView" | "setThreadReadTs" | "setUnreadChannelIds">;
     users: Pick<Services["users"], "currentUser">;
   },
 ) {
@@ -33,16 +36,19 @@ export function createMessageEvents(
     tracksLatest: (channelId) =>
       messages.loadedChannels.has(channelId) && !messages.hasNewerHistory(channelId),
     mergeIncomingMessage: messages.realtimeHooks.mergeIncomingMessage,
-    patchChannel: channels.patchChannel,
+    patchChannel: (id, patch) =>
+      dms.dmById(id) ? dms.patchDm(id, patch) : channels.patchChannel(id, patch),
+    patchDm: dms.patchDm,
     patchMessage: messages.patchMessage,
     markDeleted: messages.markDeleted,
+    removeBroadcastCopy: messages.removeBroadcastCopy,
     setClosedDmIds: dms.setClosedDmIds,
     updateChannelMessages: messages.updateChannelMessages,
     updateThreadMessages: messages.updateThreadMessages,
     setThreadReadTs: unread.setThreadReadTs,
     setUnreadChannelIds: unread.setUnreadChannelIds,
     threadMessages: messages.threadMessages,
-    isViewed: unread.isViewed,
+    readsOnView: unread.readsOnView,
   });
 
   const handlers = [

@@ -1,6 +1,7 @@
 import { logUnknown } from "@slock/core";
 import type { RawAttachment, RawFile, RawMessage } from "@slock/types";
 import { trimIcons } from "./slackEntities.ts";
+import { trimRoom } from "./slackHuddles.ts";
 
 export function trimFile(file: RawFile): RawFile {
   return {
@@ -19,9 +20,11 @@ export function trimFile(file: RawFile): RawFile {
     size: file.size,
     thumb_160: file.thumb_160,
     thumb_360: file.thumb_360,
+    thumb_360_gif: file.thumb_360_gif,
     thumb_360_h: file.thumb_360_h,
     thumb_360_w: file.thumb_360_w,
     thumb_480: file.thumb_480,
+    thumb_480_gif: file.thumb_480_gif,
     thumb_480_h: file.thumb_480_h,
     thumb_480_w: file.thumb_480_w,
     thumb_720: file.thumb_720,
@@ -60,7 +63,9 @@ export function trimFile(file: RawFile): RawFile {
 const IGNORED_ATTACHMENT_FIELDS = new Set([
   "app_id",
   "app_unfurl_url",
+  "audio_html_width",
   "channel_team",
+  "document_section",
   "file_id",
   "image_bytes",
   "is_app_unfurl",
@@ -71,10 +76,14 @@ const IGNORED_ATTACHMENT_FIELDS = new Set([
   "list_view",
   "media_type",
   "mrkdwn_in",
+  "msg_subtype",
   "original_url",
+  "private_channel_prompt",
+  "room",
   "service_url",
   "video_html_height",
   "video_html_width",
+  "work_object_entity",
 ]);
 
 export function trimAttachment(attachment: RawAttachment): RawAttachment {
@@ -92,12 +101,15 @@ export function trimAttachment(attachment: RawAttachment): RawAttachment {
     author_id: attachment.author_id,
     author_link: attachment.author_link,
     author_name: attachment.author_name,
+    audio_html: attachment.audio_html,
+    audio_html_height: attachment.audio_html_height,
     author_subname: attachment.author_subname,
     blocks: attachment.blocks,
     bot_id: attachment.bot_id,
     bot_team_id: attachment.bot_team_id,
     callback_id: attachment.callback_id,
     channel_id: attachment.channel_id,
+    children: attachment.children?.map(trimAttachment),
     color: attachment.color,
     fallback: attachment.fallback,
     fields: attachment.fields?.map((field) => ({
@@ -115,6 +127,9 @@ export function trimAttachment(attachment: RawAttachment): RawAttachment {
     image_width: attachment.image_width,
     is_msg_unfurl: attachment.is_msg_unfurl,
     is_reply_unfurl: attachment.is_reply_unfurl,
+    message_blocks: attachment.message_blocks?.map(({ message }) => ({
+      message: { blocks: message?.blocks },
+    })),
     pretext: attachment.pretext,
     service_icon: attachment.service_icon,
     service_name: attachment.service_name,
@@ -130,9 +145,9 @@ export function trimAttachment(attachment: RawAttachment): RawAttachment {
     video_url: attachment.video_url,
     video_width: attachment.video_width,
   };
-  for (const field of Object.keys(attachment))
+  for (const [field, value] of Object.entries(attachment))
     if (!(field in trimmed || IGNORED_ATTACHMENT_FIELDS.has(field)))
-      logUnknown("attachment field", field);
+      logUnknown("attachment field", field, value);
   return trimmed;
 }
 
@@ -144,6 +159,7 @@ export function trimBotProfile(profile: RawMessage["bot_profile"]): RawMessage["
 
 export function trimMessage(message: RawMessage): RawMessage {
   return {
+    app_id: message.app_id,
     attachments: message.attachments?.map(trimAttachment),
     blocks: message.blocks,
     bot_id: message.bot_id,
@@ -164,6 +180,7 @@ export function trimMessage(message: RawMessage): RawMessage {
     reply_count: message.reply_count,
     reply_users: message.reply_users,
     reply_users_count: message.reply_users_count,
+    room: message.room && trimRoom(message.room),
     root: message.root ? trimMessage(message.root) : undefined,
     is_locked: message.is_locked,
     subscribed: message.subscribed,

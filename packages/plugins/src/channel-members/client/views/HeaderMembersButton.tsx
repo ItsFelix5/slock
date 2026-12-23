@@ -4,14 +4,20 @@ import { Icon } from "@slock/ui";
 import { Show } from "solid-js";
 import { createHeadcount } from "../headcount";
 import "./HeaderMembersButton.css";
+import "./OnlineCount.css";
 
 const channelDetails = service("channel-details");
 const dms = service("dms");
 
-export default function HeaderMembersButton(props: MessageHeaderProps) {
-  const headcount = createHeadcount(() => (props.kind === "channel" ? props.id : undefined));
+type Props = MessageHeaderProps & { showMembers: boolean; showOnline: boolean };
+
+export default function HeaderMembersButton(props: Props) {
+  const headcount = createHeadcount(() => (props.kind === "channel" ? props.id : undefined), {
+    exactOnly: true,
+    listed: () => props.showOnline,
+  });
   const peopleCount = () => {
-    if (props.kind === "channel") return headcount.people();
+    if (props.kind === "channel") return headcount.counts()?.people;
     const others = dms.dmById(props.id)?.memberIds;
     return others && others.length + 1;
   };
@@ -23,9 +29,11 @@ export default function HeaderMembersButton(props: MessageHeaderProps) {
         type="button"
       >
         <Icon name="user-groups" size={16} />
-        <span>{peopleCount()}</span>
-        <Show when={headcount.online()}>
-          {(online) => <span class="channel-header-online">{online()}</span>}
+        <Show when={props.showMembers}>
+          <span>{peopleCount()}</span>
+        </Show>
+        <Show when={props.showOnline && headcount.exactOnline() !== undefined}>
+          <span class="channel-online-count">{headcount.exactOnline()}</span>
         </Show>
       </button>
     </Show>

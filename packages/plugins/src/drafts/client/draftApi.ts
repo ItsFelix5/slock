@@ -1,6 +1,6 @@
 import { ifPresent, parseTs, replyError } from "@slock/slack";
 import { apiDelete, apiGet, apiPut } from "@slock/slack/client";
-import type { Block, ChannelId, DraftEntry, RawDraftEntry, Ts } from "@slock/types";
+import type { ChannelId, DraftBody, DraftEntry, RawDraftEntry, Ts } from "@slock/types";
 import { mapDraft } from "./mapDraft";
 
 export async function fetchDrafts(signal: AbortSignal): Promise<DraftEntry[]> {
@@ -12,14 +12,23 @@ export async function fetchDrafts(signal: AbortSignal): Promise<DraftEntry[]> {
 export async function saveDraft(
   channelId: ChannelId,
   threadTs: Ts | undefined,
-  blocks: Block[],
+  { blocks, files, unfurl }: DraftBody,
   draftId: string | undefined,
   clientMsgId: string,
   lastUpdatedTs?: Ts,
 ): Promise<{ id: string; lastUpdatedTs?: Ts }> {
   const data = await apiPut<{ id: string; lastUpdatedTs?: string }>(
     "/api/drafts",
-    { blocks, channelId, clientMsgId, draftId, lastUpdatedTs, threadTs },
+    {
+      blocks,
+      channelId,
+      clientMsgId,
+      draftId,
+      fileIds: files.map((file) => file.id),
+      lastUpdatedTs,
+      threadTs,
+      unfurl,
+    },
     { keepalive: true },
   );
   if (!data.ok) throw replyError(data, "drafts.create failed");
@@ -29,7 +38,15 @@ export async function saveDraft(
   };
 }
 
-export async function deleteDraft(draftId: string, lastUpdatedTs?: Ts): Promise<void> {
-  const data = await apiDelete(`/api/drafts/${draftId}`, { lastUpdatedTs }, { keepalive: true });
+export async function deleteDraft(
+  draftId: string,
+  lastUpdatedTs: Ts | undefined,
+  keepFiles: boolean,
+): Promise<void> {
+  const data = await apiDelete(
+    `/api/drafts/${draftId}`,
+    { keepFiles, lastUpdatedTs },
+    { keepalive: true },
+  );
   if (!data.ok) throw replyError(data, "drafts.delete failed");
 }

@@ -1,6 +1,6 @@
 import { createLocalPref } from "@slock/plugins/slack/client/api/localPref";
 
-export type Gif = { url: string; preview: string; media?: string };
+export type Gif = { url: string; preview: string; media?: string; width?: number; height?: number };
 
 export function createGifsStore() {
   const [favorites, persist] = createLocalPref<Gif[]>("gif-favorites", []);

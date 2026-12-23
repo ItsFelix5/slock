@@ -1,0 +1,12 @@
+.huddle-header-btn {
+  gap: var(--space-xs);
+  min-width: var(--header-action-size);
+  height: var(--header-action-size);
+  font-size: var(--font-size-meta);
+  font-weight: 600;
+}
+
+.huddle-header-btn.live {
+  padding: 0 var(--space-sm);
+  color: var(--presence-active);
+}

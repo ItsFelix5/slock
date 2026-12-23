@@ -14,7 +14,6 @@ type PartResult =
 
 type BootstrapPart = {
   name: string;
-  optional?: boolean;
   required?: boolean;
   load(creds: Credentials | null): Promise<PartResult>;
 };
@@ -23,7 +22,7 @@ export function slackPart<R extends object>(
   name: string,
   method: string,
   trim: (reply: R) => BootstrapPayload,
-  options: { optional?: boolean; required?: boolean } = {},
+  options: { required?: boolean } = {},
 ): BootstrapPart {
   return {
     load: async (creds) => {
@@ -35,7 +34,6 @@ export function slackPart<R extends object>(
         : { error: reply.error || `${name} failed`, ok: false, retryAfter: reply.retry_after };
     },
     name,
-    optional: options.optional,
     required: options.required,
   };
 }

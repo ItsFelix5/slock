@@ -10,7 +10,6 @@ import type { Route, RouteCtx } from "@slock/plugins/slack/server/api/router";
 import { mutate, route, routes } from "@slock/plugins/slack/server/api/router";
 import { callSlack, callSlackEdge } from "@slock/plugins/slack/server/api/slackClient";
 import type {
-  ChannelInfoReply,
   ChannelReply,
   EdgeChannelsReply,
   EntityIndex,
@@ -110,7 +109,7 @@ const list: Route[] = [
   }),
 
   route("GET", "channels/:id", async (ctx) => {
-    const data = await callSlack<ChannelInfoReply>(
+    const data = await callSlack<ChannelReply>(
       "conversations.info",
       {
         channel: ctx.params.id,

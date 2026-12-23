@@ -1,4 +1,4 @@
-import { compareTs } from "@slock/slack";
+import { compareTs, isHiddenSubtype } from "@slock/slack";
 import type { Message, Ts } from "@slock/types";
 
 export type ThreadPaging = {
@@ -34,7 +34,8 @@ export function missingReplyCount(
 ): number {
   const root = entry?.find((m) => m.ts === ts);
   if (!(entry && root && state) || state.hasMore || state.hasEarlier) return 0;
-  return Math.max(0, (root.replyCount ?? 0) - (entry.length - 1));
+  const live = entry.filter((m) => m.ts !== ts && (!m.deleted || isHiddenSubtype(m.subtype)));
+  return Math.max(0, (root.replyCount ?? 0) - live.length);
 }
 
 export function coversAnchor(state: ThreadPaging | undefined, ts: Ts, anchor: Ts): boolean {

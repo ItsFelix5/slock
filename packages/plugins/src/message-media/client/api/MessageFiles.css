@@ -8,14 +8,14 @@
 }
 
 .message-file-gallery {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   max-width: min(360px, 100%);
 }
 
-.message-file-gallery.single {
-  display: block;
+.message-file-gallery-row {
+  display: grid;
+  align-items: start;
+  gap: 6px;
 }
 
 .message-file-video {

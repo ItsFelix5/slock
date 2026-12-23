@@ -14,6 +14,7 @@ import {
   type DecodedCanvas,
   decodeRecords,
 } from "../../../../packages/plugins/src/canvas/protocol/sections.ts";
+import { staleEdit } from "../../../../packages/plugins/src/canvas/protocol/staleEdit.ts";
 
 const ID_FIELD = 1;
 const DELETED_FIELD = 3;
@@ -36,7 +37,7 @@ export function sectionId(n: number): string {
 }
 
 export function editOf(parts: Partial<CanvasEdit>): CanvasEdit {
-  return { controls: [], deleted: [], title: null, upserts: [], ...parts };
+  return { base: [], controls: [], deleted: [], title: null, upserts: [], ...parts };
 }
 
 export class Server {
@@ -79,6 +80,7 @@ export class Server {
   }
 
   apply(edit: CanvasEdit, base: DecodedCanvas = this.decoded()): void {
+    if (staleEdit(this.nodes(), edit)) throw new Error("stale_edit");
     const plan = planEdit(base, edit, controlContext);
     if (!plan.ok) throw new Error(plan.error);
     for (const record of decodeRecords(Uint8Array.from(plan.data), [1])) {

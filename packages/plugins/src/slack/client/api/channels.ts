@@ -52,7 +52,7 @@ export async function fetchChannelDetails(channelId: ChannelId): Promise<Channel
 }
 export async function fetchChannelMembers(
   channelId: ChannelId,
-  filter: "everyone" | "apps",
+  filter: "everyone" | "people" | "apps",
   marker?: string,
   search?: string,
   signal?: AbortSignal,

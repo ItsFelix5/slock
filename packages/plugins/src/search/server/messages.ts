@@ -1,4 +1,4 @@
-import { defined } from "@slock/core";
+import { defined, isRecord } from "@slock/core";
 import { isHostedChannel } from "@slock/plugins/slack/server/api/trim/slackChannels";
 import { trimAttachment, trimFile } from "@slock/plugins/slack/server/api/trim/slackMessages";
 import { botIconOf, botTeamIdOf } from "@slock/slack";
@@ -25,6 +25,12 @@ function extractHighlights(raw: string): { highlights: string[]; text: string } 
   return { highlights: [...highlights], text: defined(first) + rest.join("") };
 }
 
+// Slack search sends `"text": null` for runs in the tail of very long messages.
+function blankMissingText(node: unknown): void {
+  if (isRecord(node) && node.type === "text" && node.text === null) node.text = "";
+  if (node && typeof node === "object") Object.values(node).forEach(blankMissingText);
+}
+
 export function searchResults(groups: MessageMatchGroup[]) {
   return groups.flatMap(({ channel, messages = [] }) => {
     const channelId = channel?.id;
@@ -32,6 +38,7 @@ export function searchResults(groups: MessageMatchGroup[]) {
     return messages.flatMap((match) => {
       if (!match.ts) return [];
       const { highlights, text } = extractHighlights(match.text ?? "");
+      blankMissingText(match.blocks);
       return [
         {
           attachments: match.attachments?.map(trimAttachment),

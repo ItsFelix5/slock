@@ -35,6 +35,28 @@ function encode(bytes: ArrayBuffer, encoding: "br" | "gzip"): Promise<Buffer> {
     : gzip(bytes);
 }
 
+function negotiate(acceptEncoding: string | null) {
+  return (["br", "gzip"] as const).find((wanted) => acceptsEncoding(acceptEncoding, wanted));
+}
+
+const blobEncodings = new WeakMap<Blob, Map<"br" | "gzip", Promise<Uint8Array<ArrayBuffer>>>>();
+
+export async function encodeBlob(
+  blob: Blob,
+  acceptEncoding: string | null,
+): Promise<{ bytes: Uint8Array<ArrayBuffer>; encoding: "br" | "gzip" } | undefined> {
+  const encoding = negotiate(acceptEncoding);
+  if (!encoding || blob.size < MIN_COMPRESSIBLE_BYTES) return;
+  const variants =
+    blobEncodings.get(blob) ?? new Map<"br" | "gzip", Promise<Uint8Array<ArrayBuffer>>>();
+  blobEncodings.set(blob, variants);
+  const bytes =
+    variants.get(encoding) ??
+    blob.arrayBuffer().then(async (raw) => new Uint8Array(await encode(raw, encoding)));
+  variants.set(encoding, bytes);
+  return { bytes: await bytes, encoding };
+}
+
 export async function compressResponse(
   response: Response,
   acceptEncoding: string | null,
@@ -47,9 +69,7 @@ export async function compressResponse(
     return response;
   }
   const headers = headersWithVary(response.headers);
-  const encoding = (["br", "gzip"] as const).find((wanted) =>
-    acceptsEncoding(acceptEncoding, wanted),
-  );
+  const encoding = negotiate(acceptEncoding);
   const init = { headers, status: response.status, statusText: response.statusText };
   if (!encoding) return new Response(response.body, init);
   const bytes = await response.arrayBuffer();

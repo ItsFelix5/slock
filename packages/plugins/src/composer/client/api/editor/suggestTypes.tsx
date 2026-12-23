@@ -13,6 +13,7 @@ export type UserSuggestItem = {
   name: string;
   user: User;
   notInChannel?: boolean;
+  you?: boolean;
 };
 export type SpecialMentionSuggestItem = {
   kind: "special";
@@ -35,7 +36,7 @@ export type CommandSuggestItem = {
   icon?: string | null;
   iconName?: IconName;
 };
-export type EmojiSuggestItem = { kind: "emoji"; name: string; unicode?: string };
+export type EmojiSuggestItem = { alias?: string; kind: "emoji"; name: string; unicode?: string };
 export type TemplateSuggestItem = {
   kind: "template";
   id: string;
@@ -86,7 +87,11 @@ export function suggestItemContent(item: SuggestItem) {
         <>
           <Avatar size="small" user={item.user} />
           <span class="suggestion-label">{item.name}</span>
-          {item.notInChannel ? <span class="suggestion-desc truncate">not in channel</span> : null}
+          {item.you ? (
+            <span class="suggestion-desc truncate">you</span>
+          ) : item.notInChannel ? (
+            <span class="suggestion-desc truncate">not in channel</span>
+          ) : null}
         </>
       );
     case "special":
@@ -141,7 +146,8 @@ export function suggestItemContent(item: SuggestItem) {
           <span class="suggestion-icon composer-suggest-emoji flex-center">
             {url ? <img alt="" src={url} /> : (item.unicode ?? "❔")}
           </span>
-          <span class="suggestion-label">:{item.name}:</span>
+          <span class="suggestion-label truncate">:{item.name}:</span>
+          {item.alias ? <span class="suggestion-desc truncate">:{item.alias}:</span> : null}
         </>
       );
     }

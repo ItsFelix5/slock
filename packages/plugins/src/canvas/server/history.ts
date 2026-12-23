@@ -14,10 +14,14 @@ const HISTORY_REASON = "quip-history";
 
 const VERSION_LIMIT = "300";
 
+const WHOLE_NUMBER = /^\d+$/;
+
 function versionQuery(ctx: RouteCtx): { documentId: string; sequence: number } | null {
   const documentId = ctx.searchParams.get("document");
-  const sequence = Number(ctx.searchParams.get("sequence"));
-  return documentId && Number.isInteger(sequence) ? { documentId, sequence } : null;
+  const sequence = ctx.searchParams.get("sequence");
+  return documentId && sequence && WHOLE_NUMBER.test(sequence)
+    ? { documentId, sequence: Number(sequence) }
+    : null;
 }
 
 export const historyRoutes = (wire: CanvasWire): Route[] => [

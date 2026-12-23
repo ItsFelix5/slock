@@ -1,6 +1,6 @@
 {
   "id": "pins",
-  "category": "Read and catch up",
+  "category": "Core",
   "name": "Pins",
   "requires": [
     "channels",

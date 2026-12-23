@@ -1,15 +1,14 @@
 import { SegmentedControl, useShortcut } from "@slock/ui";
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
 import type { SearchSession } from "../engine/session";
-import { SCOPES, type Scope } from "../searchQuery";
+import { SCOPE_PREFIXES, SWITCHER_SCOPES } from "../searchQuery";
 
-const LABELS: Record<Scope, string> = {
+const LABELS: Record<(typeof SWITCHER_SCOPES)[number], string> = {
   all: "All",
   canvases: "Canvases",
   channels: "Channels",
   files: "Files",
   lists: "Lists",
-  messages: "Messages",
   people: "People",
 };
 
@@ -36,14 +35,18 @@ export default function ScopeBar(props: {
   }
   return (
     <SegmentedControl class="search-scopes flex-shrink-0">
-      <For each={SCOPES}>
+      <For each={SWITCHER_SCOPES}>
         {(scope) => (
           <button
             class={["segmented-control-btn", { active: props.session.typed().scope === scope }]}
-            onClick={() => props.session.update({ scope })}
+            onClick={() => props.session.setScope(scope)}
+            onMouseDown={(event) => event.preventDefault()}
             type="button"
           >
             {LABELS[scope]}
+            <Show when={SCOPE_PREFIXES[scope]}>
+              {(prefix) => <span class="search-scope-prefix">{prefix()}</span>}
+            </Show>
           </button>
         )}
       </For>

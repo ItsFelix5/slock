@@ -10,6 +10,10 @@ const setup: Setup = (ctx) => {
     currentUserBase: () => bootstrap.bootstrap().data?.currentUser,
     isSelfOnline: service("realtime").isSelfOnline,
     panes: service("shell.panes"),
+    updateCurrentUser: (changes) =>
+      bootstrap
+        .overlayBootstrap((boot) => ({ ...boot, currentUser: { ...boot.currentUser, ...changes } }))
+        .commit(),
   });
   ctx.provide("users", store);
   ctx.add("conversations.opened", () => store.closeUserProfile());
@@ -22,9 +26,7 @@ const setup: Setup = (ctx) => {
   );
   ctx.add(
     "realtime.handler",
-    gatewayHandler(["user_change"], ({ user }) => {
-      if (isUserId(user.id)) store.invalidateUser(user.id);
-    }),
+    gatewayHandler(["user_change"], ({ user }) => store.applyUserChange(user)),
   );
   ctx.add(
     "realtime.handler",

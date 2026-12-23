@@ -1,9 +1,9 @@
-import { sameItems } from "@slock/core";
 import { service } from "@slock/core/solid";
 import type { ChannelId } from "@slock/types";
 import { ariaBoolean, InlineFeedback, useEditShortcuts } from "@slock/ui";
-import { createMemo, For, Show } from "solid-js";
+import { type Accessor, createMemo, For, Show } from "solid-js";
 import { useChannelRows } from "./channelRows";
+import { useHeldOrder } from "./lib/heldOrder";
 import ChannelRow from "./rows/ChannelRow";
 import { DmRow } from "./rows/DmRow";
 import { SidebarSectionCaretRow } from "./rows/SidebarSectionCaretRow";
@@ -37,7 +37,11 @@ function CategoryChannelRow(props: {
   );
 }
 
-export default function CategorySection(props: { id: string; sections: ChannelSections }) {
+export default function CategorySection(props: {
+  id: string;
+  rowsHeld: Accessor<boolean>;
+  sections: ChannelSections;
+}) {
   const sections = () => props.sections;
   let sectionRef: HTMLDivElement | undefined;
   useEditShortcuts({
@@ -51,12 +55,21 @@ export default function CategorySection(props: { id: string; sections: ChannelSe
       .categories()
       .find((c) => c.id === props.id),
   );
-  const channelIds = createMemo(() => cat()?.channels.map((ch) => ch.id) ?? [], {
-    equals: sameItems,
-  });
-  const dms = () => {
+  const hiddenUnread = () => {
     const category = cat();
-    return category ? sections().categoryDms(category) : [];
+    return !!category && sections().hasHiddenUnread(category);
+  };
+  const channelIds = useHeldOrder(props.rowsHeld, () => cat()?.channels.map((ch) => ch.id) ?? []);
+  const dmIds = useHeldOrder(props.rowsHeld, () => {
+    const category = cat();
+    return (category ? sections().categoryDms(category) : [])
+      .filter((dm) => sections().isDmShown(props.id, dm))
+      .map((dm) => dm.id);
+  });
+  const collapsed = () => sections().collapsed().has(props.id);
+  const onLabelClick = () => {
+    if (!cat()?.dm) sections().toggleSectionFilter(props.id);
+    if (collapsed()) sections().toggleCategory(props.id);
   };
   const dragging = () => cat()?.reorderable && sections().draggingSectionId() === props.id;
   const dropping = (before: boolean) =>
@@ -119,7 +132,7 @@ export default function CategorySection(props: { id: string; sections: ChannelSe
         >
           <SidebarSectionCaretRow
             caretIcon={
-              sections().collapsed().has(props.id)
+              collapsed()
                 ? "caret-right-filled"
                 : cat()?.sidebar === "hid"
                   ? "section"
@@ -127,9 +140,10 @@ export default function CategorySection(props: { id: string; sections: ChannelSe
             }
             label={cat()?.name ?? ""}
             labelAriaLabel={`Toggle read channels in ${cat()?.name ?? ""}`}
-            onLabelClick={cat()?.dm ? undefined : () => sections().toggleSectionFilter(props.id)}
+            onLabelClick={cat()?.dm && !collapsed() ? undefined : onLabelClick}
             onToggleOpen={() => sections().toggleCategory(props.id)}
-            open={!sections().collapsed().has(props.id)}
+            open={!collapsed()}
+            unread={hiddenUnread()}
           />
         </Show>
         <InlineFeedback
@@ -146,13 +160,7 @@ export default function CategorySection(props: { id: string; sections: ChannelSe
             <CategoryChannelRow catId={props.id} channelId={channelId} sections={sections()} />
           )}
         </For>
-        <For each={dms()}>
-          {(dm) => (
-            <Show when={sections().isDmShown(props.id, dm)}>
-              <DmRow dm={dm} />
-            </Show>
-          )}
-        </For>
+        <For each={dmIds()}>{(id) => <DmRow dmId={id} />}</For>
       </div>
     </div>
   );

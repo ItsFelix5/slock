@@ -8,6 +8,7 @@ import {
   onlyAnnotates,
   planEdit,
   readNodes,
+  staleEdit,
 } from "../protocol/api";
 import type { CanvasWire } from "./wire";
 
@@ -50,7 +51,9 @@ export async function applyCanvasEdit(
   creds: Credentials,
 ): Promise<CanvasEditResult> {
   const decoded = decodeLoadData(target.raw);
-  if (target.access === "comment" && !onlyAnnotates(readNodes(decoded), edit))
+  const nodes = readNodes(decoded);
+  if (staleEdit(nodes, edit)) return { error: "stale_edit", ok: false, status: 409 };
+  if (target.access === "comment" && !onlyAnnotates(nodes, edit))
     return { error: "not_editable", ok: false, status: 403 };
   if (!target.context) return { error: "slack_error", ok: false, status: 502 };
   const plan = planEdit(decoded, edit, target.context);

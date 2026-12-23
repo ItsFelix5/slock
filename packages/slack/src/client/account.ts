@@ -54,12 +54,21 @@ export function switchAccount(id: string): void {
 
 export const REAUTH_EVENT = "slock:reauth";
 
+let reauth: Promise<void> | undefined;
+
 export async function forceReauth(): Promise<never> {
+  reauth ??= dropActiveSession().finally(() => {
+    reauth = undefined;
+  });
+  await reauth;
+  return new Promise<never>(() => {});
+}
+
+async function dropActiveSession(): Promise<void> {
   const activeId = getActiveAccountId();
   try {
     if (activeId) await sendRequest(`/api/session/${activeId}`, { method: "DELETE" });
   } finally {
     window.dispatchEvent(new Event(REAUTH_EVENT));
   }
-  return new Promise<never>(() => {});
 }

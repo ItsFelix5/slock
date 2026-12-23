@@ -1,6 +1,5 @@
 import { defined } from "@slock/core";
 import { firstIndexWhere } from "../../../lib/scrollMath";
-import { feedGroups } from "./feedDom";
 
 export interface FeedAnchor {
   group: HTMLElement;
@@ -9,9 +8,8 @@ export interface FeedAnchor {
 
 const ANCHOR_COUNT = 4;
 
-export function captureAnchors(scroller: HTMLElement): FeedAnchor[] {
+export function captureAnchors(scroller: HTMLElement, groups: HTMLElement[]): FeedAnchor[] {
   const { top } = scroller.getBoundingClientRect();
-  const groups = feedGroups(scroller);
   const first = firstIndexWhere(
     groups.length,
     (i) => defined(groups[i]).getBoundingClientRect().bottom > top,

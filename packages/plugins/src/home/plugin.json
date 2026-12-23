@@ -1,6 +1,6 @@
 {
   "id": "home",
-  "category": "Read and catch up",
+  "category": "Core",
   "name": "Home",
   "requires": [
     "bootstrap",

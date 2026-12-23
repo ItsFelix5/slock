@@ -30,11 +30,17 @@ describe("trimSyncEvent", () => {
       trimSyncEvent({
         channel: "C1",
         type: "channel_updated",
-        updates: { is_archived: true, permissions: { x: 1 }, topic: { value: "t" } },
+        updates: {
+          is_archived: true,
+          permissions: { post: { type: ["admin"] }, thread: undefined },
+          topic: { value: "t" },
+        },
       }),
-    ).toMatchObject({ updates: { archived: true, postingChanged: true, topic: "t" } });
+    ).toMatchObject({
+      updates: { archived: true, permissions: { post: { type: ["admin"] } }, topic: "t" },
+    });
     expect(trimSyncEvent({ channel: "C1", type: "channel_updated", updates: {} })).toMatchObject({
-      updates: { postingChanged: undefined },
+      updates: { permissions: undefined },
     });
   });
 
@@ -44,9 +50,11 @@ describe("trimSyncEvent", () => {
         blocks: [],
         channelId: "C1",
         clientMsgId: "m1",
+        files: [],
         id: "Dr1",
         lastUpdatedTs: "1700000001.000200",
         threadTs: "1700000000.000100",
+        unfurl: [],
       },
       type: "draft_update",
     });

@@ -5,6 +5,7 @@ interface ComposerEditingProps {
   initialBlocks?: Block[];
   initialFiles?: SlackFile[];
   initialText?: string;
+  newFilesError?: string;
   onCancel: () => void;
   onSave: (
     text: string,
@@ -18,6 +19,7 @@ export interface ComposerReplyToProps {
   message?: Message;
   onCancel: () => void;
   onJump: () => void;
+  onRestore: () => void;
   onSent: () => void;
   permalink: string;
 }

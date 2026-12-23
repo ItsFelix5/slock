@@ -1,0 +1,48 @@
+.rule-editor {
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  margin-bottom: var(--space-md);
+  background: var(--hover-bg);
+  border-radius: var(--radius-control);
+}
+
+.rule-condition {
+  gap: var(--space-xs);
+}
+
+.rule-condition-main,
+.rule-options,
+.rule-editor-footer {
+  gap: var(--space-sm);
+}
+
+.rule-options {
+  font-size: var(--font-size-meta);
+  color: var(--text-dim);
+}
+
+.rule-options label {
+  gap: var(--space-xs);
+}
+
+.rule-value {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.rule-editor-actions {
+  gap: var(--space-sm);
+  margin-left: auto;
+}
+
+.rule-picker {
+  position: relative;
+}
+
+.rule-picker .compose-picker {
+  top: 0;
+  right: auto;
+  left: 0;
+  width: 100%;
+}

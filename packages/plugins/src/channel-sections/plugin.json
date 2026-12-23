@@ -1,6 +1,6 @@
 {
   "id": "channel-sections",
-  "category": "Looks and layout",
+  "category": "Core",
   "name": "Move to section",
   "requires": ["channels", "dms", "query", "shell"],
   "boot": true

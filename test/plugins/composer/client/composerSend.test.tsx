@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { service } from "@slock/core/solid";
+import { parseChannelId } from "@slock/slack";
 import type { Block } from "@slock/types";
 import { forAllAsync } from "../../../support/core";
 import { bootComposerHost, type ComposerFixture, mountComposer, settle } from "./composerHarness";
@@ -56,6 +58,24 @@ describe("send", () => {
       },
       60,
     );
+  });
+
+  test("a failed file send gives the file back and marks the composer", async () => {
+    const channelId = parseChannelId("C2");
+    service("composer").pendingFiles.set(channelId, [new File(["hi"], "lost.txt")]);
+    const other = await mountComposer({ channelId });
+    const root = other.quill.root.closest(".composer");
+    other.failNextSend();
+    other.press("Enter");
+    await settle();
+    expect(root?.textContent).toContain("lost.txt");
+    expect(root?.classList.contains("composer-failed")).toBe(true);
+
+    other.press("Enter");
+    await settle();
+    expect(root?.textContent).not.toContain("lost.txt");
+    expect(root?.classList.contains("composer-failed")).toBe(false);
+    other.dispose();
   });
 
   test("two Enters in the same tick send once", async () => {

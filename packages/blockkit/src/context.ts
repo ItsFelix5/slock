@@ -3,14 +3,15 @@ import type { JSX } from "@solidjs/web";
 import { createContext, useContext } from "solid-js";
 
 interface BlockKitMentionInfo {
-  isMember?: boolean;
-
-  isPrivate?: boolean;
-
-  label?: string;
-
   isSelf?: boolean;
   name: string;
+}
+
+interface BlockKitChannelInfo {
+  label?: string;
+  locked: boolean;
+  name?: string;
+  openable: boolean;
 }
 
 export interface BlockKitResolver {
@@ -19,7 +20,7 @@ export interface BlockKitResolver {
   onUserClick(id: UserId): void;
   onUsergroupClick(id: string): void;
   resolveCanvasTitle(fileId: FileId): string | undefined;
-  resolveChannel(id: ChannelId): BlockKitMentionInfo | undefined;
+  resolveChannel(id: ChannelId): BlockKitChannelInfo;
   resolveUser(id: UserId): BlockKitMentionInfo | undefined;
   resolveUsergroup(id: string): BlockKitMentionInfo | undefined;
 
@@ -38,7 +39,7 @@ export const noopBlockKitResolver: BlockKitResolver = {
   onUserClick: () => {},
   onUsergroupClick: () => {},
   resolveCanvasTitle: () => undefined,
-  resolveChannel: () => undefined,
+  resolveChannel: () => ({ locked: true, openable: false }),
   resolveUser: () => undefined,
   resolveUsergroup: () => undefined,
 };
@@ -98,4 +99,14 @@ export const BlockKitConfirmContext = createContext<BlockKitConfirm>(() => Promi
 
 export function useBlockKitConfirm(): BlockKitConfirm {
   return useContext(BlockKitConfirmContext);
+}
+
+export interface ChecklistControl {
+  toggle(blockId: string, listIndex: number, itemIndex: number, checked: boolean): Promise<boolean>;
+}
+
+export const ChecklistContext = createContext<ChecklistControl | null>(null);
+
+export function useChecklist(): ChecklistControl | undefined {
+  return useContext(ChecklistContext) ?? undefined;
 }

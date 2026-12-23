@@ -4,7 +4,6 @@ import type { ChannelId, Message, Ts } from "@slock/types";
 import type { JSX } from "@solidjs/web";
 import { createMemo, For, Show } from "solid-js";
 import MessageRow from "../../views/MessageRow";
-import { retainsDeleted } from "../deletedMessages";
 import type { OpenThreadHandler } from "../messageFocus";
 
 const prefsStore = service("prefs");
@@ -38,18 +37,11 @@ export default function MessageRows(props: MessageRowsProps) {
     return map;
   });
 
-  const previousVisible = (index: number): Message | undefined => {
-    let i = index - 1;
-    let candidate = props.messages[i];
-    while (candidate?.deleted && !retainsDeleted(candidate)) candidate = props.messages[--i];
-    return candidate;
-  };
-
   return (
     <HighlightWordsContext value={prefsStore.highlightWords}>
       <For each={props.messages}>
         {(message, index) => {
-          const prev = createMemo(() => previousVisible(index()));
+          const prev = createMemo(() => props.messages[index() - 1]);
           return (
             <>
               <MessageRow

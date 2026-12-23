@@ -1,2 +1,5 @@
 [test]
 preload = ["./test/preload.ts"]
+
+[run]
+bun = true

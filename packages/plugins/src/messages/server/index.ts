@@ -5,7 +5,12 @@ import {
   jsonResponse,
   slackErrorResponse,
 } from "@slock/plugins/slack/server/api/jsonResponse";
-import { relayDelete, relayEdit } from "@slock/plugins/slack/server/api/relayMessages";
+import {
+  relayBroadcast,
+  relayDelete,
+  relayEdit,
+  relayReserve,
+} from "@slock/plugins/slack/server/api/relayMessages";
 import type { Route } from "@slock/plugins/slack/server/api/router";
 import { mutate, route, routes } from "@slock/plugins/slack/server/api/router";
 import { callSlack } from "@slock/plugins/slack/server/api/slackClient";
@@ -44,7 +49,6 @@ const list: Route[] = [
       threadTs?: string;
       blocks?: unknown;
       unfurl?: string[];
-      fileIds?: string[];
       draft?: { clientMsgId: string; id: string };
     }>();
     if (!body.text) return errorResponse("invalid_text", 400);
@@ -60,15 +64,21 @@ const list: Route[] = [
     if (body.threadTs) params.thread_ts = body.threadTs;
     if (body.blocks) params.blocks = JSON.stringify(body.blocks);
     if (body.unfurl) params.unfurl = JSON.stringify(body.unfurl.map((url) => ({ url })));
-    const data = await callSlack<PostMessageReply>(
-      "chat.postMessage",
-      body.fileIds?.length ? { ...params, file_ids: body.fileIds } : params,
-      ctx.creds,
-    );
+    const data = await callSlack<PostMessageReply>("chat.postMessage", params, ctx.creds);
     if (!data.ok) {
       return slackErrorResponse(data, "chat.postMessage");
     }
     return jsonResponse({ ok: true, ts: data.ts });
+  }),
+
+  route("POST", "channels/:id/messages/broadcast", async (ctx) =>
+    relayBroadcast(ctx, ctx.params.id, await ctx.body.json()),
+  ),
+
+  route("POST", "channels/:id/messages/broadcast/uploads", async (ctx) => {
+    const { files } = await ctx.body.json<{ files?: unknown[] }>();
+    if (!files?.length) return errorResponse("invalid_file", 400);
+    return relayReserve(ctx, ctx.params.id, files);
   }),
 
   route("POST", "channels/:id/unfurl", async (ctx) => {
@@ -106,7 +116,8 @@ const list: Route[] = [
     }
 
     if (body.relayed) {
-      return relayEdit(ctx, channelId, ts, { blocks: body.blocks, text: body.text });
+      const { blocks, fileIds, replyBroadcast, text } = body;
+      return relayEdit(ctx, channelId, ts, { blocks, fileIds, replyBroadcast, text });
     }
 
     const data = await callSlack(
@@ -122,13 +133,15 @@ const list: Route[] = [
 
   route("DELETE", "channels/:id/messages/:ts", async (ctx) => {
     const { id: channelId, ts } = ctx.params;
-    const { relayed } = await ctx.body
-      .json<{ relayed?: boolean }>()
-      .catch((): { relayed?: boolean } => ({}));
+    const { broadcastOnly, relayed } = await ctx.body
+      .json<{ broadcastOnly?: boolean; relayed?: boolean }>()
+      .catch((): { broadcastOnly?: boolean; relayed?: boolean } => ({}));
 
     if (relayed) return relayDelete(ctx, channelId, ts);
 
-    return mutate("chat.delete", { channel: channelId, ts }, ctx);
+    const params: Record<string, string> = { channel: channelId, ts };
+    if (broadcastOnly) params.broadcast_delete = "true";
+    return mutate("chat.delete", params, ctx);
   }),
 
   route("DELETE", "channels/:id/messages/:ts/attachments/:attachment", (ctx) => {

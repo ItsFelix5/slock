@@ -42,9 +42,17 @@ export interface ActivityItem {
   userId: UserId;
 }
 
-export interface SavedItem {
+export interface SavedMessage {
   channelId: ChannelId;
   dateCreated?: number;
   dateDue?: number;
   ts: Ts;
 }
+
+export interface SavedReminder {
+  dateDue?: number;
+  id: string;
+  text: string;
+}
+
+export type SavedItem = SavedMessage | SavedReminder;

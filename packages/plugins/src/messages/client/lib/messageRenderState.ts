@@ -29,7 +29,6 @@ interface MessageNeighborContext {
   channelId: ChannelId;
   isPinned: boolean;
   messages: () => Message[];
-  showDeleted: boolean;
   threadTs?: Ts;
   unreadDividerTs?: number;
 }
@@ -39,7 +38,6 @@ interface MessageNeighborState {
   repliesCount: number;
   repliesDividerDay: string | undefined;
   sameAuthorAsPrev: boolean;
-  showMessage: boolean;
   showRepliesDivider: boolean;
   showUnreadDivider: boolean;
 }
@@ -94,16 +92,20 @@ export function resolveMessageNeighbors(
   const isFirstRow = isThreadRoot && !prev;
   const messages = isFirstRow ? context.messages() : [];
   const rootIndex = messages.findIndex((candidate) => candidate.ts === message.ts);
-  const repliesCount = Math.max(message.replyCount ?? 0, messages.length - rootIndex - 1);
+  const loadedReplies = messages
+    .slice(rootIndex + 1)
+    .reduce((count, reply) => count + (reply.grouped?.length ?? 1), 0);
+  const repliesCount = Math.max(message.replyCount ?? 0, loadedReplies);
   const showRepliesDivider = isFirstRow && repliesCount > 0;
   const firstReply = showRepliesDivider ? messages[rootIndex + 1] : undefined;
   const repliesDividerDay = firstReply?.day;
   const showUnreadDivider =
     !context.threadTs &&
     context.unreadDividerTs != null &&
-    isUnreadDividerBoundary(message.ts, prev?.ts, context.unreadDividerTs);
+    isUnreadDividerBoundary(message, prev, context.unreadDividerTs);
   const sameAuthorAsPrev =
     !!prev &&
+    !prev.deleted &&
     prev.userId === message.userId &&
     prev.botName === message.botName &&
     prev.botIcon === message.botIcon &&
@@ -119,7 +121,6 @@ export function resolveMessageNeighbors(
     repliesCount,
     repliesDividerDay,
     sameAuthorAsPrev,
-    showMessage: !message.deleted || context.showDeleted,
     showRepliesDivider,
     showUnreadDivider,
   };

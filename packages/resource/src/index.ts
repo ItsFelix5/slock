@@ -1,5 +1,11 @@
 export { createBatchLoader } from "./batchLoader";
-export type { EnsureOptions, Overlay, ResourceCache, SubscribeOptions } from "./cacheTypes";
+export {
+  type EnsureOptions,
+  type Overlay,
+  type ResourceCache,
+  ResourceCleared,
+  type SubscribeOptions,
+} from "./cacheTypes";
 export type { ResourceEnv } from "./delay";
 export type { FetchContext } from "./fetchRun";
 export { createResourceHub, type HubEntry, type ResourceHub } from "./hub";

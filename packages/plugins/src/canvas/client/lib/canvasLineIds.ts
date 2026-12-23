@@ -17,12 +17,12 @@ export interface ControlPool {
 }
 
 export interface LineContext {
-  annotations: Set<string>;
   baselineHtml(id: string): string | undefined;
   controls: CanvasControl[];
   names: CanvasNames;
   newId(): string;
   pool: ControlPool;
+  recorded: Set<string>;
   retired: ReadonlySet<string>;
 }
 

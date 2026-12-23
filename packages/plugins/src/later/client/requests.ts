@@ -21,6 +21,18 @@ export async function saveWithReminder(channelId: ChannelId, ts: Ts, dateDue: nu
   return data;
 }
 
+export async function completeReminder(id: string) {
+  const data = await apiPost(`/api/saved/reminders/${encodeURIComponent(id)}/complete`);
+  if (!data.ok) throw replyError(data, "saved.update failed");
+  return data;
+}
+
+export async function updateReminder(id: string, dateDue: number) {
+  const data = await apiPatch(`/api/saved/reminders/${encodeURIComponent(id)}`, { dateDue });
+  if (!data.ok) throw replyError(data, "saved.update failed");
+  return data;
+}
+
 export async function updateSaved(channelId: ChannelId, ts: Ts, change: { dateDue: number }) {
   const data = await apiPatch(`/api/messages/${channelId}/${ts}/save`, change);
   if (!data.ok) throw replyError(data, "saved.update failed");

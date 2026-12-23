@@ -1,14 +1,10 @@
-import { startOfDay } from "@slock/core";
+import { formatTimeFromMs, startOfDay } from "@slock/core";
 import { service } from "@slock/core/solid";
 import type { CanvasVersion } from "@slock/types";
 
 const usersStore = service("users");
 
-const VERSION_FORMAT = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-const CLOCK_FORMAT = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
+const DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const DAY_FORMAT = new Intl.DateTimeFormat(undefined, {
   day: "numeric",
   month: "short",
@@ -21,11 +17,11 @@ interface VersionDay {
 }
 
 export function versionTime(version: CanvasVersion): string {
-  return VERSION_FORMAT.format(new Date(version.createdMs));
+  return `${DATE_FORMAT.format(new Date(version.createdMs))}, ${versionClock(version)}`;
 }
 
 export function versionClock(version: CanvasVersion): string {
-  return CLOCK_FORMAT.format(new Date(version.createdMs));
+  return formatTimeFromMs(version.createdMs);
 }
 
 export function versionAuthor(version: CanvasVersion): string {

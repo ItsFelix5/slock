@@ -1,4 +1,13 @@
-import type { Channel, ChannelDetails, FileId, RawChannel } from "@slock/types";
+import type {
+  Channel,
+  ChannelDetails,
+  ChannelPosting,
+  FileId,
+  PostingRule,
+  RawChannel,
+  RawPostingPermissions,
+  RawPostingPref,
+} from "@slock/types";
 import { hostedFileId, ifPresent, parseChannelId, parseUserId } from "../ids";
 
 const FILE_CHANNEL_PREFIX = "FC:";
@@ -57,4 +66,23 @@ export function mapChannelDetails(raw: RawChannel): ChannelDetails {
     purpose: textValue(raw.purpose),
     topic: textValue(raw.topic),
   };
+}
+
+function mapPostingRule(pref: RawPostingPref | undefined): PostingRule | undefined {
+  return (
+    pref && { type: (pref.role ?? pref.type)?.[0], userIds: (pref.user ?? []).map(parseUserId) }
+  );
+}
+
+export function mapChannelPosting(raw: RawChannel): ChannelPosting {
+  return {
+    post: mapPostingRule(raw.properties?.posting_restricted_to),
+    readOnly: raw.is_read_only,
+    thread: mapPostingRule(raw.properties?.threads_restricted_to),
+    threadOnly: raw.is_thread_only,
+  };
+}
+
+export function mapPostingPermissions(permissions: RawPostingPermissions): ChannelPosting {
+  return { post: mapPostingRule(permissions.post), thread: mapPostingRule(permissions.thread) };
 }

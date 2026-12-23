@@ -3,7 +3,7 @@ import type { Setup } from "@slock/core";
 import { lazyChunk, service } from "@slock/core/solid";
 import { gatewayHandler } from "@slock/plugins/realtime/client/api";
 import type { PaneContent } from "@slock/plugins/shell/client/api/types";
-import { mentionText } from "@slock/plugins/users/client/api";
+import { plainTitle } from "@slock/plugins/users/client/api";
 import { hostedFileId, isChannelId, isFileId, isTs } from "@slock/slack";
 import { narrowPaneContent, type Pane } from "@slock/ui";
 import { Show } from "solid-js";
@@ -78,7 +78,7 @@ const setup: Setup = (ctx) => {
       identity: (content) => (content.kind === "canvas" ? { ...content, title: "" } : content),
       kind: "canvas",
       tabLabel: (content) =>
-        content.kind === "canvas" ? <EmojiText text={mentionText(content.title)} /> : "…",
+        content.kind === "canvas" ? <EmojiText text={plainTitle(content.title)} /> : "…",
       url: {
         parse: (segment) =>
           isFileId(segment) ? { fileId: segment, kind: "canvas", title: "" } : null,

@@ -109,8 +109,11 @@ export default function AudioFile(props: { file: SlackFile }) {
           <IconButton
             class="audio-file-play"
             icon={playing() ? "pause-filled" : "play-filled"}
-            label={playing() ? "Pause" : "Play"}
-            onClick={togglePlayback}
+            aria-label={playing() ? "Pause" : "Play"}
+            onClick={() => {
+              void togglePlayback();
+              waveformRef?.focus();
+            }}
           />
           <div
             class={["audio-file-waveform", { disabled: duration() <= 0 }]}

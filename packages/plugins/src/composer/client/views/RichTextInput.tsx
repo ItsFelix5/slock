@@ -21,6 +21,7 @@ export default function RichTextInput(props: RichTextInputProps) {
     <div class={["mrkdwn-composer multiline", { disabled: props.disabled }]}>
       <QuillEditor
         ariaMultiline
+        checklists
         formats={FORMATS}
         onReady={(q) => {
           if (props.initial) loadRichTextIntoQuill(q, [props.initial]);

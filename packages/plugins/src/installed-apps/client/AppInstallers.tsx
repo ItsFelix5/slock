@@ -27,7 +27,10 @@ export default function AppInstallers(props: ProfileMetaProps) {
                           onClick={() => users.openUserProfile(id)}
                           type="button"
                         >
-                          <Show fallback={id} when={users.userById(id)}>
+                          <Show
+                            fallback={users.isUserUnavailable(id) ? "Unknown person" : "Loading…"}
+                            when={users.userById(id)}
+                          >
                             {(user) => (
                               <>
                                 <Avatar size="small" user={user()} />

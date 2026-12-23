@@ -13,7 +13,13 @@ export const fieldRoutes: Route[] = [
       fields: (data.profile?.fields ?? [])
         .filter((f) => !f.is_hidden)
         .sort((a, b) => (a.ordering ?? 0) - (b.ordering ?? 0))
-        .map((f) => ({ fieldName: f.field_name, id: f.id, label: f.label, type: f.type })),
+        .map((f) => ({
+          fieldName: f.field_name,
+          id: f.id,
+          label: f.label,
+          readOnly: f.options?.is_protected || f.permissions?.ui === false,
+          type: f.type,
+        })),
       ok: true,
     });
   }),
@@ -26,7 +32,9 @@ type TeamProfileReply = {
       id?: string;
       is_hidden?: boolean;
       label?: string;
+      options?: { is_protected?: boolean };
       ordering?: number;
+      permissions?: { ui?: boolean };
       type?: string;
     }[];
   };

@@ -12,6 +12,7 @@ export interface LandingInput {
   hasElement: boolean;
   hasMessages: boolean;
   hasNewer: boolean;
+  provisional: boolean;
   target: ChannelMessageTarget | null;
   targetLoaded: boolean;
   viewId: ChannelId | undefined;
@@ -21,7 +22,7 @@ export type LandingStep =
   | { kind: "idle" }
   | { kind: "land-target"; reloaded: boolean; target: ChannelMessageTarget }
   | { kind: "request-target"; target: ChannelMessageTarget }
-  | { kind: "wait-divider" }
+  | { kind: "land-provisional" }
   | { kind: "land-initial"; anchor: number | undefined };
 
 interface LandingPlan {
@@ -60,10 +61,7 @@ export function planLanding(state: LandingState, input: LandingInput): LandingPl
     };
   }
 
-  if (current.positionedViewId === viewId || !input.hasMessages) return idle;
-  if (input.anchor === undefined && !input.hasNewer)
-    return { state: current, step: { kind: "wait-divider" }, viewSwitched };
-  return {
+  const landInitial: LandingPlan = {
     state: { ...current, positionedViewId: viewId },
     step: {
       kind: "land-initial",
@@ -72,4 +70,10 @@ export function planLanding(state: LandingState, input: LandingInput): LandingPl
     },
     viewSwitched,
   };
+  if (current.positionedViewId === viewId)
+    return input.provisional && input.anchor !== undefined ? landInitial : idle;
+  if (!input.hasMessages) return idle;
+  if (input.anchor === undefined && !input.hasNewer)
+    return { state: landInitial.state, step: { kind: "land-provisional" }, viewSwitched };
+  return landInitial;
 }

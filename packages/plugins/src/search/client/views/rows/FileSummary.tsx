@@ -6,7 +6,7 @@ import {
   formatFileDate,
   isCanvasFile,
 } from "@slock/plugins/files/client/api/fileSummary";
-import { mentionText } from "@slock/plugins/users/client/api";
+import { plainTitle } from "@slock/plugins/users/client/api";
 import type { SlackFile } from "@slock/types";
 import { formatSize } from "@slock/ui";
 
@@ -33,7 +33,7 @@ export default function FileSummary(props: { file: SlackFile }) {
         imageClass="search-row-thumb"
       />
       <span class="truncate">
-        <EmojiText text={mentionText(props.file.title || props.file.name)} />
+        <EmojiText text={plainTitle(props.file.title || props.file.name)} />
       </span>
       <span class="search-row-meta text-dim truncate">{meta()}</span>
     </>

@@ -1,0 +1,20 @@
+.notification-settings {
+  width: min(380px, calc(100vw - 32px));
+}
+
+.notification-settings-body {
+  display: grid;
+  gap: var(--space-lg);
+  padding: var(--space-lg) 20px;
+}
+
+.notification-settings-field {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.notification-settings-label {
+  font-size: var(--font-size-control);
+  font-weight: 600;
+  color: var(--text-primary);
+}

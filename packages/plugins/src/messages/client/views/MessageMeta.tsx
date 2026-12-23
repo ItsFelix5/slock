@@ -6,6 +6,7 @@ import { type Accessor, mapArray, Show } from "solid-js";
 import { MessageAuthorButton } from "../api/cards/MessageAuthorButton";
 import { isRealUserId } from "../api/messageAuthor";
 import AuthorHoverCard from "./parts/AuthorHoverCard";
+import MessageTime from "./parts/MessageTime";
 
 export default function MessageMeta(props: {
   message: Message;
@@ -13,8 +14,6 @@ export default function MessageMeta(props: {
   channelId: ChannelId;
   displayName: () => string;
   threadTs?: Ts;
-  botUserId?: UserId;
-  onOpenBot: () => void;
   onOpenUser: () => void;
   showBroadcastBadge?: () => boolean;
   tabbable?: () => boolean;
@@ -56,36 +55,29 @@ export default function MessageMeta(props: {
         {(emoji) => (
           <Tooltip
             content={
-              props.user()?.statusText && <EmojiText text={props.user()?.statusText ?? ""} />
+              props.user()?.statusText && (
+                <span class="flex-align-center gap-xs">
+                  <EmojiText noPreview text={emoji()} />
+                  <EmojiText noPreview text={props.user()?.statusText ?? ""} />
+                </span>
+              )
             }
           >
             <span class="message-status-emoji">
               <EmojiFreezeContext value={() => true}>
-                <EmojiText text={emoji()} />
+                <EmojiText noPreview text={emoji()} />
               </EmojiFreezeContext>
             </span>
           </Tooltip>
         )}
       </Show>
-      <Show when={msg.botName || props.botUserId || props.user()?.isBot}>
-        <Show fallback={<span class="message-bot-badge">APP</span>} when={props.botUserId}>
-          {(botUserId) => (
-            <AuthorHoverCard userId={botUserId()}>
-              <button class="message-bot-badge btn-reset" onClick={props.onOpenBot} type="button">
-                APP
-              </button>
-            </AuthorHoverCard>
-          )}
-        </Show>
-      </Show>
+      <Slot channelId={props.channelId} message={msg} point="messages.authorBadge" />
       <Show when={msg.kind === "system"}>
         <span class="message-bot-badge">System</span>
       </Show>
-      <Tooltip content={`${msg.day} at ${msg.time}`}>
-        <span class="message-time meta-dim">{msg.time}</span>
-      </Tooltip>
+      <MessageTime ts={msg.ts} />
       <Show when={props.user()?.pronouns}>
-        <span class="pronouns truncate">• {props.user()?.pronouns}</span>
+        <span class="pronouns truncate">{props.user()?.pronouns}</span>
       </Show>
       <Show when={msg.isEphemeral}>
         <span class="message-ephemeral-badge">

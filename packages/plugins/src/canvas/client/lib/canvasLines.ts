@@ -15,9 +15,9 @@ import {
 } from "./canvasEmbedValues";
 import { type EmbedValue, opsToHtml } from "./canvasHtml";
 import { type Draft, type LineContext, type ParsedLines, resolveIds } from "./canvasLineIds";
+import { annotationIds } from "./canvasPool";
 
 const BLOCK_KEYS = ["blockquote", "code-block", "header", "indent", "layout", "list", "sid"];
-const ANNOTATION_RE = /<annotation id="([^"]+)"/g;
 
 function blockAttributes(attributes: Op["attributes"]): Record<string, unknown> {
   return Object.fromEntries(
@@ -76,14 +76,6 @@ export function opsToLines(ops: Op[], ctx: LineContext): ParsedLines {
     return controlRef(controlId);
   }
 
-  function registerAnnotations(html: string) {
-    for (const [, id] of html.matchAll(ANNOTATION_RE)) {
-      if (!id || ctx.annotations.has(id)) continue;
-      ctx.annotations.add(id);
-      ctx.controls.push({ id, kind: "annotation" });
-    }
-  }
-
   function cellHtml(cellOps: Op[], contentId: string): string {
     const inline: Op[] = [];
     for (const op of cellOps) {
@@ -96,9 +88,7 @@ export function opsToLines(ops: Op[], ctx: LineContext): ParsedLines {
     }
     // The newline every cell ends with is not a break the user typed.
     inline.pop();
-    const html = opsToHtml(inline, (embed) => serialize(contentId, embed), false);
-    registerAnnotations(html);
-    return html;
+    return opsToHtml(inline, (embed) => serialize(contentId, embed), false);
   }
 
   function tableNode(value: TableEmbedValue, id: string, frames: LayoutFrame[]): CanvasTable {
@@ -137,7 +127,6 @@ export function opsToLines(ops: Op[], ctx: LineContext): ParsedLines {
         (sid === null || sid === previous.sid)
       ) {
         const extra = opsToHtml(inline, (embed) => serialize(previous.sid ?? "", embed), true);
-        registerAnnotations(extra);
         previousLine.html += `<br>${extra}`;
         previous.members.push({ at, sid });
       } else {
@@ -208,5 +197,11 @@ export function opsToLines(ops: Op[], ctx: LineContext): ParsedLines {
   }
 
   collect(ops, "", []);
-  return resolveIds(drafts, ctx);
+  const parsed = resolveIds(drafts, ctx);
+  for (const id of annotationIds(parsed.entries.map((entry) => entry.node))) {
+    if (ctx.recorded.has(id)) continue;
+    ctx.recorded.add(id);
+    ctx.controls.push({ id, kind: "annotation" });
+  }
+  return parsed;
 }

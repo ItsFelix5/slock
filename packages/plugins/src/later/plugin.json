@@ -1,6 +1,6 @@
 {
   "id": "later",
-  "category": "Read and catch up",
+  "category": "Core",
   "name": "Saved items",
   "requires": ["channels", "dms", "message-links", "messages", "query", "shell", "users"],
   "boot": true

@@ -3,7 +3,7 @@ import { Slot, service, usePoint } from "@slock/core/solid";
 import { channelIconName } from "@slock/plugins/channels/client/api";
 import { usePaneView } from "@slock/plugins/conversations/client/api/paneView";
 import { Icon, IconButton, InlineFeedback, Menu } from "@slock/ui";
-import { createEffect, createSignal, Show } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import "./ChannelHeader.css";
 import { createChannelHeaderState } from "./channelHeaderState";
 
@@ -17,19 +17,13 @@ export default function ChannelHeader() {
   const { channelTitle, channelTopic, isArchivedChannel, isPrivateChannel } =
     createChannelHeaderState(view);
   const [moreOpen, setMoreOpen] = createSignal(false);
-  const [topicEl, setTopicEl] = createSignal<HTMLSpanElement>();
   const [topicOverflowing, setTopicOverflowing] = createSignal(false);
   const [topicHovered, setTopicHovered] = createSignal(false);
-  createEffect(
-    () => ({ el: topicEl(), topic: channelTopic() }),
-    ({ el }) => {
-      if (!el) return;
-      const measure = () => setTopicOverflowing(el.scrollWidth > el.clientWidth);
-      const observer = new ResizeObserver(measure);
-      observer.observe(el);
-      return () => observer.disconnect();
-    },
-  );
+  let topicEl: HTMLSpanElement | undefined;
+  const enterTopic = () => {
+    if (topicEl) setTopicOverflowing(topicEl.scrollWidth > topicEl.clientWidth);
+    setTopicHovered(true);
+  };
   return (
     <div class="channel-header flex-align-center">
       <div class="channel-header-context flex-align-center">
@@ -65,14 +59,14 @@ export default function ChannelHeader() {
         <span
           class={["channel-header-topic-wrap", { "is-overflowing": topicOverflowing() }]}
           hidden={!channelTopic()}
-          onFocusIn={() => setTopicHovered(true)}
+          onFocusIn={enterTopic}
           onFocusOut={() => setTopicHovered(false)}
-          onMouseEnter={() => setTopicHovered(true)}
+          onMouseEnter={enterTopic}
           onMouseLeave={() => setTopicHovered(false)}
-          tabindex={topicOverflowing() ? 0 : undefined}
+          tabindex={0}
         >
           <EmojiFreezeContext value={() => topicOverflowing() || !topicHovered()}>
-            <span class="channel-header-topic truncate text-dim text-sm" ref={setTopicEl}>
+            <span class="channel-header-topic truncate text-dim text-sm" ref={topicEl}>
               <Mrkdwn text={channelTopic()} />
             </span>
           </EmojiFreezeContext>

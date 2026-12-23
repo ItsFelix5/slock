@@ -4,8 +4,8 @@ import { jsonResponse, slackErrorResponse } from "@slock/plugins/slack/server/ap
 import type { Route } from "@slock/plugins/slack/server/api/router";
 import { mutate, route, routes } from "@slock/plugins/slack/server/api/router";
 import { callSlack } from "@slock/plugins/slack/server/api/slackClient";
-import { trimMessage } from "@slock/plugins/slack/server/api/trim/slackMessages";
-import type { RawMessage } from "@slock/types";
+import { trimFile, trimMessage } from "@slock/plugins/slack/server/api/trim/slackMessages";
+import type { RawFile, RawMessage } from "@slock/types";
 
 const list: Route[] = [
   route("POST", "messages/:channel/:ts/pin", (ctx) =>
@@ -21,10 +21,11 @@ const list: Route[] = [
     if (!data.ok) return slackErrorResponse(data, "pins.list");
     return jsonResponse({
       items: (data.items ?? []).map((item) => {
-        if (item.type !== "message") logUnknown("pin", item.type);
+        if (item.type !== "message" && item.type !== "file") logUnknown("pin", item.type);
         return {
+          file: item.type === "file" && item.file ? trimFile(item.file) : undefined,
           message: item.type === "message" && item.message ? trimMessage(item.message) : undefined,
-          ts: item.message?.ts ?? item.created ?? item.channel,
+          ts: item.message?.ts ?? item.created?.toString(),
         };
       }),
       ok: true,
@@ -39,5 +40,5 @@ const setup: Setup = (ctx) => {
 export default setup;
 
 type PinsListReply = {
-  items?: { channel?: string; created?: number; message?: RawMessage; type?: string }[];
+  items?: { created?: number; file?: RawFile; message?: RawMessage; type?: string }[];
 };

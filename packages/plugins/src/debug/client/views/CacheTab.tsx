@@ -38,7 +38,7 @@ function CacheRow(props: { entry: HubEntry }) {
           <IconButton
             icon="refresh"
             iconSize={15}
-            label="Refresh"
+            aria-label="Refresh"
             onClick={() => void props.entry.refresh().catch(() => {})}
             size="sm"
           />

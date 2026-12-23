@@ -10,22 +10,32 @@ import { callSlackEdge } from "@slock/plugins/slack/server/api/slackClient";
 import type { EdgeUsersReply } from "@slock/plugins/slack/server/api/slackReplies";
 import { trimUser } from "@slock/plugins/slack/server/api/trim/slackEntities";
 
+import { type ChannelCounts, PEOPLE_LIMIT } from "../contract";
+
 const PEOPLE_PAGE_SIZE = 100;
-// Slack answers at most 500 ids per presence_query.
-const PEOPLE_MAX_PAGES = 5;
+const PEOPLE_MAX_PAGES = PEOPLE_LIMIT / PEOPLE_PAGE_SIZE;
+const PEOPLE_FILTER = "everyone AND NOT bots AND NOT apps";
+const LIST_FILTERS = new Map([
+  ["apps", "apps"],
+  ["people", PEOPLE_FILTER],
+]);
 
 const unreadable = (error: string | undefined) =>
   error === "not_in_channel" || error === "channel_not_found";
 
 const list: Route[] = [
-  route("GET", "channels/:id/people-count", async (ctx) => {
-    const data = await callSlackEdge<{ counts?: { people?: number } }>(
+  route("GET", "channels/:id/counts", async (ctx) => {
+    const data = await callSlackEdge<{ counts?: ChannelCounts }>(
       "users/counts",
       { as_admin: false, channel: ctx.params.id },
       ctx.creds,
     );
     if (!(data.ok || unreadable(data.error))) return slackErrorResponse(data, "edge users/counts");
-    return jsonResponse({ ok: true, people: data.ok ? data.counts?.people : undefined });
+    const counts = data.ok ? data.counts : undefined;
+    return jsonResponse({
+      counts: counts && { apps: counts.apps, people: counts.people },
+      ok: true,
+    });
   }),
 
   route("GET", "channels/:id/people", async (ctx) => {
@@ -37,7 +47,7 @@ const list: Route[] = [
         {
           channels: [ctx.params.id],
           count: PEOPLE_PAGE_SIZE,
-          filter: "everyone AND NOT bots AND NOT apps",
+          filter: PEOPLE_FILTER,
           present_first: false,
           ...(marker ? { marker } : {}),
         },
@@ -55,7 +65,7 @@ const list: Route[] = [
   }),
 
   route("GET", "channels/:id/members", async (ctx) => {
-    const filter = ctx.searchParams.get("filter") === "apps" ? "apps" : "everyone";
+    const filter = LIST_FILTERS.get(ctx.searchParams.get("filter") ?? "") ?? "everyone";
     const marker = ctx.searchParams.get("marker") ?? undefined;
     const query = ctx.searchParams.get("query")?.trim();
     const data = await callSlackEdge<EdgeUsersReply>(

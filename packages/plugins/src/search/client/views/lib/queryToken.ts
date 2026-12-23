@@ -9,14 +9,15 @@ export function tokenAt(value: string, cursor: number) {
 }
 
 export function partialToken(text: string, cursor: number) {
-  const raw = tokenAt(text, cursor).value;
+  const { end, value: raw } = tokenAt(text, cursor);
+  if (!raw) return;
   const negated = raw.startsWith("-");
   const body = negated ? raw.slice(1) : raw;
   const colon = body.indexOf(":");
-  if (colon < 0) return;
   const typed = body.slice(colon + 1).toLowerCase();
   return {
-    modifier: body.slice(0, colon).toLowerCase(),
+    atEnd: end === cursor,
+    modifier: colon < 0 ? "" : body.slice(0, colon).toLowerCase(),
     prefix: negated ? "-" : "",
     raw,
     sigil: typed.charAt(0),

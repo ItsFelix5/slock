@@ -86,14 +86,15 @@ export function createListboxActiveIndex(
   itemCount: () => number,
   listboxId: string,
   listboxRef?: () => HTMLElement | undefined,
+  unset: () => number | null = () => 0,
 ) {
-  const [selected, setActiveIndex] = createSignal<number | null>(0);
+  const [selected, setActiveIndex] = createSignal<number | null>(null);
 
   const activeIndex = () => {
     const count = itemCount();
     const current = selected();
     if (count === 0) return null;
-    return current === null || current >= count ? 0 : current;
+    return current === null || current >= count ? unset() : current;
   };
 
   const optionId = (index: number) => `${listboxId}-option-${index}`;

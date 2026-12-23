@@ -61,6 +61,7 @@ function control(random: Random, n: number): CanvasControl {
 function edit(random: Random): CanvasEdit {
   const count = int(random, 0, 5);
   return {
+    base: Array.from({ length: int(random, 0, 2) }, (_, n) => node(random, n)),
     controls: Array.from({ length: int(random, 0, 3) }, (_, n) => control(random, n)),
     deleted: Array.from({ length: int(random, 0, 3) }, (_, n) => `d${n}`),
     title: int(random, 0, 1) === 1 ? text(random, "abc ", 10) : null,
@@ -91,6 +92,12 @@ describe("parseCanvasEdit", () => {
       expect(parseCanvasEdit(rest)).toBeNull();
       expect(parseCanvasEdit({ ...valid, [key]: 7 })).toBeNull();
     }
+  });
+
+  test("an edit from a tab that predates bases parses with none", () => {
+    const { base: _base, ...older } = wire(edit(() => 0.5));
+    expect(parseCanvasEdit(older)?.base).toEqual([]);
+    expect(parseCanvasEdit({ ...older, base: [{ id: "bad", kind: "paragraph" }] })).toBeNull();
   });
 
   test("rejects a bad node anywhere in the list", () => {

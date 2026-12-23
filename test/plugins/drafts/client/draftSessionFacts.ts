@@ -1,4 +1,4 @@
-import type { Block, DraftEntry } from "@slock/types";
+import type { Block, DraftBody, DraftEntry } from "@slock/types";
 import {
   reduceSession,
   type SessionState,
@@ -7,11 +7,20 @@ import {
 import { ch } from "../../../support/slack";
 import { blocks } from "./composerHarness";
 
+const bodies = new WeakMap<Block[], DraftBody>();
 const noBlocks: Block[] = [];
+
+export const bodyOf = (value: Block[]): DraftBody => {
+  const known = bodies.get(value);
+  if (known) return known;
+  const body = { blocks: value, files: [], unfurl: [] };
+  bodies.set(value, body);
+  return body;
+};
 
 const facts = (over: Partial<SyncFacts> = {}): SyncFacts => ({
   activeDraftId: undefined,
-  blocks: noBlocks,
+  body: bodyOf(noBlocks),
   channelId: ch("C1"),
   draftKey: "C1",
   editorReady: true,
@@ -28,7 +37,9 @@ export const entry = (id: string, over: Partial<DraftEntry> = {}): DraftEntry =>
   blocks: blocks(`text ${id}`),
   channelId: ch("C1"),
   clientMsgId: `cm-${id}`,
+  files: [],
   id,
+  unfurl: [],
   ...over,
 });
 

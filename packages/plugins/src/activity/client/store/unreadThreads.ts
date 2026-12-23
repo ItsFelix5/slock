@@ -4,12 +4,12 @@ import { createMemo } from "solid-js";
 const NONE: ActivityItem[] = [];
 
 export function createUnreadThreads(deps: {
-  activityItems: readonly ActivityItem[];
+  activityItems: () => readonly ActivityItem[];
   isActivityItemUnread: (item: ActivityItem) => boolean;
 }) {
   const byChannel = createMemo(() => {
     const latest = new Map<ChannelId, Map<Ts, ActivityItem>>();
-    for (const item of deps.activityItems) {
+    for (const item of deps.activityItems()) {
       if (item.kind !== "thread_reply" || !item.threadTs || !deps.isActivityItemUnread(item))
         continue;
       const threads = latest.get(item.channelId) ?? new Map<Ts, ActivityItem>();

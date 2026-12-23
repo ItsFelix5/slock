@@ -75,12 +75,13 @@ describe("star toggle", () => {
     const h = await startChannels({});
     const failing = h.store.toggleChannelStar(A);
     await settle();
-    expect(h.store.toggleChannelStar(B)).resolves.toBe("failed");
+    const working = h.store.toggleChannelStar(B);
+    await settle();
     h.answer("/channels/C1/star", reject());
     expect(await failing).toBe("failed");
     await settle();
-    const working = h.store.toggleChannelStar(B);
-    await settle();
+    expect(h.store.isChannelStarred(A)).toBe(false);
+    expect(h.store.isChannelStarred(B)).toBe(true);
     h.answer("/channels/C2/star", succeed());
     expect(await working).toBe("applied");
     await settle();

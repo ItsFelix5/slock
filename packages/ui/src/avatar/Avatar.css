@@ -1,9 +1,10 @@
 .avatar {
+  --presence-size: 10px;
+  --presence-center: 3px;
+
   position: relative;
   display: inline-flex;
   flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
   font-weight: 700;
   color: var(--text-on-avatar);
   border-radius: var(--radius-md);
@@ -17,6 +18,9 @@
 }
 
 .avatar-small {
+  --presence-size: 6px;
+  --presence-center: 2px;
+
   width: 20px;
   height: 20px;
   font-size: 10px;
@@ -31,6 +35,9 @@
 }
 
 .avatar-large {
+  --presence-size: 14px;
+  --presence-center: 4px;
+
   width: 48px;
   height: 48px;
   font-size: var(--font-size-heading-xs);
@@ -44,6 +51,23 @@
   border-radius: var(--radius-control);
 }
 
+.avatar-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: inherit;
+}
+
+.avatar-face:has(+ .avatar-presence-dot) {
+  --presence-hole: calc(var(--presence-size) / 2 + 2px);
+
+  mask-image: radial-gradient(
+    circle at calc(100% - var(--presence-center)) calc(100% - var(--presence-center)),
+    transparent calc(var(--presence-hole) - 0.5px),
+    black var(--presence-hole)
+  );
+}
+
 .avatar-img {
   object-fit: cover;
   border-radius: inherit;
@@ -55,35 +79,18 @@
 
 .avatar-presence-dot {
   position: absolute;
+  right: calc(var(--presence-center) - var(--presence-size) / 2);
+  bottom: calc(var(--presence-center) - var(--presence-size) / 2);
+  width: var(--presence-size);
+  height: var(--presence-size);
   background: var(--presence-active);
-  border: 2px solid var(--sidebar-bg);
   border-radius: var(--radius-circle);
-}
-
-.avatar-small .avatar-presence-dot {
-  right: -3px;
-  bottom: -3px;
-  width: 10px;
-  height: 10px;
-  border-width: 2px;
-}
-
-.avatar-medium .avatar-presence-dot {
-  right: -4px;
-  bottom: -4px;
-  width: 14px;
-  height: 14px;
-  border-width: 2px;
-}
-
-.avatar-large .avatar-presence-dot {
-  right: -5px;
-  bottom: -5px;
-  width: 18px;
-  height: 18px;
-  border-width: 2px;
 }
 
 .avatar-presence-dot.away {
   background: var(--presence-away);
+}
+
+.avatar-deactivated {
+  filter: grayscale(1);
 }

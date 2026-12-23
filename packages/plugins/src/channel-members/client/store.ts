@@ -2,15 +2,15 @@ import { service } from "@slock/core/solid";
 import { defineMutation, definePagedQuery, defineQuery } from "@slock/plugins/query/client/api";
 import { fetchChannelMembers } from "@slock/plugins/slack/client/api";
 import type { ChannelId, User, UserId } from "@slock/types";
-import { refreshHeadcount } from "./headcount";
+import { forgetPerson, refreshHeadcount } from "./headcount";
 import { addChannelManager, inviteToChannel, removeFromChannel } from "./requests";
 
 const channelsStore = service("channels");
 const feedback = service("feedback");
 const usersStore = service("users");
 
-export type MemberFilter = "everyone" | "managers" | "apps";
-type PagedFilter = Exclude<MemberFilter, "managers">;
+export type MemberFilter = "people" | "online" | "managers" | "apps";
+type PagedFilter = "everyone" | "people" | "apps";
 
 export interface MembersArg {
   channelId: ChannelId;
@@ -92,9 +92,11 @@ export const adding = memberMutation(
   "Failed to add to channel.",
   (channelId, userId) => inviteToChannel(channelId, [userId]),
   ({ channelId, user }) => {
-    editPage({ channelId, filter: "everyone" }, (members) =>
-      members.some((member) => member.id === user.id) ? members : [user, ...members],
-    );
+    const joined: PagedFilter[] = user.isBot ? ["everyone"] : ["everyone", "people"];
+    for (const filter of joined)
+      editPage({ channelId, filter }, (members) =>
+        members.some((member) => member.id === user.id) ? members : [user, ...members],
+      );
     if (user.isBot) memberPages.invalidate({ channelId, filter: "apps" });
     channelsStore.invalidateChannelRoster(channelId);
   },
@@ -104,10 +106,12 @@ export const removing = memberMutation(
   "Failed to remove from channel.",
   removeFromChannel,
   ({ channelId, user }) => {
-    for (const filter of ["everyone", "apps"] as const)
+    const left: PagedFilter[] = ["everyone", "people", "apps"];
+    for (const filter of left)
       editPage({ channelId, filter }, (members) =>
         members.filter((member) => member.id !== user.id),
       );
+    forgetPerson(channelId, user.id);
     channelsStore.updateChannelManagers(
       channelId,
       (ids) => new Set([...ids].filter((id) => id !== user.id)),

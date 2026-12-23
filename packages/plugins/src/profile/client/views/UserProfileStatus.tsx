@@ -46,7 +46,7 @@ export default function UserProfileStatus(props: UserProfileStatusProps) {
               type="button"
             >
               <Show fallback={<Icon name="emoji" size={16} />} when={props.statusEmoji}>
-                <EmojiText text={props.statusEmoji} />
+                <EmojiText noPreview text={props.statusEmoji} />
               </Show>
             </button>
           }
@@ -54,10 +54,7 @@ export default function UserProfileStatus(props: UserProfileStatusProps) {
           <Show when={emojiOpen()}>
             <EmojiPicker
               onClose={() => setEmojiOpen(false)}
-              onSelect={(name) => {
-                props.form.setInput("statusEmoji", `:${name}:`);
-                setEmojiOpen(false);
-              }}
+              onSelect={(name) => props.form.setInput("statusEmoji", `:${name}:`)}
             />
           </Show>
         </Popover>
@@ -78,7 +75,7 @@ export default function UserProfileStatus(props: UserProfileStatusProps) {
             disabled={saving()}
             icon="close"
             iconSize={12}
-            label="Clear status"
+            aria-label="Clear status"
             onClick={() => void props.form.clearStatus()}
           />
         </Show>

@@ -1,0 +1,22 @@
+.huddle-rings {
+  position: fixed;
+  top: var(--space-md);
+  right: var(--space-lg);
+  z-index: 100;
+  align-items: flex-end;
+  width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.huddle-rings > * {
+  pointer-events: auto;
+}
+
+.huddle-ring {
+  width: 100%;
+  padding: var(--space-md);
+}
+
+.huddle-notice {
+  padding: var(--space-sm) var(--space-md);
+}

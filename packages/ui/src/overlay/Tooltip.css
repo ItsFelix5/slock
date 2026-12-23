@@ -11,10 +11,15 @@
   padding: 6px 10px;
   font-size: var(--font-size-meta);
   line-height: 1.35;
+  overflow-wrap: anywhere;
   color: var(--text-primary);
   pointer-events: none;
   background: var(--main-bg);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-tooltip);
+}
+
+.truncated-anchor {
+  min-width: 0;
 }

@@ -8,7 +8,17 @@ const setup: Setup = (ctx) => {
   ctx.provide("gifs", createGifsStore());
   ctx.add("composer.attach", InsertGifItem, { order: 20 });
   ctx.add("message-media.attachmentOverlay", FavoriteStar);
-  ctx.add("messages.menu", FavoriteMessageItem, { order: 55 });
+  ctx.add(
+    "messages.action",
+    {
+      icon: "star",
+      id: "gifs.favorite",
+      label: "Favorite GIF",
+      menu: FavoriteMessageItem,
+      show: ["menu"],
+    },
+    { order: 100 },
+  );
 };
 
 export default setup;

@@ -1,0 +1,7 @@
+{
+  "id": "app-senders",
+  "category": "Core",
+  "name": "App senders",
+  "requires": ["messages", "users"],
+  "boot": true
+}

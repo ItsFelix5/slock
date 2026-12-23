@@ -13,7 +13,7 @@ export default function FavoriteStar(props: AttachmentImageOverlayProps) {
         <IconButton
           active={gifs.isFavorite(gif())}
           icon={gifs.isFavorite(gif()) ? "star-filled" : "star"}
-          label={gifs.isFavorite(gif()) ? "Remove from favorites" : "Add to favorites"}
+          aria-label={gifs.isFavorite(gif()) ? "Remove from favorites" : "Add to favorites"}
           onClick={() => gifs.toggleFavorite(gif())}
           size="sm"
         />

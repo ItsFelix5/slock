@@ -2,15 +2,20 @@ import { parseUserId, replyError } from "@slock/slack";
 import { apiDelete, apiGet, apiPost } from "@slock/slack/client";
 import type { ChannelId, UserId } from "@slock/types";
 
+import type { ChannelCounts } from "../contract";
+
 export interface ChannelPeople {
   complete: boolean;
   ids: UserId[];
 }
 
-export async function fetchPeopleCount(channelId: ChannelId, signal: AbortSignal) {
-  const data = await apiGet<{ people?: number }>(`/api/channels/${channelId}/people-count`, signal);
+export async function fetchChannelCounts(channelId: ChannelId, signal: AbortSignal) {
+  const data = await apiGet<{ counts?: ChannelCounts }>(
+    `/api/channels/${channelId}/counts`,
+    signal,
+  );
   if (!data.ok) throw replyError(data, "edge users/counts failed");
-  return data.people ?? null;
+  return data.counts ?? null;
 }
 
 export async function fetchPeople(

@@ -267,6 +267,11 @@ export function createResourceCache<K, T>(options: CacheOptions<K, T>): Resource
       write(entry, data, env.now(), false);
     },
     state: (key) => entries.get(stableKey(key))?.state ?? IDLE,
+    values: () => {
+      const data: T[] = [];
+      for (const { state } of entries.values()) if (state.data !== undefined) data.push(state.data);
+      return data;
+    },
     subscribe: (key, listener, subscribeOptions) => {
       const entry = obtain(key);
       entry.listeners.add(listener);

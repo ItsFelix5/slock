@@ -5,6 +5,7 @@ import {
   createMemo,
   Errored,
   For,
+  Loading,
   lazy,
   omit,
   untrack,
@@ -64,5 +65,10 @@ export function Isolated(props: { children: JSX.Element; fallback?: JSX.Element;
 export function lazyChunk<Props extends object>(
   load: () => Promise<{ default: (props: Props) => JSX.Element }>,
 ) {
-  return lazy(() => getHost().loadChunk(load));
+  const View = lazy(() => getHost().loadChunk(load));
+  return (props: Props) => (
+    <Loading>
+      <View {...props} />
+    </Loading>
+  );
 }

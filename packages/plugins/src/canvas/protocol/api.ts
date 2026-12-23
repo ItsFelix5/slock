@@ -19,5 +19,6 @@ export { planEdit } from "./plan.ts";
 export { dumpRaw } from "./protobufRaw.ts";
 export { readNodes } from "./read.ts";
 export type { CanvasMeta } from "./sections.ts";
-export { decodeLoadData, newSectionId } from "./sections.ts";
+export { decodeLoadData, isSectionId, newSectionId } from "./sections.ts";
 export { escapeCanvasHtml } from "./sectionWrite.ts";
+export { staleEdit } from "./staleEdit.ts";

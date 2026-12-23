@@ -39,10 +39,7 @@ export default function CanvasCommandPicker(props: {
             <FloatingEmojiPicker
               anchor={() => picker.anchor}
               onClose={() => close(picker.quill)}
-              onSelect={(name) => {
-                close(picker.quill);
-                react().pick(name);
-              }}
+              onSelect={(name) => react().pick(name)}
               open
             />
           )}

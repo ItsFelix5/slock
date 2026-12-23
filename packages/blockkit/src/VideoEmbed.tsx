@@ -1,9 +1,15 @@
-import { Icon, imageSrc } from "@slock/ui";
+import { Icon, imageSrc, mediaBoxStyle } from "@slock/ui";
 import { createSignal, Show } from "solid-js";
 import { safeEmbedUrl, safeMediaUrl } from "./safeUrl";
 import "./VideoEmbed.css";
 
-export default function VideoEmbed(props: { url: string; thumbnailUrl?: string; title: string }) {
+export default function VideoEmbed(props: {
+  height?: number;
+  size?: { width: number; height: number };
+  url: string;
+  thumbnailUrl?: string;
+  title: string;
+}) {
   const [started, setStarted] = createSignal(false);
   const embedUrl = () => safeEmbedUrl(props.url);
   const posterImage = () => {
@@ -11,8 +17,13 @@ export default function VideoEmbed(props: { url: string; thumbnailUrl?: string; 
     return url ? `url(${JSON.stringify(url)})` : undefined;
   };
 
+  const frameStyle = () => {
+    if (props.height) return { "aspect-ratio": "auto", height: `${props.height}px` };
+    return props.size ? mediaBoxStyle(props.size.width, props.size.height) : undefined;
+  };
+
   return (
-    <div class="bk-video-frame">
+    <div class="bk-video-frame" style={frameStyle()}>
       <Show
         fallback={
           <button

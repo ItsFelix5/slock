@@ -1,5 +1,5 @@
+import { resolveEmojiGlyph } from "@slock/blockkit";
 import { service } from "@slock/core/solid";
-import { standardEmojiUnicode } from "@slock/plugins/emoji/client/api/emojiSearch";
 import Quill, { getEmbedBlot } from "@slock/ui/editor/quill";
 import { asElement } from "@slock/ui/editor/quillText";
 
@@ -7,6 +7,22 @@ const emoji = service("emoji");
 
 interface EmojiValue {
   name: string;
+}
+
+function paint(node: HTMLElement, face: HTMLElement, name: string) {
+  const url = emoji.source.url(name);
+  const glyph = url ? undefined : resolveEmojiGlyph(name, emoji.source);
+  const text = glyph ?? `:${name}:`;
+  node.dataset.copy = text;
+  node.classList.toggle("emoji", !!glyph);
+  if (url) {
+    const img = document.createElement("img");
+    img.className = "emoji-img";
+    img.src = url;
+    img.alt = text;
+    face.replaceChildren(img);
+  } else face.textContent = text;
+  return url !== undefined || glyph !== undefined;
 }
 
 class EmojiBlot extends getEmbedBlot() {
@@ -19,18 +35,10 @@ class EmojiBlot extends getEmbedBlot() {
     node.className = "bk-composer-emoji";
     node.dataset.name = value.name;
     node.title = `:${value.name}:`;
-    const unicode = standardEmojiUnicode(value.name);
-    node.dataset.copy = unicode ?? `:${value.name}:`;
-    if (unicode) {
-      node.classList.add("emoji");
-      node.textContent = unicode;
-    } else {
-      const img = document.createElement("img");
-      img.className = "emoji-img";
-      img.src = emoji.source.url(value.name) ?? "";
-      img.alt = `:${value.name}:`;
-      node.append(img);
-    }
+    const face = document.createElement("span");
+    node.append(face);
+    if (!paint(node, face, value.name))
+      void emoji.source.load().then(() => paint(node, face, value.name));
     return node;
   }
 

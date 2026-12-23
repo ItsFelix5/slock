@@ -1,5 +1,5 @@
 import {
-  CLOCK_24H,
+  clockOptions,
   defined,
   formatMonthDayFromMs,
   formatTimeFromMs,
@@ -138,7 +138,7 @@ export function formatSlackDate(timestamp: number, fallback?: string): string {
 function formatFullDateTime(timestamp: number): string {
   const date = new Date(timestamp * 1000);
   return date.toLocaleString([], {
-    ...CLOCK_24H,
+    ...clockOptions(),
     day: "numeric",
     month: "long",
     second: "2-digit",

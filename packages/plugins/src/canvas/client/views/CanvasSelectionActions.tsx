@@ -31,8 +31,8 @@ export default function CanvasSelectionActions(props: {
         onMouseDown={(event) => event.preventDefault()}
         style={{ top: `${top()}px` }}
       >
-        <IconButton icon="add-comment" label="Comment" onClick={props.onComment} size="sm" />
-        <IconButton icon="add-reaction" label="React" onClick={props.onReact} size="sm" />
+        <IconButton icon="add-reaction" aria-label="React" onClick={props.onReact} size="sm" />
+        <IconButton icon="add-comment" aria-label="Comment" onClick={props.onComment} size="sm" />
       </div>
     </Show>
   );

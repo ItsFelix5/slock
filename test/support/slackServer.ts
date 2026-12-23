@@ -28,10 +28,12 @@ function bodyEntries(body: RequestInit["body"]) {
 export function fakeSlackServer(id: string, setup: Setup) {
   const calls: SlackCall[] = [];
   const replies: Record<string, object | ((params: URLSearchParams) => object)> = {};
+  let delayMs = 0;
   let fetchSpy: ReturnType<typeof spyOn<typeof globalThis, "fetch">>;
 
   beforeEach(() => {
     calls.length = 0;
+    delayMs = 0;
     for (const method of Object.keys(replies)) delete replies[method];
     fetchSpy = spyOn(globalThis, "fetch").mockImplementation(((
       input: URL | RequestInfo,
@@ -42,13 +44,19 @@ export function fakeSlackServer(id: string, setup: Setup) {
       for (const [key, value] of bodyEntries(init?.body)) params.append(String(key), String(value));
       calls.push({ method, params });
       const reply = replies[method] ?? { ok: true };
-      return Promise.resolve(Response.json(typeof reply === "function" ? reply(params) : reply));
+      const response = Response.json(typeof reply === "function" ? reply(params) : reply);
+      return delayMs ? Bun.sleep(delayMs).then(() => response) : Promise.resolve(response);
     }) as typeof fetch);
   });
 
   afterEach(() => fetchSpy.mockRestore());
 
-  async function request(path: string, body?: object, method: string = body ? "POST" : "GET") {
+  async function request(
+    path: string,
+    body?: object,
+    method: string = body ? "POST" : "GET",
+    headers?: Record<string, string>,
+  ) {
     const host = createHost();
     setHost(host);
     await host.register({
@@ -57,15 +65,27 @@ export function fakeSlackServer(id: string, setup: Setup) {
     });
     await host.register({ id, setup });
     const url = new URL(`http://localhost${path}`);
-    const req = new Request(url, { body: body ? JSON.stringify(body) : undefined, method });
+    const req = new Request(url, {
+      body: body ? JSON.stringify(body) : undefined,
+      headers,
+      method,
+    });
     const res = await runHttp(host.items("http"), { creds, req, upgrade: () => false, url });
-    return { json: await res?.json(), status: res?.status };
+    const text = await res?.text();
+    return {
+      headers: res?.headers,
+      json: text ? JSON.parse(text) : undefined,
+      status: res?.status,
+    };
   }
 
   return {
     calls,
     replies,
     request,
+    setDelay: (ms: number) => {
+      delayMs = ms;
+    },
     sent: (method: string) =>
       Object.fromEntries(calls.find((call) => call.method === method)?.params ?? []),
     slackMethods: () => calls.map((call) => call.method),

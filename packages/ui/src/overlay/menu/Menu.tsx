@@ -93,7 +93,7 @@ export default function Menu(props: MenuProps) {
         }
         onMouseEnter={openFromHover}
         onMouseLeave={closeFromHover}
-        onScroll={props.onClose}
+        onAnchorLost={props.onClose}
         open={props.open}
         panelRef={(element) => {
           panelRef = element;

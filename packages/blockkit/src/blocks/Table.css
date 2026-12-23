@@ -29,11 +29,13 @@
   font-weight: 700;
 }
 
-.bk-table :is(.bk-rt-section, .bk-quote, .bk-codeblock) {
+.bk-table .bk-rt-section,
+.bk-table .bk-quote,
+.bk-table .bk-codeblock {
   word-break: normal;
 }
 
-.bk-table tr:last-child td {
+.bk-table tbody tr:last-child :is(td, th) {
   border-bottom: 0;
 }
 

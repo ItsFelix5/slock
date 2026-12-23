@@ -2,7 +2,7 @@ import type { DeltaOp } from "../../../../packages/plugins/src/composer/client/l
 import { int, pick, type Random } from "../../../support/core";
 
 const MARKS = ["bold", "italic", "strike", "code"] as const;
-type BlockStyle = "plain" | Record<string, string | boolean>;
+type BlockStyle = "plain" | Record<string, string | number | boolean>;
 
 const TEXT_BLOCK_STYLES: readonly BlockStyle[] = [
   "plain",
@@ -11,6 +11,8 @@ const TEXT_BLOCK_STYLES: readonly BlockStyle[] = [
   { blockquote: true },
   { list: "bullet" },
   { list: "ordered" },
+  { indent: 1, list: "bullet" },
+  { indent: 2, list: "ordered" },
 ];
 const BLOCK_STYLES: readonly BlockStyle[] = [...TEXT_BLOCK_STYLES, { "code-block": true }];
 const EMBEDS = [

@@ -1,14 +1,14 @@
 import { BLOCKS_CLIPBOARD_TYPE, stripTrackingParams } from "@slock/blockkit";
 import { escapeRegExp } from "@slock/core";
 import { service } from "@slock/core/solid";
-import { resolvedEmojiName } from "@slock/plugins/emoji/client/api/resolvedEmojiName";
+import { resolvedEmojiName } from "@slock/plugins/emoji/client/api/emojiAutoconvert";
 import { decodeTextEntities, isChannelId, isUserId } from "@slock/slack";
 import type { Block } from "@slock/types";
 import { INLINE_MARKS } from "@slock/ui/editor/markdownAutoformat";
 import type Quill from "@slock/ui/editor/quill";
-import { DELTA_CLIPBOARD_TYPE } from "@slock/ui/editor/quill";
+import { DELTA_CLIPBOARD_TYPE, Delta, pasteDelta } from "@slock/ui/editor/quill";
 import { linkMentionValue, stripLeadingAt } from "../../lib/quillMentions";
-import { insertRichTextAt } from "../../lib/richTextLoad";
+import { insertRichTextAt, richTextDeltaOps } from "../../lib/richTextLoad";
 import { suggestionText } from "./suggestionController";
 import type { SuggestItem, SuggestState } from "./suggestTypes";
 
@@ -183,7 +183,7 @@ function pasteUrl(quill: Quill, event: ClipboardEvent): boolean {
   // Editor copies carry exact contents, which a copied link mention must keep.
   if (event.clipboardData?.types.includes(DELTA_CLIPBOARD_TYPE)) return false;
   if (!BARE_URL_RE.test(pasted)) return false;
-  const cleaned = stripTrackingParams(pasted);
+  const cleaned = service("composer").cleanPastedLinks() ? stripTrackingParams(pasted) : pasted;
   const selection = quill.getSelection(true) ?? { index: quill.getLength(), length: 0 };
   const mention = selection.length ? undefined : linkMentionValue(cleaned, cleaned);
   if (mention) {
@@ -211,7 +211,10 @@ export function pasteBlocksClipboard(
   if (!json) return pasteUrl(quill, event);
   const blocks: Block[] = JSON.parse(json);
   const selection = quill.getSelection(true) ?? { index: quill.getLength(), length: 0 };
-  insertRichTextAt(quill, selection.index, selection.length, blocks, onUnresolvedUser, true);
+  const ops = richTextDeltaOps(blocks, onUnresolvedUser);
+  const last = ops.at(-1);
+  if (last?.insert === "\n" && !last.attributes) ops.pop();
+  pasteDelta(quill, selection, new Delta(ops));
   return true;
 }
 

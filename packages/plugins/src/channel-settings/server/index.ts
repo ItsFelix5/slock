@@ -9,7 +9,6 @@ import {
 import type { Route } from "@slock/plugins/slack/server/api/router";
 import { mutate, route, routes } from "@slock/plugins/slack/server/api/router";
 import { callSlack } from "@slock/plugins/slack/server/api/slackClient";
-import type { ChannelInfoReply } from "@slock/plugins/slack/server/api/slackReplies";
 import {
   CHANNEL_MANAGER_ROLE_ID,
   fetchChannelManagerAssignments,
@@ -93,26 +92,15 @@ const list: Route[] = [
   }),
 
   route("GET", "channels/:id/posting-prefs", async (ctx) => {
-    const data = await callSlack<ChannelInfoReply>(
-      "conversations.info",
-      { channel: ctx.params.id },
+    const data = await callSlack<{ prefs?: unknown }>(
+      "admin.conversations.getConversationPrefs",
+      { channel_id: ctx.params.id },
       ctx.creds,
     );
     if (!data.ok) {
-      return slackErrorResponse(data, "conversations.info");
+      return slackErrorResponse(data, "admin.conversations.getConversationPrefs");
     }
-    const { pref } = data.channel;
-    return jsonResponse({
-      ok: true,
-      prefs: pref
-        ? {
-            can_thread: pref.can_thread,
-            enable_at_channel: pref.enable_at_channel,
-            enable_at_here: pref.enable_at_here,
-            who_can_post: pref.who_can_post,
-          }
-        : {},
-    });
+    return jsonResponse({ ok: true, prefs: data.prefs ?? {} });
   }),
 
   route("PUT", "channels/:id/posting-prefs", async (ctx) => {
@@ -121,8 +109,8 @@ const list: Route[] = [
     }>();
     if (!prefs) return errorResponse("invalid_prefs", 400);
     return mutate(
-      "conversations.setConversationPrefs",
-      { channel: ctx.params.id, prefs: JSON.stringify(prefs) },
+      "admin.conversations.setConversationPrefs",
+      { channel_id: ctx.params.id, prefs: JSON.stringify(prefs) },
       ctx,
     );
   }),

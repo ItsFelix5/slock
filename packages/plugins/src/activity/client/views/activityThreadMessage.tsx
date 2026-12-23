@@ -81,6 +81,7 @@ export function ThreadMessageRow(props: {
       user={{
         avatarColor: user()?.avatarColor ?? DEFAULT_AVATAR_COLOR,
         avatarUrl: avatarUrl(),
+        deactivated: user()?.deactivated,
         id: props.author.userId ?? "",
         name: displayName(),
         presence: user()?.presence,

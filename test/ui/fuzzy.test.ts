@@ -79,6 +79,36 @@ describe("fuzzySearch options", () => {
     ]);
   });
 
+  test("looseTiers lets priority outrank an exact match", () => {
+    const names = ["sam", "sam jones", "xsamx"];
+    const result = fuzzySearch(names, {
+      looseTiers: true,
+      priority: (name) => Number(name !== "sam"),
+      query: "sam",
+      text: (name) => name,
+    });
+    expect(result).toEqual(["sam jones", "sam", "xsamx"]);
+  });
+
+  test("looseTiers weighs a strong altText hit like a direct one", () => {
+    const items = [
+      { alt: "", name: "felicity", uses: 0 },
+      { alt: "Felix S", name: "zed", uses: 1 },
+    ];
+    const result = fuzzySearch(items, {
+      altText: (i) => i.alt,
+      frequency: (i) => i.uses,
+      looseTiers: true,
+      query: "fel",
+      text: (i) => i.name,
+    });
+    expect(result.map((i) => i.name)).toEqual(["zed", "felicity"]);
+  });
+
+  test("sorts by priority without a query", () => {
+    expect(run("", { priority: (p: (typeof people)[number]) => p.priority })[0]).toBe("Alina");
+  });
+
   test("an altText hit ranks below every direct hit", () => {
     const items = [
       { alt: "target", name: "nope" },

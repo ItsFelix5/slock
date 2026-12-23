@@ -20,7 +20,7 @@ interface PlacementJob {
 }
 
 export function createChannelStarPlacement(deps: {
-  changeStructure: <T>(job: () => Promise<T>) => Promise<T | undefined>;
+  changeStructure: <T>(job: () => Promise<T>) => Promise<T>;
   holdChannelSection: (
     transaction: Transaction,
     channelId: ChannelId,
@@ -85,20 +85,20 @@ export function createChannelStarPlacement(deps: {
     return "applied";
   }
 
-  async function toggleChannelStar(channelId: ChannelId): Promise<ChannelPlacementOutcome> {
+  function toggleChannelStar(channelId: ChannelId): Promise<ChannelPlacementOutcome> {
     const wasStarred = isChannelStarred(channelId);
-    const job = () =>
-      runPlacement({
-        channelId,
-        failure: "Failed to update star.",
-        optimistic: (transaction) => transaction.hold(overlayStar(channelId, !wasStarred)),
-        run: async () => {
-          await toggleStar(channelId, wasStarred);
-          return wasStarred ? "applied" : leaveSection(channelId);
-        },
-      });
-    if (wasStarred) return job();
-    return (await deps.changeStructure(job)) ?? "failed";
+    const star = () => toggleStar(channelId, wasStarred);
+    return runPlacement({
+      channelId,
+      failure: "Failed to update star.",
+      optimistic: (transaction) => transaction.hold(overlayStar(channelId, !wasStarred)),
+      run: async () => {
+        if (!wasStarred)
+          return deps.changeStructure(() => star().then(() => leaveSection(channelId)));
+        await star();
+        return "applied";
+      },
+    });
   }
 
   async function transfer(channelId: ChannelId, from: string | undefined, to: string | null) {
@@ -115,48 +115,47 @@ export function createChannelStarPlacement(deps: {
     }
   }
 
-  async function moveChannelToSection(
+  function moveChannelToSection(
     channelId: ChannelId,
     to: string | null,
   ): Promise<ChannelPlacementOutcome> {
     const current = sectionOf(channelId);
     const from = current?.id === to ? undefined : current?.id;
-    const unstar = !!to && isChannelStarred(channelId);
+    const unstar = isChannelStarred(channelId);
     let star: Overlay | undefined;
-    const job = () =>
-      runPlacement({
-        channelId,
-        failure: "Failed to move channel.",
-        optimistic: (transaction) => {
-          deps.holdChannelSection(transaction, channelId, to);
-          if (!unstar) return;
-          star = overlayStar(channelId, false);
-          transaction.hold(star);
-        },
-        run: async () => {
-          try {
-            await transfer(channelId, from, to);
-          } catch (error) {
-            await deps.refreshSections();
-            throw error;
-          }
-          let outcome: ChannelPlacementOutcome = "applied";
-          if (unstar)
-            await toggleStar(channelId, true).catch((error) => {
-              console.error("Failed to unstar channel", error);
-              feedback.flash(
-                channelId,
-                "Moved, but couldn't remove the channel from Starred.",
-                "error",
-              );
-              star?.discard();
-              outcome = "applied-with-warning";
-            });
-          await deps.refreshSections();
-          return outcome;
-        },
-      });
-    return (await deps.changeStructure(job)) ?? "failed";
+    const move = async () => {
+      try {
+        await transfer(channelId, from, to);
+      } catch (error) {
+        await deps.refreshSections();
+        throw error;
+      }
+      let outcome: ChannelPlacementOutcome = "applied";
+      if (unstar)
+        await toggleStar(channelId, true).catch((error) => {
+          console.error("Failed to unstar channel", error);
+          feedback.flash(
+            channelId,
+            "Moved, but couldn't remove the channel from Starred.",
+            "error",
+          );
+          star?.discard();
+          outcome = "applied-with-warning";
+        });
+      await deps.refreshSections();
+      return outcome;
+    };
+    return runPlacement({
+      channelId,
+      failure: "Failed to move channel.",
+      optimistic: (transaction) => {
+        deps.holdChannelSection(transaction, channelId, to);
+        if (!unstar) return;
+        star = overlayStar(channelId, false);
+        transaction.hold(star);
+      },
+      run: () => deps.changeStructure(move),
+    });
   }
 
   const isChannelPlacedAt = (channelId: ChannelId, to: ChannelPlacement) => {
@@ -176,8 +175,7 @@ export function createChannelStarPlacement(deps: {
     if (isChannelPlacedAt(channelId, to)) return Promise.resolve("applied");
     setLastPlacedId(channelId);
     if (to.kind === "section") return moveChannelToSection(channelId, to.id);
-    if (to.kind === "home" && !isChannelStarred(channelId))
-      return moveChannelToSection(channelId, null);
+    if (to.kind === "home" && sectionOf(channelId)) return moveChannelToSection(channelId, null);
     return toggleChannelStar(channelId);
   };
 

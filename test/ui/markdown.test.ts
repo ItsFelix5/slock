@@ -39,8 +39,14 @@ test("rendered message blocks keep indent, offsets and quoted lines", () => {
   ).toBe("intro\n    3. c\n> a\n> b");
 });
 
-test("list items selected without their list keep a marker", () => {
-  expect(markdown("<li>a</li><li>b</li>")).toBe("- a\n- b");
+test("a bordered list copies as a quote", () => {
+  expect(markdown('<ul class="quote-bar"><li>a</li><li>b</li></ul>')).toBe("> - a\n> - b");
+});
+
+test("an editor copy starting on an indented item stays indented", () => {
+  expect(markdown("<ul><li><ul><li>b<ul><li>c</li></ul></li></ul></li><li>d</li></ul>")).toBe(
+    "  - b\n    - c\n- d",
+  );
 });
 
 test("tables become markdown tables", () => {

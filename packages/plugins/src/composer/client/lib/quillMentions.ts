@@ -7,6 +7,7 @@ import Quill, { getEmbedBlot } from "@slock/ui/editor/quill";
 import { asElement } from "@slock/ui/editor/quillText";
 import "./dateEmbed";
 import "./emojiEmbed";
+import "./imageEmbed";
 import { isMentionKind, MENTION_PREFIX, type MentionValue } from "./embedValues";
 
 const titles = service("titles");

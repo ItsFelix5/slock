@@ -1,4 +1,4 @@
-import { EMOJI_TOKEN_RE } from "@slock/blockkit";
+import { safeMediaUrl } from "@slock/blockkit";
 import { narrowByType } from "@slock/core";
 import { service } from "@slock/core/solid";
 import {
@@ -11,8 +11,9 @@ import {
 import { getCachedWorkspaceDomain } from "@slock/slack/client";
 import type {
   Block,
-  ContextBlock,
-  HeaderBlock,
+  ContainerBlock,
+  ImageBlock,
+  LayoutBlock,
   RichTextBlock,
   RichTextInlineElement,
   RichTextStyle,
@@ -21,14 +22,14 @@ import type {
 import { INLINE_STYLE_FORMATS } from "@slock/ui/editor/inlineFormats";
 import type Quill from "@slock/ui/editor/quill";
 import { Delta } from "@slock/ui/editor/quill";
+import { emojiTextOps, type InsertOp, loadLineBlock } from "./lineBlocks";
+import { loadLinkButtons } from "./linkButtons";
 import { linkMentionValue, stripLeadingAt } from "./quillMentions";
 
 const titles = service("titles");
 const usersStore = service("users");
 
 const usergroups = service("usergroups");
-
-type DeltaOp = { insert: string | Record<string, unknown>; attributes?: Record<string, unknown> };
 
 function styleToFormat(style: RichTextStyle | undefined): Record<string, true> {
   const format: Record<string, true> = {};
@@ -39,8 +40,8 @@ function styleToFormat(style: RichTextStyle | undefined): Record<string, true> {
 function inlineOps(
   elements: (RichTextInlineElement | RichTextSubBlock)[],
   onUnresolvedUser?: (id: string) => void,
-): DeltaOp[] {
-  const ops: DeltaOp[] = [];
+): InsertOp[] {
+  const ops: InsertOp[] = [];
   for (const el of elements) {
     if (isRichTextSubBlock(el)) continue;
     if (el.type === "text" || el.type === "tag") {
@@ -110,21 +111,8 @@ function inlineOps(
   return ops;
 }
 
-function emojiTextOps(text: string): DeltaOp[] {
-  const ops: DeltaOp[] = [];
-  let last = 0;
-  for (const match of text.matchAll(EMOJI_TOKEN_RE)) {
-    const index = match.index ?? 0;
-    if (index > last) ops.push({ insert: text.slice(last, index) });
-    ops.push({ insert: { emoji: { name: match[1] } } });
-    last = index + match[0].length;
-  }
-  if (last < text.length) ops.push({ insert: text.slice(last) });
-  return ops;
-}
-
 function pushLine(
-  ops: DeltaOp[],
+  ops: InsertOp[],
   elements: (RichTextInlineElement | RichTextSubBlock)[],
   blockAttrs?: Record<string, unknown>,
   onUnresolvedUser?: (id: string) => void,
@@ -144,38 +132,62 @@ function pushLine(
   ops.push(blockAttrs ? { attributes: blockAttrs, insert: "\n" } : { insert: "\n" });
 }
 
-function pushDivider(ops: DeltaOp[]) {
+function withoutFinalNewline(elements: RichTextInlineElement[]): RichTextInlineElement[] {
+  const last = elements.at(-1);
+  if (last?.type !== "text" || !last.text.endsWith("\n")) return elements;
+  return [...elements.slice(0, -1), { ...last, text: last.text.slice(0, -1) }];
+}
+
+function pushDivider(ops: InsertOp[]) {
   ops.push({ insert: { divider: true } }, { insert: "\n" });
 }
 
-export function richTextDeltaOps(
+function pushBlocks(
+  ops: InsertOp[],
   blocks: readonly Block[],
   onUnresolvedUser?: (id: string) => void,
-): DeltaOp[] {
-  const ops: DeltaOp[] = [];
+) {
   for (const block of blocks) {
-    const header = narrowByType<Block, HeaderBlock>(block, "header");
-    if (header) {
-      ops.push(...emojiTextOps(header.text.text));
-      ops.push({ attributes: { header: header.level ?? 1 }, insert: "\n" });
+    const container = narrowByType<Block, ContainerBlock>(block, "container");
+    if (container) {
+      ops.push(...emojiTextOps(container.title?.text ?? ""));
+      ops.push({ attributes: { container: true }, insert: "\n" });
+      pushBlocks(ops, container.child_blocks ?? [], onUnresolvedUser);
       continue;
     }
-    const context = narrowByType<Block, ContextBlock>(block, "context");
-    if (context) {
-      const text = context.elements.map((el) => ("text" in el ? el.text : "")).join(" ");
-      ops.push(...emojiTextOps(text));
-      ops.push({ attributes: { context: true }, insert: "\n" });
+    const layout = narrowByType<Block, LayoutBlock>(block, "layout");
+    if (layout) {
+      const columns = layout.rows.flatMap((row) => row.items.map((item) => item.block));
+      columns.forEach((column, index) => {
+        if (index) ops.push({ insert: { columnBreak: true } });
+        pushBlocks(ops, [column], onUnresolvedUser);
+      });
+      continue;
+    }
+    const lineOps = loadLineBlock(block) ?? loadLinkButtons(block);
+    if (lineOps) {
+      ops.push(...lineOps);
       continue;
     }
     if (block.type === "divider") {
       pushDivider(ops);
       continue;
     }
+    const image = narrowByType<Block, ImageBlock>(block, "image");
+    if (image) {
+      const src = safeMediaUrl(image.image_url ?? image.slack_file?.url);
+      if (image.slack_file?.id && src) {
+        ops.push({
+          insert: { inlineImage: { id: image.slack_file.id, name: image.alt_text, src } },
+        });
+      }
+      continue;
+    }
     const richText = narrowByType<Block, RichTextBlock>(block, "rich_text");
     if (!richText) continue;
     for (const sub of richText.elements) {
       if (sub.type === "rich_text_section")
-        pushLine(ops, sub.elements, undefined, onUnresolvedUser);
+        pushLine(ops, withoutFinalNewline(sub.elements), undefined, onUnresolvedUser);
       else if (sub.type === "rich_text_preformatted")
         pushLine(ops, sub.elements, { "code-block": true }, onUnresolvedUser);
       else if (sub.type === "rich_text_quote")
@@ -186,12 +198,23 @@ export function richTextDeltaOps(
           const attributes = {
             ...(sub.indent ? { indent: sub.indent } : {}),
             ...(index === 0 && sub.offset ? { listOffset: sub.offset } : {}),
+            ...(sub.border ? { blockquote: true } : {}),
           };
-          pushLine(ops, item.elements, { list: sub.style, ...attributes }, onUnresolvedUser);
+          const list = sub.checklist ? (item.checked ? "checked" : "unchecked") : sub.style;
+          pushLine(ops, item.elements, { list, ...attributes }, onUnresolvedUser);
         });
       }
     }
   }
+}
+
+export function richTextDeltaOps(
+  blocks: readonly Block[],
+  onUnresolvedUser?: (id: string) => void,
+): InsertOp[] {
+  const ops: InsertOp[] = [];
+  pushBlocks(ops, blocks, onUnresolvedUser);
+  if (typeof ops.at(-1)?.insert !== "string") ops.push({ insert: "\n" });
   return ops;
 }
 
@@ -210,12 +233,9 @@ export function insertRichTextAt(
   deleteCount: number,
   blocks: readonly Block[],
   onUnresolvedUser?: (id: string) => void,
-  inline = false,
 ): number {
   const ops = richTextDeltaOps(blocks, onUnresolvedUser);
-  const last = ops.at(-1);
-  if (inline && last?.insert === "\n" && !last.attributes) ops.pop();
-  const insertDelta = new Delta(ops.length || inline ? ops : [{ insert: "\n" }]);
+  const insertDelta = new Delta(ops.length ? ops : [{ insert: "\n" }]);
   quill.updateContents(new Delta().retain(start).delete(deleteCount).concat(insertDelta), "user");
   const length = ops.reduce(
     (n, op) => n + (typeof op.insert === "string" ? op.insert.length : 1),

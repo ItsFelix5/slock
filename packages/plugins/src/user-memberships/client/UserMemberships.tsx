@@ -3,7 +3,7 @@ import type { ProfileMetaProps } from "@slock/plugins/profile/client/api";
 import { defineQuery } from "@slock/plugins/query/client/api";
 import { isChannelId } from "@slock/slack";
 import type { UserId } from "@slock/types";
-import { Button, SegmentedControl } from "@slock/ui";
+import { Button, SegmentedControl, TruncatedText } from "@slock/ui";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import {
   fetchMemberships,
@@ -79,7 +79,7 @@ export default function UserMemberships(props: ProfileMetaProps) {
                   }}
                   type="button"
                 >
-                  <span class="truncate">{labelOf(membership)}</span>
+                  <TruncatedText text={labelOf(membership)}>{labelOf(membership)}</TruncatedText>
                   <Show when={membership.created}>
                     <span class="user-membership-badge text-muted text-sm">Creator</span>
                   </Show>

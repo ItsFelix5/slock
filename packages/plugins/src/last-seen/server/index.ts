@@ -5,6 +5,8 @@ import { route, routes } from "@slock/plugins/slack/server/api/router";
 import { isUserId } from "@slock/slack";
 import type { UserId } from "@slock/types";
 
+export const MAX_LAST_SEEN = 20_000;
+
 function key(creds: Credentials, userId: string): string {
   return `${creds.route}:${userId}`;
 }
@@ -12,8 +14,13 @@ function key(creds: Credentials, userId: string): string {
 const setup: Setup = (ctx) => {
   const env = ctx.get("env");
   const lastSeen = new Map<string, number>();
-  const record = (userId: UserId, creds: Credentials) =>
-    lastSeen.set(key(creds, userId), env.now());
+  const record = (userId: UserId, creds: Credentials) => {
+    const id = key(creds, userId);
+    lastSeen.delete(id);
+    lastSeen.set(id, env.now());
+    if (lastSeen.size <= MAX_LAST_SEEN) return;
+    for (const oldest of lastSeen.keys()) return void lastSeen.delete(oldest);
+  };
 
   ctx.add(
     "http",

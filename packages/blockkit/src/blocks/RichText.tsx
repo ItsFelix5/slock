@@ -21,7 +21,8 @@ import type {
 } from "@slock/types";
 import type { JSX } from "@solidjs/web";
 import { dynamic } from "@solidjs/web";
-import { For } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
+import { useChecklist } from "../context";
 import EmojiText, { EmojiGlyph } from "../emoji/EmojiText";
 import { hexCodepointsToEmoji } from "../emoji/emoji";
 import {
@@ -69,12 +70,14 @@ function MessageMentionView(props: { el: RichTextMessageMentionElement }) {
 function RichTextLeaf(props: { el: RichTextInlineElement }) {
   const { el } = props;
   switch (el.type) {
-    case "text":
+    case "text": {
+      const textClass = ["bk-rt-text", styleClasses(el.style)];
       return (
-        <span class={["bk-rt-text", styleClasses(el.style)]}>
+        <span class={textClass}>
           <TimeAwareText text={el.text} />
         </span>
       );
+    }
     case "link": {
       const link = <LinkToken label={el.text} url={el.url} />;
       return el.style ? <span class={styleClasses(el.style)}>{link}</span> : link;
@@ -187,33 +190,76 @@ const ORDERED_MARKERS = ["decimal", "lower-alpha", "lower-roman"];
 const BULLET_MARKERS = ["disc", "circle", "square"];
 const LIST_INDENT_PX = 28;
 
-function RichTextListView(props: { list: RichTextList }) {
+type ChecklistTarget = { blockId?: string; listIndex: number };
+
+function ChecklistItem(props: {
+  item: RichTextSection;
+  itemIndex: number;
+  target: ChecklistTarget;
+}) {
+  const control = useChecklist();
+  const [pending, setPending] = createSignal<boolean>();
+  const checked = () => pending() ?? !!props.item.checked;
+  const toggle = async (next: boolean) => {
+    const { blockId, listIndex } = props.target;
+    if (!(control && blockId)) return;
+    setPending(next);
+    await control.toggle(blockId, listIndex, props.itemIndex, next);
+    setPending(undefined);
+  };
+  return (
+    <li class="bk-rt-check-item">
+      <input
+        checked={checked()}
+        disabled={!(control && props.target.blockId)}
+        onChange={(event) => void toggle(event.currentTarget.checked)}
+        type="checkbox"
+      />
+      <span class="bk-rt-check-text">
+        <RichTextInline elements={props.item.elements} />
+      </span>
+    </li>
+  );
+}
+
+function RichTextListView(props: { list: RichTextList; target: ChecklistTarget }) {
   const ordered = () => props.list.style === "ordered";
   const indent = () => props.list.indent ?? 0;
   const markers = () => (ordered() ? ORDERED_MARKERS : BULLET_MARKERS);
   const List = dynamic(() => (ordered() ? "ol" : "ul"));
   return (
     <List
-      class="bk-rt-list"
+      class={["bk-rt-list", { "quote-bar": !!props.list.border }]}
       data-indent={indent()}
       start={ordered() ? (props.list.offset ?? 0) + 1 : undefined}
       style={{
-        "list-style-type": markers()[indent() % markers().length],
-        "padding-left": `${(indent() + 1) * LIST_INDENT_PX}px`,
+        "list-style-type": props.list.checklist ? "none" : markers()[indent() % markers().length],
+        "padding-left": `${(props.list.checklist ? indent() : indent() + 1) * LIST_INDENT_PX}px`,
       }}
     >
       <For each={props.list.elements}>
-        {(item) => (
-          <li>
-            <RichTextInline elements={item.elements} />
-          </li>
+        {(item, itemIndex) => (
+          <Show
+            fallback={
+              <li>
+                <RichTextInline elements={item.elements} />
+              </li>
+            }
+            when={props.list.checklist}
+          >
+            <ChecklistItem item={item} itemIndex={itemIndex()} target={props.target} />
+          </Show>
         )}
       </For>
     </List>
   );
 }
 
-function SubBlockView(props: { sub: RichTextSubBlock; trailing?: JSX.Element }) {
+function SubBlockView(props: {
+  sub: RichTextSubBlock;
+  target?: ChecklistTarget;
+  trailing?: JSX.Element;
+}) {
   const { sub } = props;
   switch (sub.type) {
     case "rich_text_section":
@@ -235,7 +281,7 @@ function SubBlockView(props: { sub: RichTextSubBlock; trailing?: JSX.Element }) 
     case "rich_text_divider":
       return <hr class="bk-divider" />;
     case "rich_text_list":
-      return <RichTextListView list={sub} />;
+      return <RichTextListView list={sub} target={props.target ?? { listIndex: -1 }} />;
     default:
       logUnknown("rich text block", sub satisfies never);
       return null;
@@ -269,6 +315,7 @@ export default function RichText(props: { block: RichTextBlock; trailing?: JSX.E
         {(sub: RichTextSubBlock, index) => (
           <SubBlockView
             sub={sub}
+            target={{ blockId: props.block.block_id, listIndex: index() }}
             trailing={index() === props.block.elements.length - 1 ? props.trailing : undefined}
           />
         )}

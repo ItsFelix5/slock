@@ -1,3 +1,4 @@
+import type { Env } from "@slock/core";
 import type { Services } from "@slock/core/types";
 import { isDmId } from "@slock/plugins/dms/client/api";
 import type { Channel, ChannelId, DirectMessage, Message, Ts } from "@slock/types";
@@ -15,10 +16,13 @@ type BootstrapCounts = {
 
 export function createUnreadStore(deps: {
   api: ReadApi;
+  env: Pick<Env, "clearTimeout" | "setTimeout">;
   flash: Services["feedback"]["flash"];
   patchChannel: (id: ChannelId, patch: Partial<Channel>) => void;
   patchDm: (id: ChannelId, patch: Partial<DirectMessage>) => void;
   bootstrap: () => BootstrapCounts | undefined;
+  bootstrapFresh: () => boolean;
+  markOnView: () => boolean;
 }) {
   const [unreadChannelIds, setUnreadChannelIdsStore] = createStore<Record<string, boolean>>({});
   const [lastReadByChannel, setLastReadByChannelStore] = createStore<Record<string, number>>({});
@@ -27,7 +31,12 @@ export function createUnreadStore(deps: {
     Record<string, number | undefined>
   >({});
   const [lastReadSeeded, setLastReadSeeded] = createSignal(false);
-  const { isViewed, setBottomSeen, trackBottomSeen } = createViewState();
+  const { isViewed, seenTsFor, setBottomSeen, trackBottomSeen, trackSeenTs } = createViewState(
+    deps.env,
+  );
+
+  const readsOnView = (id: ChannelId) => deps.markOnView() && isViewed(id);
+  const seenOnView = (id: ChannelId) => (deps.markOnView() ? seenTsFor(id) : undefined);
 
   const setUnreadChannelIds = (id: ChannelId, unread: boolean) =>
     setUnreadChannelIdsStore((state) => {
@@ -36,6 +45,10 @@ export function createUnreadStore(deps: {
   const setLastReadByChannel = (id: ChannelId, ms: number) =>
     setLastReadByChannelStore((state) => {
       state[id] = ms;
+    });
+  const seedLastRead = (id: ChannelId, ms: number) =>
+    setLastReadByChannelStore((state) => {
+      state[id] ??= ms;
     });
   const setThreadReadTs = (threadTs: Ts, ts: Ts | undefined) =>
     setThreadReadTsStore((state) => {
@@ -49,16 +62,16 @@ export function createUnreadStore(deps: {
   createEffect(
     () => {
       const data = deps.bootstrap();
-      return data?.countsLoaded && !lastReadSeeded() ? data : undefined;
+      return data?.countsLoaded && deps.bootstrapFresh() && !lastReadSeeded() ? data : undefined;
     },
     (data) => {
       if (!data) return;
       setUnreadChannelIdsStore((state) => {
-        for (const c of data.channels) if (c.unread) state[c.id] = true;
-        for (const dm of data.directMessages) if (dm.unread) state[dm.id] = true;
+        for (const c of data.channels) if (c.unread) state[c.id] ??= true;
+        for (const dm of data.directMessages) if (dm.unread) state[dm.id] ??= true;
       });
       setLastReadByChannelStore((state) => {
-        for (const [id, ts] of Object.entries(data.lastReadByChannel)) state[id] = ts;
+        for (const [id, ts] of Object.entries(data.lastReadByChannel)) state[id] ??= ts;
       });
       setLastReadSeeded(true);
     },
@@ -98,6 +111,8 @@ export function createUnreadStore(deps: {
     isViewed,
     lastReadByChannel,
     lastReadFor: (channelId: ChannelId): number | undefined => lastReadByChannel[channelId],
+    readsOnView,
+    seedLastRead,
     setBottomSeen,
     setChannelRead,
     setLastReadByChannel,
@@ -108,6 +123,7 @@ export function createUnreadStore(deps: {
     syncChannelRead,
     syncThreadRead,
     trackBottomSeen,
+    trackSeenTs,
     threadReadTsFor: (threadTs: Ts): Ts | undefined => threadReadTs[threadTs],
     unreadChannelIds,
     unreadDividerTs,
@@ -120,6 +136,8 @@ export function createUnreadStore(deps: {
           isViewed,
           lastReadByChannel,
           lastReadSeeded,
+          readsOnView,
+          seenOnView,
           setLastReadByChannel,
           setThreadReadTs,
           setUnreadDividerTs,

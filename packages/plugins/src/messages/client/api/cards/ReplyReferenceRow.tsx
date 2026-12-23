@@ -10,6 +10,7 @@ import MessageLinkHoverCard, {
   type HoverPreview,
   messageToHoverPreview,
 } from "../../views/parts/MessageLinkHoverCard";
+import { isReadable } from "../deletedMessages";
 import { resolveAttachmentAuthorName, resolveMessageAuthorAvatar } from "../messageAuthor";
 import MessagePreviewText from "../preview/MessagePreviewText";
 import { attachmentContent } from "../preview/previewContent";
@@ -27,6 +28,8 @@ export default function ReplyReferenceRow(props: {
 }) {
   const oneLine = (text: string) => text.replace(/\n+/g, " ");
   const permalinkTarget = () => (props.permalink ? parseSlackPermalink(props.permalink) : null);
+  const message = () => (props.message && isReadable(props.message) ? props.message : undefined);
+  const fallbackLabel = () => (props.message ? "Deleted message" : "Original message");
   const knownPreview = (): HoverPreview | undefined => {
     if (props.message) return messageToHoverPreview(props.message);
     const { attachment } = props;
@@ -49,7 +52,7 @@ export default function ReplyReferenceRow(props: {
       </Show>
       <Show
         fallback={
-          <Show fallback={<span class="truncate">Original message</span>} when={props.attachment}>
+          <Show fallback={<span class="truncate">{fallbackLabel()}</span>} when={props.attachment}>
             {(attachment) => (
               <>
                 <span class="reply-reference-avatar flex-center reply-reference-bot">
@@ -73,7 +76,7 @@ export default function ReplyReferenceRow(props: {
             )}
           </Show>
         }
-        when={props.message}
+        when={message()}
       >
         {(msg) => {
           const author = () => resolveMessageAuthorAvatar(msg(), usersStore.userById);

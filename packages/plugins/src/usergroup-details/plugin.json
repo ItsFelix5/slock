@@ -1,6 +1,6 @@
 {
   "id": "usergroup-details",
-  "category": "People and channels",
+  "category": "Core",
   "name": "Pinggroup details",
   "requires": ["channels", "conversations", "query", "shell", "usergroups", "users"],
   "boot": true

@@ -41,11 +41,12 @@ export type World = {
   unreadsOnly?: boolean;
   unread?: string[];
   starred?: string[];
-  left?: string[];
   open?: string[];
   muted?: string[];
+  pinged?: string[];
   dms?: string[];
   hasDms?: boolean;
+  hideMuted?: boolean;
 };
 
 export function build(world: World) {
@@ -54,9 +55,10 @@ export function build(world: World) {
     allChannels: world.channels ?? [],
     allDmIds: (world.dms ?? []).map(parseChannelId),
     hasDms: () => world.hasDms ?? true,
-    isChannelLeft: has(world.left),
+    hideMuted: () => world.hideMuted ?? false,
     isChannelMuted: has(world.muted),
     isChannelOpen: has(world.open),
+    isChannelPinged: has(world.pinged),
     isChannelStarred: has(world.starred),
     isChannelUnread: has(world.unread),
     sections: () => world.sections,

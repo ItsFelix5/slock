@@ -7,11 +7,13 @@ export interface CanvasSnapshot {
   title: string;
 }
 
+export type SnapshotDiff = Omit<CanvasEdit, "base">;
+
 export function diffSnapshots(
   base: CanvasSnapshot,
   next: CanvasSnapshot,
   controls: CanvasControl[],
-): CanvasEdit | null {
+): SnapshotDiff | null {
   const baseIndex = new Map(base.entries.map((entry, index) => [entry.id, index]));
   const baseNodes = new Map(base.entries.map((entry) => [entry.id, entry.node]));
   const nextIds = new Set(next.entries.map((entry) => entry.id));
@@ -29,6 +31,6 @@ export function diffSnapshots(
   });
 
   const title = next.title === base.title ? null : next.title;
-  if (upserts.length === 0 && deleted.length === 0 && title === null) return null;
+  if (upserts.length + deleted.length + controls.length === 0 && title === null) return null;
   return { controls, deleted, title, upserts };
 }

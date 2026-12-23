@@ -12,9 +12,10 @@ export function SidebarSectionCaretRow(props: {
   onLabelClick?: () => void;
   onToggleOpen: () => void;
   open: boolean;
+  unread?: boolean;
 }) {
   return (
-    <div class="sidebar-section-header-btn flex-align-center text-muted text-sm">
+    <div class={["sidebar-section-header-btn flex-align-center", { unread: props.unread }]}>
       <button
         aria-expanded={ariaBoolean(props.open)}
         aria-label={`${props.open ? "Collapse" : "Expand"} ${props.label}`}
@@ -33,7 +34,7 @@ export function SidebarSectionCaretRow(props: {
         {(onLabelClick) => (
           <button
             aria-label={props.labelAriaLabel}
-            class="btn-reset text-muted text-sm"
+            class="btn-reset"
             data-nav-row
             onClick={onLabelClick()}
             tabindex={-1}

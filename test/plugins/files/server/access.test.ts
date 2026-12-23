@@ -77,6 +77,23 @@ describe("file access list", () => {
     expect(await access()).toBeNull();
   });
 
+  test("a file whose shares Slack refuses still opens with unknown access", async () => {
+    slackHolds({ ...canvas, filetype: "png" });
+    replies["files.getShares"] = { error: "not_allowed", ok: false };
+    const { json, status } = await request("/api/files/F1/detail");
+    expect(status).toBe(200);
+    expect(json.file.id).toBe("F1");
+    expect(json.shares).toEqual([]);
+    expect(json.access).toBeNull();
+    expect(json.viewer_count).toBeNull();
+  });
+
+  test("a canvas keeps its access list when shares are refused", async () => {
+    slackHolds(canvas);
+    replies["files.getShares"] = { error: "not_allowed", ok: false };
+    expect((await access()).can_manage).toBe(true);
+  });
+
   test("another file lists its shares and cannot be managed", async () => {
     slackHolds({ ...canvas, filetype: "png" });
     expect(await access()).toMatchObject({

@@ -1,7 +1,6 @@
 {
   "id": "reminders",
-  "category": "Read and catch up",
+  "category": "Core",
   "name": "Reminders",
-  "requires": ["activity", "later"],
-  "boot": true
+  "requires": ["activity", "later"]
 }

@@ -1,7 +1,9 @@
 import type { ModalView } from "../blocks/blocks";
 import type { RawActivityFeedEntry } from "./rawActivity";
 import type { RawDraftEntry } from "./rawApi";
-import type { RawChannel, RawCounts, RawMessage, RawUser } from "./rawTypes";
+import type { HuddleGatewayEvent } from "./rawHuddles";
+import type { RawChannel, RawCounts, RawMessage, RawPostingPermissions } from "./rawTypes";
+import type { RawUser } from "./rawUsers";
 
 export interface DesktopNotificationEvent {
   avatarImage?: string;
@@ -20,6 +22,7 @@ export type GatewayMessageEvent = Partial<Omit<RawMessage, "type">> & {
   channel?: string;
   deleted_ts?: string;
   message?: RawMessage;
+  previous_message?: RawMessage;
   purpose?: string;
   topic?: string;
   type: "message";
@@ -27,7 +30,7 @@ export type GatewayMessageEvent = Partial<Omit<RawMessage, "type">> & {
 
 export interface ChannelUpdates {
   archived?: boolean;
-  postingChanged?: boolean;
+  permissions?: RawPostingPermissions;
   topic?: string;
 }
 
@@ -105,7 +108,13 @@ export type GatewayEvent =
   | { snoozed_until: number | null; type: "dnd_updated" }
   | { channel_id?: string; type: "canvas_created" }
   | { bot: { id?: string }; type: "bot_added" | "bot_changed" }
-  | { type: "commands_changed" | "emoji_changed" }
+  | { type: "commands_changed" }
+  | {
+      type: "emoji_changed";
+      changed?: string[];
+      versions?: Record<string, string>;
+      aliases?: Record<string, string>;
+    }
   | {
       channel?: string;
       last_read?: string;
@@ -128,6 +137,7 @@ export type GatewayEvent =
   | { channels: string[]; type: "channel_updated"; updates: ChannelUpdates }
   | { name?: string; type: "pref_change"; value?: string }
   | { file_id?: string; type: "document_update" }
+  | HuddleGatewayEvent
   | { draft: RawDraftEntry; type: "draft_create" | "draft_update" }
   | { draft_id?: string; type: "draft_delete" | "draft_send" }
   | { type: "dnd_updated_user" | "dnd_invalidated"; user?: string }

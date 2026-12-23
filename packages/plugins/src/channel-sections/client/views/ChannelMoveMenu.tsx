@@ -64,10 +64,7 @@ export default function ChannelMoveMenu(props: ChannelMoveMenuProps) {
   const isStarred = () => channelsStore.isChannelStarred(props.channelId);
   const creatingSection = () => creating.pending(props.channelId);
   const isPending = createMemo(
-    () =>
-      creatingSection() ||
-      channelsStore.isChannelPlacementPending(props.channelId) ||
-      channelsStore.isSectionStructurePending(),
+    () => creatingSection() || channelsStore.isChannelPlacementPending(props.channelId),
   );
 
   const close = (complete = false) => {
@@ -121,7 +118,7 @@ export default function ChannelMoveMenu(props: ChannelMoveMenuProps) {
         class="channel-header-move"
         icon={isStarred() ? "star-filled" : "section"}
         iconSize={16}
-        label="Move to…"
+        aria-label="Move to…"
         onClick={() => setOpen(!open())}
         size="sm"
         tone="dim"

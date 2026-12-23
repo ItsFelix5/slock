@@ -1,26 +1,39 @@
 import type { TableBlock } from "@slock/types";
+import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
 import type { BlockActionContext } from "../BlockKit";
 import ElementRenderer from "../elements/ElementRenderer";
 import RichText from "./RichText";
 import "./Table.css";
 
-function Cell(props: {
+export type TableCell = TableBlock["rows"][number][number];
+
+export function Cell(props: {
   blockId?: string;
-  cell: TableBlock["rows"][number][number];
+  cell: TableCell;
   context?: BlockActionContext;
-}) {
-  if (props.cell.type === "action_cell")
+}): JSX.Element {
+  const missing = props.cell.type === "action_cell" && !props.cell.element;
+  const cell = missing && props.cell.fallback ? props.cell.fallback : props.cell;
+  if (cell.type === "action_cell")
     return (
-      <Show when={props.cell.element}>
+      <Show when={cell.element}>
         {(el) => <ElementRenderer blockId={props.blockId} context={props.context} el={el()} />}
       </Show>
     );
-  return props.cell.type === "rich_text" ? (
-    <RichText block={{ elements: props.cell.elements ?? [], type: "rich_text" }} />
+  return cell.type === "rich_text" ? (
+    <RichText block={{ elements: cell.elements ?? [], type: "rich_text" }} />
   ) : (
-    (props.cell.text ?? props.cell.value)
+    (cell.text ?? cell.value)
   );
+}
+
+export function columnStyle(block: TableBlock, index: number) {
+  const setting = block.column_settings?.[index] ?? undefined;
+  return {
+    "text-align": setting?.align,
+    "white-space": setting?.is_wrapped ? "normal" : "nowrap",
+  };
 }
 
 export function Table(props: { block: TableBlock; context?: BlockActionContext }) {
@@ -34,11 +47,7 @@ export function Table(props: { block: TableBlock; context?: BlockActionContext }
               <tr>
                 <For each={row}>
                   {(cell, index) => {
-                    const setting = () => props.block.column_settings?.[index()] ?? undefined;
-                    const style = () => ({
-                      "text-align": setting()?.align,
-                      "white-space": setting()?.is_wrapped ? "normal" : "nowrap",
-                    });
+                    const style = () => columnStyle(props.block, index());
                     const content = () => (
                       <Cell blockId={props.block.block_id} cell={cell} context={props.context} />
                     );

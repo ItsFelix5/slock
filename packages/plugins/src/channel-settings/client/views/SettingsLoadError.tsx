@@ -1,6 +1,7 @@
 import { errorMessage } from "@slock/core";
 import { Button } from "@slock/ui";
 import { Show } from "solid-js";
+import "./SettingsLoadError.css";
 
 export default function SettingsLoadError(props: {
   error: unknown;

@@ -1,0 +1,45 @@
+.message-actions-row {
+  display: grid;
+  grid-template-columns: 1fr 64px 64px 64px;
+  align-items: center;
+  padding: var(--space-xs) 0;
+}
+
+.message-actions-table:has(.message-actions-move) .message-actions-row {
+  grid-template-columns: 1fr 64px 64px 64px 64px;
+}
+
+.message-actions-head {
+  font-size: var(--font-size-meta);
+  color: var(--text-dim);
+}
+
+.message-actions-name {
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.message-actions-cell {
+  display: flex;
+  justify-content: center;
+}
+
+.message-actions-move {
+  justify-content: flex-end;
+}
+
+.message-actions-channel {
+  padding: var(--space-sm) 0;
+  border-top: 1px solid var(--border);
+}
+
+.message-actions-picker {
+  position: relative;
+}
+
+.message-actions-picker .compose-picker {
+  top: 0;
+  right: auto;
+  left: 0;
+  width: 100%;
+}

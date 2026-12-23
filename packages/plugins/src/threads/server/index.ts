@@ -5,11 +5,11 @@ import {
   jsonResponse,
   slackErrorResponse,
 } from "@slock/plugins/slack/server/api/jsonResponse";
-import { relayBroadcast } from "@slock/plugins/slack/server/api/relayMessages";
 import type { Route } from "@slock/plugins/slack/server/api/router";
 import { mutate, route, routes } from "@slock/plugins/slack/server/api/router";
 import { callSlack } from "@slock/plugins/slack/server/api/slackClient";
 import type { HistoryReply } from "@slock/plugins/slack/server/api/slackReplies";
+import { threadPreloads } from "./preload";
 
 const list: Route[] = [
   route("GET", "channels/:id/threads/:ts/messages", async (ctx) => {
@@ -24,13 +24,14 @@ const list: Route[] = [
     return jsonResponse(trimHistory(data));
   }),
 
-  route("POST", "channels/:id/messages/broadcast", async (ctx) =>
-    relayBroadcast(ctx, ctx.params.id, await ctx.body.json()),
-  ),
-
-  route("POST", "channels/:id/threads/:ts/subscription", (ctx) =>
-    mutate("subscriptions.thread.add", { channel: ctx.params.id, thread_ts: ctx.params.ts }, ctx),
-  ),
+  route("POST", "channels/:id/threads/:ts/subscription", async (ctx) => {
+    const { lastRead } = await ctx.body.json<{ lastRead: string }>();
+    return mutate(
+      "subscriptions.thread.add",
+      { channel: ctx.params.id, thread_ts: ctx.params.ts, last_read: lastRead },
+      ctx,
+    );
+  }),
 
   route("DELETE", "channels/:id/threads/:ts/subscription", (ctx) =>
     mutate(
@@ -53,6 +54,7 @@ const list: Route[] = [
 
 const setup: Setup = (ctx) => {
   ctx.add("http", routes(list));
+  ctx.add("web.preload", threadPreloads);
 };
 
 export default setup;

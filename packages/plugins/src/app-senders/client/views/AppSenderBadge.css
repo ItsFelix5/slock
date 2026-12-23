@@ -1,0 +1,9 @@
+.app-sender-badge {
+  display: inline-flex;
+  gap: var(--space-xs);
+  align-items: center;
+}
+.app-sender-badge .avatar {
+  width: 12px;
+  height: 12px;
+}

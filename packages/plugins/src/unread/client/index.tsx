@@ -1,7 +1,10 @@
 import type { Setup, TimerHandle } from "@slock/core";
 import { service } from "@slock/core/solid";
 import { isDmId } from "@slock/plugins/dms/client/api";
+import { definePluginSettings } from "@slock/plugins/plugins/client/api";
 import { gatewayHandler } from "@slock/plugins/realtime/client/api";
+import { fetchCounts } from "@slock/plugins/slack/client/api";
+import type { CountsReply } from "@slock/plugins/slack/client/api/counts";
 import { buildUnreadMap, isChannelId, isTs, parseBadgeCounts, parseCountGroup } from "@slock/slack";
 import type { ChannelId } from "@slock/types";
 import { fetchLatestCounts, markChannelRead, markThreadRead } from "./requests";
@@ -20,12 +23,18 @@ const setup: Setup = (ctx) => {
   ctx.onCleanup(() => env.clearTimeout(refreshTimer));
   const refreshSoon = (ms: number) => {
     env.clearTimeout(refreshTimer);
-    refreshTimer = env.setTimeout(() => void refreshCounts(), ms);
+    refreshTimer = env.setTimeout(() => void syncCounts(fetchLatestCounts), ms);
   };
+  const setting = definePluginSettings(ctx, {
+    markOnView: { default: true, label: "Mark channels read when opened" },
+  });
   const store = createUnreadStore({
     api: { markChannelRead, markThreadRead },
     bootstrap: () => bootstrap.bootstrap().data,
+    bootstrapFresh: () => !bootstrap.bootstrap().stale,
+    env,
     flash: (...args) => feedback.flash(...args),
+    markOnView: setting("markOnView"),
     patchChannel: channels.patchChannel,
     patchDm: dms.patchDm,
   });
@@ -33,16 +42,19 @@ const setup: Setup = (ctx) => {
   const onCounts = ctx.use("unread.counts");
   let refreshSeq = 0;
   let eventClock = 0;
+  let pendingSince: number | undefined;
   const eventAt = new Map<ChannelId, number>();
   const touched = (id: ChannelId) => void eventAt.set(id, ++eventClock);
   let disposed = false;
   ctx.onCleanup(() => {
     disposed = true;
   });
-  const refreshCounts = async () => {
+  const syncCounts = async (load: () => Promise<CountsReply>) => {
     const seq = ++refreshSeq;
-    const requestedAt = eventClock;
-    const data = await fetchLatestCounts().catch(() => undefined);
+    pendingSince ??= eventClock;
+    const requestedAt = pendingSince;
+    const data = await load().catch(() => undefined);
+    if (seq === refreshSeq) pendingSince = undefined;
     if (!data || disposed || seq !== refreshSeq) return;
     const counts = buildUnreadMap(data.unreads);
     const isNewer = (id: ChannelId) => (eventAt.get(id) ?? 0) > requestedAt;
@@ -58,7 +70,7 @@ const setup: Setup = (ctx) => {
     }
     for (const run of onCounts()) run(data.notifications ?? {});
   };
-  ctx.add("realtime.reconnect", refreshCounts);
+  ctx.add("realtime.reconnect", () => syncCounts(fetchCounts));
   ctx.add(
     "realtime.handler",
     gatewayHandler(["message"], (event) => {
@@ -71,7 +83,6 @@ const setup: Setup = (ctx) => {
   ctx.add(
     "realtime.handler",
     gatewayHandler(["badge_counts_updated"], (event) => {
-      console.log("DEBUG-BADGE", JSON.stringify(parseBadgeCounts(event)));
       for (const [id, { unread, mentions }] of Object.entries(parseBadgeCounts(event))) {
         if (!isChannelId(id)) continue;
         touched(id);
@@ -85,11 +96,6 @@ const setup: Setup = (ctx) => {
     "realtime.handler",
     gatewayHandler(["channel_marked", "group_marked", "im_marked", "mpim_marked"], (event) => {
       if (!(event.channel && event.ts && isChannelId(event.channel) && isTs(event.ts))) return;
-      console.log(
-        "DEBUG-MARKED",
-        JSON.stringify(event),
-        store.isStaleReadEcho(event.channel, event.ts),
-      );
       if (store.isStaleReadEcho(event.channel, event.ts)) return;
       touched(event.channel);
       const isDm = isDmId(event.channel, (dmId) => !!dms.dmById(dmId));

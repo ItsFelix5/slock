@@ -102,19 +102,19 @@
 .message-row-group {
   position: relative;
 }
-.message-row-group.pending .message-row {
+.message-row-group.pending {
   opacity: 0.6;
 }
 .message-row-group:hover,
 .message-row-group.kb-row {
-  background: var(--hover-bg);
+  background-color: var(--hover-bg);
 }
 .message-row-group.kb-row {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
-.message-row.message-flash {
-  background: var(--hover-bg);
+.message-row-group.message-flash {
+  background-image: linear-gradient(var(--hover-bg), var(--hover-bg));
 }
 ::highlight(search-match) {
   background-color: var(--highlight-bg);
@@ -211,23 +211,23 @@
   padding-top: 0;
   padding-bottom: 0;
 }
-.message-text.message-emoji-only {
+.message-text.message-emoji-only:not(:has(.emoji-missing)) {
   font-size: var(--font-size-display);
   line-height: round(1.2em, 1px);
-}
-.message-text.message-emoji-only :is(.bk-rich-text, .bk-section-text, .bk-header) {
-  font-size: inherit;
-  line-height: inherit;
-}
-.message-text.message-emoji-only :is(.emoji-img, .emoji-placeholder) {
-  width: 36px;
-  height: 36px;
-  vertical-align: -7px;
-}
-.message-text.message-emoji-only .emoji-missing {
-  height: 36px;
-  line-height: 36px;
-  vertical-align: -7px;
+
+  .bk-rich-text,
+  .bk-section-text,
+  .bk-header {
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .emoji-img,
+  .emoji-placeholder {
+    width: 36px;
+    height: 36px;
+    vertical-align: -7px;
+  }
 }
 .message-avatar-button {
   flex-shrink: 0;

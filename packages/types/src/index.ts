@@ -65,7 +65,7 @@ export type {
   CanvasVersion,
   LayoutFrame,
 } from "./canvasEdit";
-export type { ActivityItem, SavedItem } from "./contentTypes";
+export type { ActivityItem, SavedItem, SavedMessage, SavedReminder } from "./contentTypes";
 export type {
   Attachment,
   AttachmentAction,
@@ -83,13 +83,17 @@ export type {
   Channel,
   ChannelDetails,
   ChannelMembersPage,
+  ChannelPosting,
   ChannelSection,
   DirectMessage,
+  Huddle,
   MemberPermissionsPatch,
   Message,
   MessageKind,
   MessageShortcut,
+  PostingRule,
   Reaction,
+  SectionSort,
 } from "./types";
 export type {
   ProfileFieldDef,
@@ -106,13 +110,16 @@ export type {
   ApiReply,
   Bootstrap,
   ChannelFilesAndLinks,
+  ChannelNotify,
   ChannelPostingPrefs,
   ChannelPostingPrefsPatch,
   ConversationViewData,
+  DraftBody,
   DraftEntry,
   FeedEntry,
   FileUploadInput,
   HistoryPage,
+  NotifyLevel,
   PinnedMessage,
   SearchHistoryEntry,
   SearchPage,
@@ -121,7 +128,7 @@ export type {
   UsergroupMatch,
   UserPrefs,
 } from "./wire/apiTypes";
-export type { BootstrapPayload, BootstrapSection } from "./wire/bootstrapPayload";
+export type { BootstrapPayload } from "./wire/bootstrapPayload";
 export type {
   ChannelUpdates,
   DesktopNotificationEvent,
@@ -135,13 +142,10 @@ export type {
   RawActivityItem,
   RawActivityMessage,
 } from "./wire/rawActivity";
-export type {
-  RawDraftEntry,
-  RawSavedItem,
-} from "./wire/rawApi";
+export type { RawDraftEntry } from "./wire/rawApi";
+export type { HuddleGatewayEvent, HuddleMedia, RawRoom } from "./wire/rawHuddles";
 export type {
   RawAttachment,
-  RawBot,
   RawChannel,
   RawChannelProperties,
   RawChannelSection,
@@ -150,11 +154,11 @@ export type {
   RawCounts,
   RawFile,
   RawFileShare,
-  RawIcons,
   RawLink,
   RawMessage,
+  RawPostingPermissions,
+  RawPostingPref,
   RawReaction,
-  RawUser,
   RawUsergroup,
-  RawUserProfile,
 } from "./wire/rawTypes";
+export type { RawBot, RawIcons, RawUser, RawUserProfile } from "./wire/rawUsers";

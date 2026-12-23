@@ -26,6 +26,7 @@ export type ComposerAttachProps = ComposerEditor & {
 export type BindEditor = (quill: Quill, editor: ComposerEditor) => (() => void) | undefined;
 
 export { type DateValue, dateValue } from "./lib/embedValues";
+export { type LineBlock, registerLineBlock } from "./lib/lineBlocks";
 
 export type ExtraSuggestion = {
   id: string;
@@ -57,6 +58,15 @@ type BeforeSend = (
   draft: OutgoingDraft,
 ) => { cancel: string } | undefined | Promise<{ cancel: string } | undefined>;
 
+export type SentMessage = {
+  channelId: ChannelId;
+  text: string;
+  threadTs?: Ts;
+  ts: Ts;
+};
+
+type AfterSend = (sent: SentMessage) => void | Promise<void>;
+
 type DraftContent = {
   blocks: Block[];
   files: SlackFile[];
@@ -73,10 +83,11 @@ declare module "@slock/core/types" {
   interface Services {
     composer: {
       pendingFiles: ReturnType<typeof createPendingFilesStore>;
-      uploadOnAttach: () => boolean;
+      cleanPastedLinks: () => boolean;
     };
   }
   interface Points {
+    "composer.afterSend": AfterSend;
     "composer.attach": Component<ComposerAttachProps>;
     "composer.beforeSend": BeforeSend;
     "composer.draftAction": ComposerDraftAction;

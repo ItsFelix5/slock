@@ -4,10 +4,12 @@ import {
   buildSearchQuery,
   DEFAULT_INPUTS,
   freeText,
+  hasMessageOnlyFilter,
   parseTokens,
   resolveRequest,
   type SearchInputs,
   withoutModifier,
+  withoutPrefix,
 } from "../../../../packages/plugins/src/search/client/searchQuery";
 
 const resolve = (inputs: Partial<SearchInputs>, jumpOnly = false) =>
@@ -48,12 +50,22 @@ describe("resolveRequest", () => {
     });
   });
 
-  test("modifiers move to the scope that understands them", () => {
+  test("only a file filter moves the switcher to another tab", () => {
     expect(resolve({ query: "type:pdfs" }).scope).toBe("files");
-    expect(resolve({ query: "is:thread" }).scope).toBe("messages");
-    expect(resolve({ query: "from:me" }).scope).toBe("messages");
-    expect(resolve({ query: "from:me", scope: "files" }).scope).toBe("files");
-    expect(resolve({ query: "plain" }).scope).toBe("all");
+    expect(resolve({ query: "type:pdfs", scope: "lists" }).scope).toBe("lists");
+    expect(resolve({ query: "from:me" }).scope).toBe("all");
+    expect(resolve({ query: "is:thread" }).scope).toBe("all");
+    expect(resolve({ query: "type:pdfs", scope: "messages" }).scope).toBe("messages");
+  });
+
+  test("filters only messages understand are recognised", () => {
+    expect(hasMessageOnlyFilter("-has:link hi")).toBe(true);
+    expect(hasMessageOnlyFilter("from:me before:today")).toBe(false);
+  });
+
+  test("a typed prefix can be taken off again", () => {
+    expect(withoutPrefix("# gen")).toBe("gen");
+    expect(withoutPrefix("a #gen")).toBe("a #gen");
   });
 
   test("a filter without a value is not searched yet", () => {

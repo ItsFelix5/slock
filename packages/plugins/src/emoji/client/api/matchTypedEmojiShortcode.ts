@@ -9,7 +9,7 @@ export function matchTypedEmojiShortcode(
   const match = before.match(EMOJI_SHORTCODE_RE);
   if (!match) return null;
   const [whole, captured] = match;
-  const name = defined(captured);
+  const name = defined(captured).toLowerCase();
   const start = before.length - whole.length;
   const prevChar = before[start - 1];
   if (prevChar !== undefined && !WHITESPACE_RE.test(prevChar)) return null;

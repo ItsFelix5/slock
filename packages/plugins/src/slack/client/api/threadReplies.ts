@@ -1,4 +1,11 @@
-import { compareTs, parseTs, replyError } from "@slock/slack";
+import {
+  compareTs,
+  parseTs,
+  type ReplyRange,
+  repliesPath,
+  replyError,
+  replyWindow,
+} from "@slock/slack";
 import { apiGet, mapVisibleMessages } from "@slock/slack/client";
 import type { ChannelId, Message, RawMessage, Ts } from "@slock/types";
 
@@ -13,21 +20,12 @@ export type EarlierReplyPage = {
   span: number;
 };
 
-type Range = { inclusive?: boolean; latest?: Ts; limit: number; oldest?: Ts };
-const WINDOW_PAGE = 50;
-
 export async function fetchRange(
   channelId: ChannelId,
   threadTs: Ts,
-  range: Range,
+  range: ReplyRange,
 ): Promise<ReplyPage> {
-  const query = new URLSearchParams({ limit: String(range.limit) });
-  if (range.oldest) query.set("oldest", range.oldest);
-  if (range.latest) query.set("latest", range.latest);
-  if (range.inclusive) query.set("inclusive", "true");
-  const data = await apiGet<RepliesReply>(
-    `/api/channels/${channelId}/threads/${threadTs}/messages?${query}`,
-  );
+  const data = await apiGet<RepliesReply>(repliesPath(channelId, threadTs, range));
   if (!data.ok) throw replyError(data, "conversations.replies failed");
   const raws = (data.messages ?? []).filter(
     (raw) => raw.ts !== undefined && inRange(parseTs(raw.ts), range),
@@ -40,7 +38,7 @@ export async function fetchRange(
   };
 }
 
-function inRange(ts: Ts, range: Range): boolean {
+function inRange(ts: Ts, range: ReplyRange): boolean {
   if (range.oldest) {
     const order = compareTs(ts, range.oldest);
     if (range.inclusive ? order < 0 : order <= 0) return false;
@@ -53,5 +51,5 @@ function inRange(ts: Ts, range: Range): boolean {
 }
 
 export function fetchRepliesFrom(channelId: ChannelId, threadTs: Ts, from: Ts): Promise<ReplyPage> {
-  return fetchRange(channelId, threadTs, { inclusive: true, limit: WINDOW_PAGE, oldest: from });
+  return fetchRange(channelId, threadTs, replyWindow(from));
 }

@@ -80,15 +80,11 @@ export function MessageLinkMention(props: {
     const authorId = props.authorId ?? unfurl()?.authorId;
     return (authorId && resolver.resolveUser(authorId)?.name) || unfurl()?.authorName;
   };
-  const label = () => {
-    const channel = resolver.resolveChannel(props.channelId);
-    return messageLinkLabel(channel?.label ?? props.channelId, authorName());
-  };
   const channel = () => resolver.resolveChannel(props.channelId);
-  const isVisible = () => !!channel() && (!channel()?.isPrivate || channel()?.isMember === true);
+  const label = () => messageLinkLabel(channel().label ?? props.channelId, authorName());
   return (
     <Link
-      class={`bk-mention bk-mention-link bk-mention-message${isVisible() ? " bk-mention-visible" : ""}`}
+      class={`bk-mention bk-mention-link bk-mention-message${channel().openable ? " bk-mention-visible" : ""}`}
       data={{ "data-copy": props.url }}
       url={props.url}
     >
@@ -141,9 +137,8 @@ export function DateToken(props: {
 
 function HighlightedText(props: { text: string }) {
   const highlightWords = useHighlightWords();
-  const segments = () => splitHighlightWords(props.text, highlightWords());
   return (
-    <For each={segments()}>
+    <For each={splitHighlightWords(props.text, highlightWords())}>
       {(seg) =>
         seg.highlighted ? (
           <mark class="bk-highlight-word">
@@ -157,31 +152,29 @@ function HighlightedText(props: { text: string }) {
   );
 }
 
+function TimeSegment(props: { text: string; timestamp?: number }) {
+  return props.timestamp === undefined ? (
+    <HighlightedText text={props.text} />
+  ) : (
+    <Tooltip class="bk-time-mention-anchor" content={formatTimeFromMs(props.timestamp)}>
+      <span class="bk-time-mention">
+        <EmojiText text={props.text} />
+      </span>
+    </Tooltip>
+  );
+}
+
 export function TimeAwareText(props: { text: string }) {
   const anchor = useTimeAnchor();
-  const segments = () => {
-    if (!anchor) return;
-    const mentions = findTimeMentions(props.text, anchor.ms, anchor.tz);
-    return mentions.length > 0 ? splitTimeMentions(props.text, mentions) : undefined;
-  };
   return (
-    <Show fallback={<HighlightedText text={props.text} />} when={segments()}>
-      {(parts) => (
-        <For each={parts()}>
-          {(seg) =>
-            seg.timestamp === undefined ? (
-              <HighlightedText text={seg.text} />
-            ) : (
-              <Tooltip class="bk-time-mention-anchor" content={formatTimeFromMs(seg.timestamp)}>
-                <span class="bk-time-mention">
-                  <EmojiText text={seg.text} />
-                </span>
-              </Tooltip>
-            )
-          }
-        </For>
+    <For
+      each={splitTimeMentions(
+        props.text,
+        anchor ? findTimeMentions(props.text, anchor.ms, anchor.tz) : [],
       )}
-    </Show>
+    >
+      {(seg) => <TimeSegment text={seg.text} timestamp={seg.timestamp} />}
+    </For>
   );
 }
 
@@ -197,10 +190,8 @@ export function Mention(
   const user = () => (props.kind === "user" ? resolver.resolveUser(props.id) : undefined);
   const channel = () => (props.kind === "channel" ? resolver.resolveChannel(props.id) : undefined);
   const name = () => decodeTextEntities((user() ?? channel())?.name ?? props.label ?? props.id);
-  const isPrivate = () => !isUser && channel()?.isPrivate === true;
-
-  const isInaccessible = () =>
-    !isUser && (isPrivate() ? channel()?.isMember !== true : !(channel() || props.label));
+  const isLocked = () => channel()?.locked === true;
+  const isInaccessible = () => channel()?.openable === false;
 
   const onClick = (e: Event) => {
     e.stopPropagation();
@@ -235,7 +226,7 @@ export function Mention(
       onActivate={onClick}
       {...mentionData()}
     >
-      <Show fallback={isUser ? "@" : "#"} when={isPrivate()}>
+      <Show fallback={isUser ? "@" : "#"} when={isLocked()}>
         <Icon name="lock" size={12} />
       </Show>
       {name()}
@@ -244,7 +235,9 @@ export function Mention(
 
   return props.kind === "user"
     ? (resolver.wrapUserMention?.(props.id, trigger) ?? trigger)
-    : (resolver.wrapChannelMention?.(props.id, trigger) ?? trigger);
+    : isInaccessible()
+      ? trigger
+      : (resolver.wrapChannelMention?.(props.id, trigger) ?? trigger);
 }
 
 export function UsergroupMention(props: { id: string; label?: string }) {

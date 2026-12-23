@@ -1,4 +1,5 @@
 import type { ChannelId, Message, Ts } from "@slock/types";
+import { newestPosted, oldestPosted } from "../../api/messageOrder";
 import type { HistoryMeta } from "./historyFlags";
 import { mergeNewerWindow, mergeOlderWindow } from "./historyWindow";
 
@@ -17,7 +18,7 @@ export function createWindowMerges(deps: {
       cut = trimmed;
       return list;
     });
-    const newest = kept.at(-1);
+    const newest = newestPosted(kept);
     if (!(cut && newest)) return;
     newerHistoryBoundary.set(channelId, newest.ts);
     patchMeta(channelId, { anchored: true, hasNewer: true });
@@ -30,7 +31,7 @@ export function createWindowMerges(deps: {
       cut = trimmed;
       return list;
     });
-    const [oldest] = kept;
+    const oldest = oldestPosted(kept);
     if (!(cut && oldest)) return;
     historyCursor.set(channelId, `before:${oldest.ts}`);
     patchMeta(channelId, { hasMore: true });

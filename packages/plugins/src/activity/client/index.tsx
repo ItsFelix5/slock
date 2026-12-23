@@ -1,7 +1,8 @@
 import { EmojiText } from "@slock/blockkit";
 import type { Setup } from "@slock/core";
 import { lazyChunk, service } from "@slock/core/solid";
-import { isTs } from "@slock/slack";
+import { gatewayHandler } from "@slock/plugins/realtime/client/api";
+import { ifPresent, isTs, parseChannelId, parseTs } from "@slock/slack";
 import { Icon } from "@slock/ui";
 import { createEffect, Show, untrack } from "solid-js";
 import { createActivityStore } from "./store";
@@ -37,6 +38,7 @@ const setup: Setup = (ctx) => {
   const users = service("users");
   const bootstrap = service("bootstrap");
   const prefs = service("prefs");
+  const hideHooks = ctx.use("activity.hide");
   const store = createActivityStore({
     cacheResolvedMessages: messages.cacheReactionMessages,
     clearChannelUnread: unread.clearChannelUnread,
@@ -45,7 +47,16 @@ const setup: Setup = (ctx) => {
     ready: () =>
       !!users.currentUser() && (prefs.preferencesReady() || !!bootstrap.userPrefs().error),
     isBotUser: (userId) => !!users.userById(userId)?.isBot,
+    isHidden: (item) => hideHooks().some((hide) => hide(item)),
     lastReadByChannel: unread.lastReadByChannel,
+    newestReply: (threadTs, deletedTs) =>
+      messages.hasMoreReplies(threadTs)
+        ? undefined
+        : messages
+            .messagesInThread(threadTs)
+            ?.findLast(
+              (m) => m.ts !== threadTs && m.ts !== deletedTs && !m.deleted && !m.isEphemeral,
+            ),
     reactionMessageFor: messages.reactionMessageFor,
     setLastReadByChannel: unread.setLastReadByChannel,
     syncChannelRead: unread.syncChannelRead,
@@ -58,12 +69,14 @@ const setup: Setup = (ctx) => {
     () => {
       const view = conversations.activeView();
       if (!view) return [];
-      return store.activityItems.filter(
-        (item) =>
-          item.activityType === "quietly_added_to_channel" &&
-          item.channelId === view.id &&
-          store.isActivityItemUnread(item),
-      );
+      return store
+        .visibleActivityItems()
+        .filter(
+          (item) =>
+            item.activityType === "quietly_added_to_channel" &&
+            item.channelId === view.id &&
+            store.isActivityItemUnread(item),
+        );
     },
     (added) => {
       if (added.length) untrack(() => store.markActivityItemsRead(added));
@@ -78,7 +91,17 @@ const setup: Setup = (ctx) => {
   ctx.add("unread.counts", (notifications) => {
     if (store.setGatewayActivityBadgeCounts(notifications)) store.requestActivityRefresh();
   });
+  ctx.add("realtime.reconnect", store.requestActivityRefresh);
   ctx.add("messages.deleted", store.removeActivityForMessage);
+  ctx.add(
+    "realtime.handler",
+    gatewayHandler(["message"], (event) => {
+      const channelId = ifPresent(parseChannelId, event.channel);
+      const deletedTs = ifPresent(parseTs, event.deleted_ts);
+      if (event.subtype === "message_deleted" && channelId && deletedTs)
+        store.removeThreadActivity(channelId, deletedTs);
+    }),
+  );
   ctx.add("realtime.handler", {
     run: (event) => {
       if (event.type === "activity") store.applyActivityEvent(event);

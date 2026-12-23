@@ -1,12 +1,11 @@
-import { FIRST_HISTORY_PAGE_SIZE } from "@slock/slack";
-
-const CHANNEL_PATH = /^\/([CDG][A-Z0-9]+)\/?$/;
+import { FIRST_HISTORY_PAGE_SIZE, isChannelId } from "@slock/slack";
 
 export function channelPreloads(pathname: string): string[] {
-  const id = CHANNEL_PATH.exec(pathname)?.[1];
-  if (!id) return [];
-  return [
-    `/api/channels/${id}/view`,
-    `/api/channels/${id}/messages?limit=${FIRST_HISTORY_PAGE_SIZE}`,
-  ];
+  return pathname
+    .split("/")
+    .filter(isChannelId)
+    .flatMap((id) => [
+      `/api/channels/${id}/view`,
+      `/api/channels/${id}/messages?limit=${FIRST_HISTORY_PAGE_SIZE}`,
+    ]);
 }

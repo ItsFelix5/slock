@@ -20,7 +20,7 @@ export default function Container(props: {
       props.block.icon
     );
   const [collapsed, setCollapsed] = createSignal(
-    () => hasHeading() && !!props.block.is_collapsible && props.block.default_collapsed !== false,
+    () => hasHeading() && !!props.block.is_collapsible && !!props.block.default_collapsed,
   );
 
   const heading = () => (

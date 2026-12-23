@@ -1,4 +1,4 @@
-import { CLOCK_24H } from "@slock/core";
+import { clockOptions } from "@slock/core";
 import type { User } from "@slock/types";
 import { type Accessor, createMemo } from "solid-js";
 
@@ -7,7 +7,7 @@ export function createLocalTime(user: Accessor<User | undefined>, now: Accessor<
     const tz = user()?.tz;
     if (!tz) return null;
     try {
-      return new Date(now()).toLocaleTimeString([], { ...CLOCK_24H, timeZone: tz });
+      return new Date(now()).toLocaleTimeString([], { ...clockOptions(), timeZone: tz });
     } catch {
       return null;
     }

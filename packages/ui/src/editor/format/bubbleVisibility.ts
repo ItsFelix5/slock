@@ -3,10 +3,12 @@ interface BubbleBounds {
   top: number;
 }
 
-export function bubbleFits(
+export function visibleSpan(
   bounds: BubbleBounds,
   format: Record<string, unknown>,
   containerHeight: number,
-): boolean {
-  return !format["code-block"] && bounds.top >= 0 && bounds.bottom <= containerHeight;
+) {
+  const top = Math.max(bounds.top, 0);
+  const height = Math.min(bounds.bottom, containerHeight) - top;
+  return format["code-block"] || height <= 0 ? null : { height, top };
 }

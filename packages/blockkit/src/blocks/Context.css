@@ -12,6 +12,6 @@
 .bk-context-image {
   width: 20px;
   height: 20px;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: var(--radius-sm);
 }

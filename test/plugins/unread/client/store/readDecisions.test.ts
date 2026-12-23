@@ -81,6 +81,7 @@ const snapshot = (extra: Partial<ChannelSnapshot> = {}): ChannelSnapshot => ({
   id: C1,
   lastRead: 1_000_000,
   latest: { pending: false, ts: stamp("2000.0") },
+  seen: undefined,
   unread: true,
   viewed: true,
   ...extra,
@@ -136,6 +137,33 @@ describe("channelReadPlan", () => {
         stamp("2000.0"),
       ),
     ).toEqual({ clear: true, mark: { syncMs: 3_000_000, ts: stamp("3000.0") } });
+  });
+
+  test("a seen message above the bottom marks up to it and keeps the unread flag", () => {
+    expect(channelReadPlan(snapshot({ seen: stamp("1500.0"), viewed: false }), undefined)).toEqual({
+      clear: false,
+      mark: { syncMs: 1_500_000, ts: stamp("1500.0") },
+    });
+  });
+
+  test("a seen message at or before the cursor does nothing", () => {
+    expect(
+      channelReadPlan(snapshot({ seen: stamp("900.0"), viewed: false }), undefined),
+    ).toBeUndefined();
+  });
+
+  test("a seen newest message clears like the bottom", () => {
+    expect(channelReadPlan(snapshot({ seen: stamp("2000.0"), viewed: false }), undefined)).toEqual({
+      clear: true,
+      mark: { syncMs: 2_000_000, ts: stamp("2000.0") },
+    });
+  });
+
+  test("an already marked partial position is not marked again", () => {
+    const seen = stamp("1500.0");
+    expect(
+      channelReadPlan(snapshot({ lastRead: 1_500_000, seen, viewed: false }), seen),
+    ).toBeUndefined();
   });
 
   test("an unknown cursor counts as zero", () => {

@@ -1,5 +1,4 @@
 import type { Setup } from "@slock/core";
-import type { Credentials } from "@slock/plugins/slack/server/api/auth";
 import {
   errorResponse,
   jsonResponse,
@@ -7,64 +6,13 @@ import {
 } from "@slock/plugins/slack/server/api/jsonResponse";
 import type { Route } from "@slock/plugins/slack/server/api/router";
 import { mutate, route, routes } from "@slock/plugins/slack/server/api/router";
+import { completeSaved, fetchSavedTexts } from "@slock/plugins/slack/server/api/savedItems";
 import { callSlack } from "@slock/plugins/slack/server/api/slackClient";
-import type { Paged, SavedListReply } from "@slock/plugins/slack/server/api/slackReplies";
-import { isTs, richTextBlocksToPlainText } from "@slock/slack";
+import type { Paged } from "@slock/plugins/slack/server/api/slackReplies";
+import { isTs } from "@slock/slack";
 import type { RawActivityFeedEntry } from "@slock/types";
 import { ACTIVITY_FEED_TYPES_PARAM } from "../protocol/feedTypes";
-import { activityEventTrim, reminderKey, trimActivityItem } from "./trim";
-
-const NO_TS = "0000000000.000000";
-
-async function fetchReminders(
-  rawItems: RawActivityFeedEntry[],
-  creds: Credentials | null,
-): Promise<Map<string, string>> {
-  const payloads = [
-    ...new Map(
-      rawItems.flatMap((raw) =>
-        raw.item?.saved_reminder_payload?.item_id
-          ? [
-              [
-                reminderKey(raw.item.saved_reminder_payload),
-                raw.item.saved_reminder_payload,
-              ] as const,
-            ]
-          : [],
-      ),
-    ).values(),
-  ];
-  const reminders = new Map<string, string>();
-  if (payloads.length === 0) return reminders;
-  const data = await callSlack<SavedListReply>(
-    "saved.get",
-    {
-      items: JSON.stringify(
-        payloads.map((payload) => ({
-          item_id: payload.item_id,
-          item_detail: "",
-          item_type: payload.item_type,
-          ts: payload.item_id_2,
-        })),
-      ),
-    },
-    creds,
-  );
-  if (!data.ok) return reminders;
-  for (const savedItem of data.saved_items ?? []) {
-    if (!(savedItem.item_id && savedItem.description)) continue;
-    const text = richTextBlocksToPlainText(savedItem.description, creds?.domain ?? null);
-    if (text)
-      reminders.set(
-        reminderKey({
-          item_id: savedItem.item_id,
-          item_id_2: savedItem.ts ?? savedItem.message_ts ?? NO_TS,
-        }),
-        text,
-      );
-  }
-  return reminders;
-}
+import { activityEventTrim, trimActivityItem } from "./trim";
 
 const list: Route[] = [
   route("POST", "activity/archive", async (ctx) => {
@@ -76,17 +24,7 @@ const list: Route[] = [
     }>();
     if (!(key && type && ts && isTs(ts))) return errorResponse("invalid_activity_entry", 400);
     if (type === "saved_reminder" && linkedItemId) {
-      const done = await callSlack(
-        "saved.update",
-        {
-          date_due: "0",
-          item_id: linkedItemId,
-          item_type: "reminder",
-          mark: "completed",
-          todo_state: "completed",
-        },
-        ctx.creds,
-      );
+      const done = await completeSaved({ id: linkedItemId, type: "reminder" }, ctx.creds);
       if (!done.ok) return slackErrorResponse(done, "saved.update");
     }
     return mutate("activity.archive", { key, ts, type }, ctx);
@@ -127,7 +65,13 @@ const list: Route[] = [
     );
     if (!data.ok) return slackErrorResponse(data, "activity.feed");
     const rawItems = data.items ?? [];
-    const reminders = await fetchReminders(rawItems, ctx.creds);
+    const reminders = await fetchSavedTexts(
+      rawItems.flatMap((raw) => {
+        const saved = raw.item?.saved_reminder_payload;
+        return saved ? [{ ...saved, ts: saved.item_id_2 }] : [];
+      }),
+      ctx.creds,
+    );
     return jsonResponse({
       items: rawItems.map((raw) => trimActivityItem(raw, reminders)),
       ok: true,

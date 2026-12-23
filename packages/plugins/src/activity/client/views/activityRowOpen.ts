@@ -9,6 +9,7 @@ const activityStore = service("activity");
 
 export function openActivityRow(row: ActivityRow, split: boolean) {
   const item = defined(row.items[0]);
+  if (item.activityType === "saved_reminder") activityStore.markActivityItemsRead([item]);
   if (!hasChannel(item)) return;
   activityStore.setCurrentRowKey(row.key);
   if (split) {

@@ -1,13 +1,12 @@
 import type { Setup } from "@slock/core";
 import { lazyChunk, service } from "@slock/core/solid";
-import { liveOnly } from "@slock/plugins/messages/client/api/deletedMessages";
 import type { PaneContent } from "@slock/plugins/shell/client/api/types";
 import { ifPresent, isChannelId, parseChannelId, parseTs } from "@slock/slack";
 import { narrowPaneContent, type Pane, useShortcut } from "@slock/ui";
 import { Show } from "solid-js";
 import type { PinnedPaneContent } from "./api";
+import { pinAction } from "./pinAction";
 import { createPinnedSlice } from "./store";
-import PinItem from "./views/PinItem";
 import PinnedBadge from "./views/PinnedBadge";
 import ViewPinnedItem from "./views/ViewPinnedItem";
 
@@ -71,7 +70,7 @@ const setup: Setup = (ctx) => {
     scope: "messages",
   });
   ctx.add("messages.badge", PinnedBadge, { order: 20 });
-  ctx.add("messages.menu", liveOnly(PinItem), { order: 20 });
+  ctx.add("messages.action", pinAction, { order: 60 });
   ctx.add("messages.channelMenu", ViewPinnedItem, { order: 30 });
 };
 

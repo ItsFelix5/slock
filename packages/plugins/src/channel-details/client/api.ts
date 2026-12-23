@@ -5,7 +5,6 @@ import type { createChannelDetailsStore } from "./channelDetails";
 type ChannelDetailsTabProps = {
   channelId: ChannelId;
   channelName: string;
-  memberCount?: number;
   archived: boolean;
   private: boolean;
   groupChat: boolean;

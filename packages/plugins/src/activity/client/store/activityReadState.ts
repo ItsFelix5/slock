@@ -1,8 +1,17 @@
+import { createFlags } from "@slock/core/solid";
+import { retryDecision } from "@slock/plugins/query/client/api/retryDecision";
 import { compareTs } from "@slock/slack";
 import type { ActivityItem, ChannelId, Ts } from "@slock/types";
-import { createMemo, createSignal, createStore } from "solid-js";
-import { gatewayActivityCountsSnapshot, gatewayActivityPingCount, hasChannel } from "../kinds";
+import { createMemo, createSignal } from "solid-js";
+import {
+  activityVersion,
+  gatewayActivityCountsSnapshot,
+  gatewayActivityPingCount,
+  hasChannel,
+  isMarkedViaActivityApi,
+} from "../kinds";
 import type { ActivityItems } from "./activityItems";
+import type { VisibleItems } from "./visibleItems";
 
 const GLOW_KINDS = new Set<ActivityItem["kind"]>([
   "thread_reply",
@@ -12,12 +21,6 @@ const GLOW_KINDS = new Set<ActivityItem["kind"]>([
 ]);
 
 type ActivityItemReadState = "pending" | "read" | "unread";
-
-function isMarkedViaActivityApi(
-  item: ActivityItem,
-): item is ActivityItem & { activityType: string } {
-  return item.activityType === "quietly_added_to_channel" || item.activityType === "saved_reminder";
-}
 
 export function createActivityReadState(deps: {
   items: ActivityItems;
@@ -31,25 +34,20 @@ export function createActivityReadState(deps: {
   setLastReadByChannel: (channelId: ChannelId, ts: number) => void;
   setThreadRead: (channelId: ChannelId, threadTs: Ts, ts: Ts) => Promise<boolean>;
   threadReadTsFor: (threadTs: Ts) => Ts | undefined;
+  visibleItems: VisibleItems;
 }) {
-  const [readActivityIds, setReadActivityIds] = createStore<Record<string, boolean | undefined>>(
-    {},
-  );
-  const setActivityRead = (id: string, read: boolean | undefined) =>
-    setReadActivityIds((state) => {
-      if (read === undefined) delete state[id];
-      else state[id] = read;
-    });
-  const setUnreadCount = (id: string, unreadCount: number) =>
-    deps.items.patchWhere((item) => item.id === id, { unreadCount });
+  const readLocally = createFlags<string>();
+  const patchItem = (id: string, patch: Partial<ActivityItem>) =>
+    deps.items.patchWhere((item) => item.id === id, patch);
   const [gatewayActivityCount, setGatewayActivityCount] = createSignal<number>();
   let lastGatewayActivityCountsSnapshot: string | undefined;
 
   function setGatewayActivityBadgeCounts(activity: Record<string, number> | undefined): boolean {
+    if (!activity) return false;
     const nextSnapshot = gatewayActivityCountsSnapshot(activity);
     const changed = nextSnapshot !== lastGatewayActivityCountsSnapshot;
     lastGatewayActivityCountsSnapshot = nextSnapshot;
-    if (activity) setGatewayActivityCount(gatewayActivityPingCount(activity));
+    setGatewayActivityCount(gatewayActivityPingCount(activity));
     return changed;
   }
 
@@ -65,9 +63,7 @@ export function createActivityReadState(deps: {
 
   function activityItemReadState(item: ActivityItem): ActivityItemReadState {
     if (item.kind === "reaction") return "read";
-    const override = readActivityIds[item.id];
-    if (override !== undefined) return override ? "read" : "unread";
-    if (isBelowReadCursor(item)) return "read";
+    if (readLocally.has(activityVersion(item)) || isBelowReadCursor(item)) return "read";
     if (item.kind === "thread_reply" && item.unreadCount !== undefined)
       return item.unreadCount > 0 ? "unread" : "read";
     if (item.unread !== undefined) return item.unread ? "unread" : "read";
@@ -79,19 +75,22 @@ export function createActivityReadState(deps: {
   }
 
   function markActivityItemUnread(item: ActivityItem) {
-    if (item.kind === "thread_reply" && item.unreadCount !== undefined) {
-      setUnreadCount(item.id, Math.max(1, item.unreadCount));
-      return;
-    }
-    setActivityRead(item.id, false);
+    readLocally.set(activityVersion(item), false);
+    patchItem(item.id, {
+      unread: true,
+      unreadCount: item.unreadCount === undefined ? undefined : Math.max(1, item.unreadCount),
+    });
   }
 
   const attemptedReadCursorBackfill = new Set<ChannelId>();
 
-  function needsReadCursorBackfill(item: ActivityItem): boolean {
-    if (!hasChannel(item)) return false;
-    return deps.lastReadByChannel[item.channelId] === undefined;
-  }
+  const needsReadCursorBackfill = (item: ActivityItem) =>
+    hasChannel(item) &&
+    !item.threadTs &&
+    item.kind !== "reaction" &&
+    item.unread !== false &&
+    !isMarkedViaActivityApi(item) &&
+    deps.lastReadByChannel[item.channelId] === undefined;
 
   async function backfillMissingReadCursors(items: readonly ActivityItem[]) {
     const channelIds = new Set(items.filter(needsReadCursorBackfill).map((i) => i.channelId));
@@ -103,26 +102,34 @@ export function createActivityReadState(deps: {
           const lastRead = await deps.fetchChannelLastRead(channelId);
           if (deps.lastReadByChannel[channelId] === undefined)
             deps.setLastReadByChannel(channelId, lastRead);
-        } catch {
-          attemptedReadCursorBackfill.delete(channelId);
+        } catch (error) {
+          if (retryDecision(error, 0) === "retry") attemptedReadCursorBackfill.delete(channelId);
         }
       }),
     );
   }
 
-  const unreadActivityCount = createMemo(() => deps.items.list.filter(isActivityItemUnread).length);
+  const unreadPings = (list: readonly ActivityItem[]) =>
+    list.filter((i) => deps.pingKinds.has(i.kind) && isActivityItemUnread(i)).length;
 
-  const unreadPingCount = createMemo(
-    () =>
-      gatewayActivityCount() ??
-      deps.items.list.filter((i) => deps.pingKinds.has(i.kind) && isActivityItemUnread(i)).length,
+  const unreadActivityCount = createMemo(
+    () => deps.visibleItems.visible().filter(isActivityItemUnread).length,
   );
+
+  const unreadPingCount = createMemo(() => {
+    const gateway = gatewayActivityCount();
+    return gateway === undefined
+      ? unreadPings(deps.visibleItems.visible())
+      : Math.max(0, gateway - unreadPings(deps.visibleItems.hidden()));
+  });
   const hasUnreadActivity = createMemo(
     () =>
       unreadPingCount() > 0 ||
-      deps.items.list.some(
-        (i) => (deps.pingKinds.has(i.kind) || GLOW_KINDS.has(i.kind)) && isActivityItemUnread(i),
-      ),
+      deps.visibleItems
+        .visible()
+        .some(
+          (i) => (deps.pingKinds.has(i.kind) || GLOW_KINDS.has(i.kind)) && isActivityItemUnread(i),
+        ),
   );
 
   function markActivityItemsRead(items: readonly ActivityItem[]) {
@@ -131,20 +138,22 @@ export function createActivityReadState(deps: {
     for (const item of items) {
       if (activityItemReadState(item) === "read") continue;
       if (isMarkedViaActivityApi(item)) {
+        const version = activityVersion(item);
         void deps
           .markActivityRead(item.activityType, item.feedTs ?? item.ts, item.id)
           .then(async () => {
-            setActivityRead(item.id, true);
+            readLocally.set(version, true);
             setGatewayActivityBadgeCounts(await deps.fetchActivityBadgeCounts());
           })
           .catch(() => {});
         continue;
       }
-      setActivityRead(item.id, hasChannel(item) ? undefined : true);
-
       if (item.kind === "thread_reply" && item.unreadCount !== undefined)
-        setUnreadCount(item.id, 0);
-      if (!hasChannel(item)) continue;
+        patchItem(item.id, { unreadCount: 0 });
+      if (!hasChannel(item)) {
+        readLocally.set(activityVersion(item), true);
+        continue;
+      }
       if (item.threadTs) {
         const key = `${item.channelId}:${item.threadTs}`;
         const prev = latestByThread.get(key);

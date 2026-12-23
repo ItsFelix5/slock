@@ -1,5 +1,6 @@
 import { errorMessage } from "@slock/core";
 import { getHost, service } from "@slock/core/solid";
+import type { Services } from "@slock/core/types";
 import { encodeReplyLink, withReplyLink } from "@slock/plugins/message-links/client/api/replyLink";
 import type { PostedDraft } from "@slock/plugins/slack/client/api";
 import { SLASH_COMMAND_RE } from "@slock/plugins/slash-commands/client/api";
@@ -7,15 +8,15 @@ import { broadcastRangeOf } from "@slock/slack";
 import { blockPreviewText } from "@slock/slack/client";
 import type { ChannelId, SlackFile, Ts } from "@slock/types";
 import type { ComposerProps } from "./composerTypes";
-import { uploadAll } from "./lib/attachUpload";
+import { runAfterSend } from "./lib/afterSend";
+import { uploadAll, uploadForSend } from "./lib/attachUpload";
 import { type DeltaOp, mrkdwnText } from "./lib/deltaLines";
+import { resolveInlineImages, splitInline, withoutPendingImages } from "./lib/inlineImages";
 import type { createPendingFileState } from "./lib/pendingFiles";
 import { buildRichTextBlocks } from "./lib/richTextBuild";
 import { submitComposerPayload } from "./lib/submission";
 
 const feedback = service("feedback");
-
-const composer = service("composer");
 
 const messagesStore = service("messages");
 
@@ -23,22 +24,19 @@ const slashCommands = service("slash-commands");
 
 interface SubmitEditor<Contents extends { ops: DeltaOp[] }> {
   getContents(): Contents;
-  setContents(contents: Contents): unknown;
   setText(text: string): unknown;
 }
 
 export function createComposerSubmitHandler<Contents extends { ops: DeltaOp[] }>(deps: {
   channelId: () => ChannelId | undefined;
-  clearDraftAfterSend: (postedDraftId?: string) => Promise<void>;
-  discardDraft: (id: string) => Promise<void>;
+  clearDraftAfterSend: (postedDraftId: string | undefined, sharedFiles: boolean) => Promise<void>;
   draft: () => PostedDraft | undefined;
   editing: () => ComposerProps["editing"];
   existingFiles: () => SlackFile[];
   feedbackKey: () => string;
   getQuill: () => SubmitEditor<Contents> | undefined;
+  keepFailed: Services["drafts"]["keepFailed"];
   linkPreviews: {
-    hasLinks: () => boolean;
-    reset: () => unknown;
     urlsToSend: () => Promise<string[]>;
   };
   onSent: () => void;
@@ -63,10 +61,15 @@ export function createComposerSubmitHandler<Contents extends { ops: DeltaOp[] }>
     if (!(text || hasFiles || editing)) return;
     if (editing) {
       if (deps.sending()) return;
+      const built = buildRichTextBlocks(quill.getContents().ops);
+      const { attached: newFiles } = splitInline(built, deps.pendingFiles.files());
+      if (editing.newFilesError && newFiles.length > 0) {
+        feedback.flash(deps.feedbackKey(), editing.newFilesError, "error");
+        return;
+      }
       deps.setSending(true);
       try {
-        const blocks = buildRichTextBlocks(quill.getContents().ops);
-        const newFiles = deps.pendingFiles.files();
+        const blocks = await resolveInlineImages(built, deps.pendingFiles.files());
         const existing = deps.existingFiles();
         const uploaded = await uploadAll(newFiles);
         const fileIds = [...existing, ...uploaded].map((f) => f.id);
@@ -98,21 +101,38 @@ export function createComposerSubmitHandler<Contents extends { ops: DeltaOp[] }>
     const threadTs = deps.threadTs();
     const isSlashAttempt = SLASH_COMMAND_RE.test(rawText);
     const replyTo = deps.replyTo();
-    const typedBlocks = isSlashAttempt ? undefined : buildRichTextBlocks(quill.getContents().ops);
-    const blocks =
-      typedBlocks && replyTo ? withReplyLink(typedBlocks, replyTo.permalink) : typedBlocks;
+    const pendingFiles = deps.pendingFiles.files();
+    const savedFiles = deps.existingFiles();
+    const builtBlocks =
+      (isSlashAttempt && pendingFiles.length + savedFiles.length === 0) || !text
+        ? undefined
+        : buildRichTextBlocks(quill.getContents().ops);
+    const isBroadcast = !!broadcastRangeOf({ blocks: builtBlocks, text });
+    const typedBlocks =
+      isBroadcast && builtBlocks ? withoutPendingImages(builtBlocks) : builtBlocks;
+    const { attached: filesToSend, inline } = splitInline(typedBlocks ?? [], pendingFiles);
+    const hasFiles = filesToSend.length + savedFiles.length > 0;
     const fallbackText = typedBlocks ? blockPreviewText(typedBlocks) || text : text;
     const outgoing =
       replyTo && !isSlashAttempt ? encodeReplyLink(replyTo.permalink) + fallbackText : fallbackText;
-    const filesToSend = deps.pendingFiles.files();
-    if (filesToSend.length > 0 && broadcastRangeOf({ blocks, text })) {
+    if (isBroadcast && savedFiles.length > 0) {
       feedback.flash(
         deps.feedbackKey(),
-        "@channel can't be sent with a file. Send the file separately.",
+        "@channel can't reuse saved files. Attach them again.",
         "error",
       );
       return;
     }
+    let resolved = typedBlocks;
+    if (typedBlocks && inline.length > 0) {
+      try {
+        resolved = await resolveInlineImages(typedBlocks, inline);
+      } catch (err) {
+        feedback.flash(deps.feedbackKey(), errorMessage(err, "Failed to upload image."), "error");
+        return;
+      }
+    }
+    const blocks = resolved && replyTo ? withReplyLink(resolved, replyTo.permalink) : resolved;
     for (const beforeSend of getHost().items("composer.beforeSend")) {
       const veto = await beforeSend({ blocks, channelId, files: filesToSend, text, threadTs });
       if (veto) {
@@ -122,62 +142,58 @@ export function createComposerSubmitHandler<Contents extends { ops: DeltaOp[] }>
     }
     const previewUrls = await deps.linkPreviews.urlsToSend();
     const unfurl = replyTo ? [...previewUrls, replyTo.permalink] : previewUrls;
-    const uploadFirst = composer.uploadOnAttach() || deps.linkPreviews.hasLinks();
-    const reusedFileIds = deps.existingFiles().map((f) => f.id);
-    if (filesToSend.length > 0 && reusedFileIds.length > 0) {
-      console.warn(
-        "[composer] dropping reused template attachments: a freshly attached file was sent in the same message",
-      );
-    }
-    const postsDraft =
-      !(isSlashAttempt || broadcastRangeOf({ blocks, text })) &&
-      (filesToSend.length === 0 || uploadFirst);
+    const postsDraft = !((isSlashAttempt && !hasFiles) || isBroadcast);
     const draft = postsDraft ? deps.draft() : undefined;
     const submittedContents = quill.getContents();
-    const submittedExisting = deps.existingFiles();
     await submitComposerPayload({
       blocks,
-      files: filesToSend,
+      hasFiles,
       isSlashAttempt,
       onError: (err) => {
-        if (draft) void deps.discardDraft(draft.id);
-        if (!mrkdwnText(quill.getContents().ops).trim()) quill.setContents(submittedContents);
-        if (deps.pendingFiles.files().length === 0) {
-          deps.pendingFiles.add(filesToSend);
-          deps.setExistingFiles(submittedExisting);
-        }
-        feedback.flash(deps.feedbackKey(), errorMessage(err, "Failed to send message."), "error");
+        const returned = deps.keepFailed({
+          blocks: withoutPendingImages(buildRichTextBlocks(submittedContents.ops)),
+          channelId,
+          draft,
+          files: { attached: pendingFiles, saved: savedFiles },
+          threadTs,
+          unfurl,
+        });
+        if (returned) replyTo?.onRestore();
+        const reason = errorMessage(err, "Failed to send message.");
+        const shown = returned ? reason : `Saved to drafts: ${reason}`;
+        feedback.flash(deps.feedbackKey(), shown, "error");
       },
       onSuccess: () => {
-        deps.linkPreviews.reset();
         quill.setText("\n");
         deps.setExistingFiles([]);
-        void deps.clearDraftAfterSend(draft?.id);
+        void deps.clearDraftAfterSend(draft?.id, hasFiles && !isBroadcast);
         deps.onSent();
       },
       runCommand: () => slashCommands.handleSlashCommand(channelId, threadTs, text),
-      sendMessage: () =>
-        messagesStore.sendMessage(
+      sendMessage: async () => {
+        const ts = await messagesStore.sendMessage(
           channelId,
           outgoing,
           unfurl,
           threadTs,
           blocks,
-          filesToSend.length === 0 && reusedFileIds.length ? reusedFileIds : undefined,
+          draft,
+        );
+        if (ts)
+          runAfterSend(getHost().items("composer.afterSend"), { channelId, text, threadTs, ts });
+      },
+      uploadFiles: () =>
+        messagesStore.sendFiles(
+          channelId,
+          filesToSend,
+          savedFiles,
+          uploadForSend,
+          threadTs,
+          outgoing,
+          blocks,
+          unfurl,
           draft,
         ),
-      uploadFiles: uploadFirst
-        ? async () =>
-            messagesStore.sendMessage(
-              channelId,
-              outgoing,
-              unfurl,
-              threadTs,
-              blocks,
-              (await uploadAll(filesToSend)).map((file) => file.id),
-              draft,
-            )
-        : () => messagesStore.sendFiles(channelId, filesToSend, threadTs, outgoing),
     });
   }
 

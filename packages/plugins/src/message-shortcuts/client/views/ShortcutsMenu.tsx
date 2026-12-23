@@ -12,6 +12,7 @@ const messageShortcuts = defineQuery<null, MessageShortcut[]>({
 });
 
 export default function ShortcutsMenu(props: MessageMenuProps) {
+  let listRef: HTMLDivElement | undefined;
   const shortcuts = messageShortcuts.state(() => null);
   const [open, setOpen] = createSignal(false);
   const [search, setSearch] = createSignal("");
@@ -31,6 +32,10 @@ export default function ShortcutsMenu(props: MessageMenuProps) {
     close();
     props.close();
     void runShortcut(props.channelId, props.msg.ts, shortcut);
+  };
+  const runFirst = (event: SubmitEvent) => {
+    event.preventDefault();
+    listRef?.querySelector("button")?.click();
   };
 
   return (
@@ -62,15 +67,17 @@ export default function ShortcutsMenu(props: MessageMenuProps) {
             </MenuItem>
           }
         >
-          <input
-            autofocus
-            class="text-field"
-            onInput={(e) => setSearch(e.currentTarget.value)}
-            placeholder="Search shortcuts"
-            type="text"
-            value={search()}
-          />
-          <div class="message-shortcuts-list flex-col">
+          <form class="flex-col" onSubmit={runFirst}>
+            <input
+              autofocus
+              class="text-field"
+              onInput={(e) => setSearch(e.currentTarget.value)}
+              placeholder="Search shortcuts"
+              type="text"
+              value={search()}
+            />
+          </form>
+          <div class="message-shortcuts-list flex-col" ref={listRef}>
             <For
               each={filtered()}
               fallback={<div class="message-shortcuts-empty">No matching shortcuts</div>}

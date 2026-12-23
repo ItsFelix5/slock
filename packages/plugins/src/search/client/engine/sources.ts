@@ -4,7 +4,13 @@ import { channelMatches } from "@slock/plugins/slack/client/api";
 import { userMatches } from "@slock/plugins/users/client/api";
 import { isWaiting } from "@slock/resource";
 import { type Accessor, createMemo } from "solid-js";
-import { parseTokens, type SearchRequest, withoutModifier } from "../searchQuery";
+import {
+  hasMessageOnlyFilter,
+  isFileScope,
+  parseTokens,
+  type SearchRequest,
+  withoutModifier,
+} from "../searchQuery";
 import {
   filePages,
   fileTitles,
@@ -67,14 +73,19 @@ function createPagedSource<Arg, Item>(
   };
 }
 
+const filtersEverything = ({ jumpOnly, query, scope }: SearchRequest) =>
+  scope === "all" && !jumpOnly && parseTokens(query).length > 0;
+
 function titleTerm({ jumpOnly, query, scope, sort, term }: SearchRequest): string | undefined {
-  const titled = scope === "all" ? !jumpOnly : ["files", "canvases", "lists"].includes(scope);
+  const titled = scope === "all" ? !jumpOnly : isFileScope(scope);
   if (!titled || sort !== "relevant" || parseTokens(query).length > 0) return;
   return term.length >= MIN_TITLE_TERM ? term : undefined;
 }
 
-function fileArg({ query, scope, sort }: SearchRequest) {
-  if (scope === "files") return query ? { query, sort } : undefined;
+function fileArg(request: SearchRequest) {
+  const { query, scope, sort } = request;
+  const filtered = filtersEverything(request) && !hasMessageOnlyFilter(query);
+  if (scope === "files" || filtered) return query ? { query, sort } : undefined;
   if (scope !== "canvases" && scope !== "lists") return;
   const rest = withoutModifier(query, "type");
   return {
@@ -90,8 +101,10 @@ export function messageArg({ excludeBots, myChannels, query, sort }: SearchReque
 export function createSearchSources(request: Accessor<SearchRequest>) {
   const termFor =
     (...scopes: SearchRequest["scope"][]) =>
-    ({ scope, term }: SearchRequest) =>
-      scopes.includes(scope) && term ? term : undefined;
+    (request: SearchRequest) => {
+      const { scope, term } = request;
+      return scopes.includes(scope) && term && !filtersEverything(request) ? term : undefined;
+    };
   const whenEmpty =
     (wanted: SearchRequest["scope"]) =>
     ({ query, scope }: SearchRequest) =>

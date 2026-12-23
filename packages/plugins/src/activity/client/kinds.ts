@@ -1,3 +1,4 @@
+import { defined } from "@slock/core";
 import { parseChannelId, parseUserId } from "@slock/slack";
 import type { ActivityItem, ChannelId, Ts, User } from "@slock/types";
 
@@ -9,6 +10,23 @@ export const hasChannel = (item: Pick<ActivityItem, "channelId">) => item.channe
 const MESSAGELESS_TYPES = new Set(["internal_channel_invite", "quietly_added_to_channel"]);
 export const needsMessage = (item: Pick<ActivityItem, "activityType" | "channelId">) =>
   hasChannel(item) && !MESSAGELESS_TYPES.has(item.activityType ?? "");
+
+export function isMarkedViaActivityApi(
+  item: Pick<ActivityItem, "activityType">,
+): item is { activityType: string } {
+  return item.activityType === "quietly_added_to_channel" || item.activityType === "saved_reminder";
+}
+
+export const activityVersion = (item: Pick<ActivityItem, "id" | "time">) =>
+  `${item.id}:${item.time}`;
+
+export function rowTarget(row: { isThread: boolean; items: readonly ActivityItem[] }) {
+  const latest = defined(row.items[0]);
+  return {
+    channelId: latest.channelId,
+    ts: row.isThread ? (latest.threadTs ?? latest.ts) : latest.ts,
+  };
+}
 
 export const PING_KINDS = new Set<ActivityItem["kind"]>(["mention", "dm", "keyword", "other"]);
 
@@ -71,10 +89,7 @@ export function gatewayActivityPingCount(activity: Record<string, number> | unde
     .reduce((total, [, value]) => total + Math.max(0, Number(value) || 0), 0);
 }
 
-export function gatewayActivityCountsSnapshot(
-  activity: Record<string, number> | undefined,
-): string {
-  if (!activity) return "";
+export function gatewayActivityCountsSnapshot(activity: Record<string, number>): string {
   return Object.entries(activity)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([key, value]) => `${key}:${Number(value) || 0}`)

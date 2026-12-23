@@ -2,6 +2,7 @@ import type { fetchRepliesFrom, ReplyPage } from "@slock/plugins/slack/client/ap
 import { compareTs } from "@slock/slack";
 import type { ChannelId, Message, Ts } from "@slock/types";
 import { dropVanished, mergeMessages } from "../../api/messageMerge";
+import { newestPosted } from "../../api/messageOrder";
 import type { fetchReplies, fetchRepliesBefore } from "../../requests/replies";
 import type { createRequestEpochs } from "./requestEpoch";
 import { idle, type ThreadPaging } from "./threadPaging";
@@ -70,7 +71,7 @@ export function createThreadFetches(deps: {
     const run = runs.current(ts);
     const known = [...(threadMessages[ts] ?? [])];
     const from = (state.hasEarlier && state.before) || ts;
-    const upTo = known.at(-1)?.ts ?? from;
+    const upTo = newestPosted(known)?.ts ?? from;
     const root =
       from === ts
         ? []

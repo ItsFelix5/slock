@@ -1,6 +1,6 @@
 import { service } from "@slock/core/solid";
 import { channelIconName } from "@slock/plugins/channels/client/api";
-import { Avatar, AvatarStack, Icon } from "@slock/ui";
+import { Avatar, AvatarStack, Icon, TruncatedText } from "@slock/ui";
 import type { SearchRow } from "../../engine/rows";
 import type { SearchSession } from "../../engine/session";
 import { readableQuery } from "../lib/pillLabels";
@@ -42,7 +42,7 @@ export default function RowContent(props: {
             size="small"
             users={(row.dm.memberIds ?? []).flatMap((id) => usersStore.userById(id) ?? [])}
           />
-          <span class="truncate">{titles.title(row.id)}</span>
+          <TruncatedText text={titles.title(row.id)}>{titles.title(row.id)}</TruncatedText>
         </>
       );
     case "usergroup":
@@ -65,7 +65,9 @@ export default function RowContent(props: {
           <span class="search-row-icon flex-center">
             <Icon name="search" size={14} />
           </span>
-          <span class="truncate">Search messages for "{readableQuery(row.query)}"</span>
+          <TruncatedText text={readableQuery(row.query)}>
+            Search messages for "{readableQuery(row.query)}"
+          </TruncatedText>
         </>
       );
     case "more": {
@@ -83,7 +85,9 @@ export default function RowContent(props: {
           <span class="search-row-icon flex-center">
             <Icon name="history" size={14} />
           </span>
-          <span class="truncate">{readableQuery(row.entry.text)}</span>
+          <TruncatedText text={readableQuery(row.entry.text)}>
+            {readableQuery(row.entry.text)}
+          </TruncatedText>
         </>
       );
   }

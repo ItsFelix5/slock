@@ -15,7 +15,6 @@ export function createChannelHeaderState(view: () => View | null) {
     const v = view();
     if (!v) return "";
     if (v.kind !== "channel") return dmsStore.dmById(v.id)?.topic || "Direct message";
-    channelsStore.ensureChannelTopic(v.id);
     return channelsStore.channelById(v.id)?.topic ?? "";
   };
   const isPrivateChannel = () => {

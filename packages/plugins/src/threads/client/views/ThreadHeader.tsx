@@ -65,7 +65,7 @@ export default function ThreadHeader(props: {
             messagesStore.isThreadSubscriptionPending(props.channelId, props.threadTs)
           }
           icon={subscribed() ? "notifications-check" : "notifications"}
-          label={
+          aria-label={
             isMember()
               ? subscribed()
                 ? "Unfollow thread"

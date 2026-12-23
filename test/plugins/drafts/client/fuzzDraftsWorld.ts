@@ -43,7 +43,7 @@ export async function createDraftsWorld(
       await host.stop();
     },
     send() {
-      inflight.push(composer.state.clearAfterSend({ clear: () => {} }));
+      inflight.push(composer.state.clearAfterSend({ clear: () => {} }, undefined, false));
       composer.setCurrent(blocks(""));
     },
     server,

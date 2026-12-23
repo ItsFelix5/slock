@@ -1,8 +1,9 @@
 import { defined } from "@slock/core";
 import { service } from "@slock/core/solid";
-import { ifPresent, parseTs } from "@slock/slack";
+import { compareTs, ifPresent, parseTs } from "@slock/slack";
 import type { ChannelId, Message, Ts } from "@slock/types";
-import { type Accessor, createEffect, createSignal, flush, onCleanup } from "solid-js";
+import { type Accessor, createEffect, createSignal, flush, onCleanup, untrack } from "solid-js";
+import { includesTs } from "./groupedMessages";
 import type { FeedScroll } from "./pane/scroll/feedScroll";
 
 interface OpenThreadOptions {
@@ -69,11 +70,24 @@ export function createMessageFocus(
   const [focusedTs, setFocusedTs] = createSignal<Ts | null>((current) => {
     const list = messages();
     if (!list.length) return null;
-    if (current && list.some((m) => m.ts === current)) return current;
-    return defined(list.at(-1)).ts;
+    const kept = current && list.find((m) => includesTs(m, current));
+    if (kept) return kept.ts;
+    if (current == null) return defined(list.at(-1)).ts;
+    const next = list.find((m) => compareTs(m.ts, current) > 0);
+    const previous = list.findLast((m) => compareTs(m.ts, current) < 0);
+    return (next ?? previous ?? defined(list.at(-1))).ts;
   });
   createEffect(
     () => callbacks.landedTs?.(),
+    (ts) => {
+      if (ts) setFocusedTs(untrack(() => messages().find((m) => includesTs(m, ts)))?.ts ?? ts);
+    },
+  );
+  createEffect(
+    () => {
+      const last = messages().at(-1);
+      return last?.pending ? last.ts : undefined;
+    },
     (ts) => {
       if (ts) setFocusedTs(ts);
     },

@@ -14,6 +14,10 @@
   padding: var(--space-2xl);
 }
 
+.pinned-panel-files {
+  padding: var(--space-sm) var(--space-md);
+}
+
 .pinned-panel-refreshing {
   padding: var(--space-xs) var(--space-sm);
   text-align: center;

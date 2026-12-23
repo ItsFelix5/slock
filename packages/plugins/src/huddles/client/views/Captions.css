@@ -1,0 +1,12 @@
+.huddle-captions {
+  flex-shrink: 0;
+  justify-content: flex-end;
+  height: 84px;
+  padding: 0 var(--space-lg) var(--space-sm);
+  overflow: hidden;
+}
+
+.huddle-caption {
+  margin: 0;
+  font-size: var(--font-size-secondary);
+}

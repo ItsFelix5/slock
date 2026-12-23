@@ -2,6 +2,7 @@ import { defined, escapeRegExp } from "@slock/core";
 import { WHITESPACE_RE } from "../textHighlight";
 import type Quill from "./quill";
 import type { Op, Range } from "./quill";
+import { EXIT_ON_BACKSPACE_FORMATS } from "./quillKeyboard";
 import { textBefore } from "./quillText";
 
 export const INLINE_MARKS: [char: string, format: "bold" | "italic" | "strike" | "code"][] = [
@@ -30,7 +31,8 @@ function typedCharIndex(ops: Op[], char: string) {
 
 export function wireMarkdownAutoformat(quill: Quill, blockFormats: boolean) {
   quill.on("text-change", (delta, _old, source) => {
-    if (source !== "user") return;
+    const pasted = "pasting" in quill.clipboard && quill.clipboard.pasting;
+    if (source !== "user" || pasted) return;
     const typed = delta.ops.find((op) => typeof op.insert === "string")?.insert;
     if (typeof typed !== "string" || typed.length !== 1) return;
     const mark = MARK_PATTERNS.find(({ char }) => char === typed);
@@ -62,13 +64,12 @@ export function wireMarkdownAutoformat(quill: Quill, blockFormats: boolean) {
   });
 }
 
-const BLOCK_FORMATS = ["blockquote", "context", "header", "code-block"];
-
-export function wireArrowDownExit(quill: Quill) {
+export function wireArrowDownExit(quill: Quill, lineFormats: string[] = []) {
+  const exitFormats = [...EXIT_ON_BACKSPACE_FORMATS, ...lineFormats];
   quill.keyboard.addBinding({ key: "ArrowDown", collapsed: true }, (range: Range) => {
     if (range.index !== quill.getLength() - 1) return true;
     const formats = quill.getFormat(range.index);
-    const blocks = BLOCK_FORMATS.filter((name) => formats[name]);
+    const blocks = exitFormats.filter((name) => formats[name]);
     if (blocks.length > 0) {
       const blockFormats = Object.fromEntries(blocks.map((name) => [name, formats[name]]));
       quill.insertText(range.index, "\n", blockFormats, "user");

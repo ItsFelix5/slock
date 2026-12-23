@@ -208,12 +208,14 @@ export type RichTextInlineElement =
   | RichTextWorkflowMentionElement;
 
 export interface RichTextSection {
+  checked?: boolean;
   elements: RichTextInlineElement[];
   type: "rich_text_section";
 }
 
 export interface RichTextList {
   border?: number;
+  checklist?: boolean;
   elements: RichTextSection[];
   indent?: number;
   offset?: number;
@@ -224,6 +226,7 @@ export interface RichTextList {
 interface RichTextPreformatted {
   border?: number;
   elements: RichTextInlineElement[];
+  language?: string;
   type: "rich_text_preformatted";
 }
 

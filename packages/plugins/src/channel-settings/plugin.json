@@ -1,7 +1,6 @@
 {
   "id": "channel-settings",
-  "category": "People and channels",
+  "category": "Core",
   "name": "Channel settings",
-  "requires": ["channel-details", "query", "realtime", "shell", "users"],
-  "boot": true
+  "requires": ["channel-details", "query", "realtime", "shell", "users"]
 }

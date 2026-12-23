@@ -5,13 +5,14 @@
   top: 16px;
   flex: none;
   align-self: flex-start;
-  width: calc(var(--outline-mark-width) + var(--space-xs) * 2);
+  width: calc(var(--outline-mark-width) + var(--space-sm) * 2);
+  margin-left: var(--space-md);
 }
 
 .canvas-outline-rail {
-  align-items: flex-end;
-  gap: 3px;
-  padding: var(--space-sm) var(--space-xs);
+  align-items: flex-start;
+  gap: 4px;
+  padding: var(--space-sm);
 }
 
 .canvas-outline-mark {
@@ -49,8 +50,8 @@
 
 .canvas-outline-popout {
   position: absolute;
-  top: -8px;
-  right: -8px;
+  top: 0;
+  left: 0;
   display: flex;
   flex-direction: column;
   min-width: 180px;
@@ -62,7 +63,7 @@
   box-shadow: var(--shadow-popover);
   opacity: 0;
   transform: scale(0.98);
-  transform-origin: top right;
+  transform-origin: top left;
   pointer-events: none;
 }
 

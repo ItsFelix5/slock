@@ -1,67 +1,28 @@
 import type { Block } from "../blocks/blocks";
-
-export interface RawUserProfile {
-  api_app_id?: string;
-  avatar_hash?: string;
-  bot_id?: string;
-  display_name?: string;
-  email?: string;
-  fields?: Record<string, { alt?: string; value?: string } | undefined>;
-  image_192?: string;
-  image_48?: string;
-  image_72?: string;
-  phone?: string;
-  pronouns?: string;
-  real_name?: string;
-  start_date?: string;
-  status_emoji?: string;
-  status_text?: string;
-  team?: string;
-  title?: string;
-}
-
-export interface RawIcons {
-  image_32?: string;
-  image_36?: string;
-  image_48?: string;
-  image_64?: string;
-  image_72?: string;
-}
-
-export interface RawUser {
-  color?: string;
-  deleted?: boolean;
-  id: string;
-  is_admin?: boolean;
-  is_bot?: boolean;
-  is_owner?: boolean;
-  is_primary_owner?: boolean;
-  name?: string;
-  presence?: string;
-  profile?: RawUserProfile;
-  real_name?: string;
-  team_id?: string;
-  tz?: string;
-  tz_label?: string;
-  tz_offset?: number;
-}
-
-export interface RawBot {
-  app_id?: string;
-  icons?: RawIcons;
-  id: string;
-  name?: string;
-  user_id?: string;
-}
+import type { RawRoom } from "./rawHuddles";
+import type { RawIcons } from "./rawUsers";
 
 export interface RawChannelText {
   value?: string;
 }
 
+export interface RawPostingPref {
+  role?: string[];
+  type?: string[];
+  user?: string[];
+}
+
+export interface RawPostingPermissions {
+  post?: RawPostingPref;
+  thread?: RawPostingPref;
+}
+
 export interface RawChannelProperties {
-  canvas?: { file_id?: string; quip_thread_id?: string };
+  canvas?: { file_id?: string; is_empty?: boolean; quip_thread_id?: string };
   channel_email_addresses?: { address?: string }[];
+  posting_restricted_to?: RawPostingPref;
   tabs?: { data?: { file_id?: string }; label?: string; type?: string }[];
+  threads_restricted_to?: RawPostingPref;
 }
 
 export interface RawChannel {
@@ -77,7 +38,9 @@ export interface RawChannel {
   is_mpim?: boolean;
   is_open?: boolean;
   is_private?: boolean;
+  is_read_only?: boolean;
   is_record_channel?: boolean;
+  is_thread_only?: boolean;
   last_read?: string;
   latest?: string;
   member_count?: number;
@@ -129,9 +92,11 @@ export interface RawFile {
   size?: number;
   thumb_160?: string;
   thumb_360?: string;
+  thumb_360_gif?: string;
   thumb_360_h?: number;
   thumb_360_w?: number;
   thumb_480?: string;
+  thumb_480_gif?: string;
   thumb_480_h?: number;
   thumb_480_w?: number;
   thumb_720?: string;
@@ -190,12 +155,15 @@ export interface RawAttachment {
   author_id?: string;
   author_link?: string;
   author_name?: string;
+  audio_html?: string;
+  audio_html_height?: number;
   author_subname?: string;
   blocks?: Block[];
   bot_id?: string;
   bot_team_id?: string;
   callback_id?: string;
   channel_id?: string;
+  children?: RawAttachment[];
   color?: string;
   fallback?: string;
   fields?: { short?: boolean; title: string; value: string }[];
@@ -209,6 +177,7 @@ export interface RawAttachment {
   image_width?: number;
   is_msg_unfurl?: boolean;
   is_reply_unfurl?: boolean;
+  message_blocks?: { message?: { blocks?: Block[] } }[];
   pretext?: string;
   service_icon?: string;
   service_name?: string;
@@ -232,10 +201,12 @@ export interface RawReaction {
 }
 
 export interface RawMessage {
+  app_id?: string;
   attachments?: RawAttachment[];
   blocks?: Block[];
   bot_id?: string;
   deleted?: boolean;
+  deleted_replies?: RawMessage[];
   bot_profile?: {
     icons?: RawIcons;
     name?: string;
@@ -256,6 +227,7 @@ export interface RawMessage {
   reply_count?: number;
   reply_users?: string[];
   reply_users_count?: number;
+  room?: RawRoom;
   root?: RawMessage;
   is_locked?: boolean;
   subscribed?: boolean;

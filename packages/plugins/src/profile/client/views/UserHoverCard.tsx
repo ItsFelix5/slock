@@ -6,6 +6,7 @@ import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, Show } from "solid-js";
 import { AppBadge } from "../api/AppBadge";
 import "./UserHoverCard.css";
+import { UserAccountNote } from "./UserAccountNote";
 import { createLocalTime, createTzDiff, createTzSuffix } from "./userProfileTime";
 
 const dmsStore = service("dms");
@@ -44,10 +45,13 @@ export default function UserHoverCard(props: {
             <>
               <div class="user-hovercard-top">
                 <div
-                  class="user-hovercard-avatar flex-center"
+                  class={[
+                    "user-hovercard-avatar flex-center",
+                    { "avatar-deactivated": u().deactivated },
+                  ]}
                   style={{ background: u().avatarColor }}
                 >
-                  <AvatarImage avatarUrl={u().avatarUrl} />
+                  <AvatarImage avatarUrl={u().avatarUrl} full />
                   <Show when={presence()}>
                     {(p) => <span class={["user-hovercard-presence", { away: p() === "away" }]} />}
                   </Show>
@@ -76,6 +80,8 @@ export default function UserHoverCard(props: {
                   </Show>
                 </div>
               </div>
+
+              <UserAccountNote user={u()} />
 
               <Show when={u().statusText || u().statusEmoji}>
                 <div class="user-hovercard-status flex-align-center text-muted text-sm">

@@ -1,0 +1,15 @@
+.huddle-dock {
+  flex-shrink: 0;
+  padding: var(--space-sm) var(--header-padding-inline);
+  border-top: 1px solid var(--border);
+}
+
+.huddle-dock-title {
+  padding: var(--space-xs);
+  text-align: left;
+  border-radius: var(--radius-control);
+}
+
+.huddle-dock-title:hover {
+  background: var(--hover-bg);
+}

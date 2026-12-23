@@ -1,7 +1,6 @@
-import { firstTruthy } from "@slock/core";
+import { firstTruthy, setBounded } from "@slock/core";
 import { isTs } from "@slock/slack";
-import type { ChannelId, Message, Ts, UserId } from "@slock/types";
-import { tsToMs } from "./tsTime";
+import type { ChannelId, Message, Ts } from "@slock/types";
 
 export type MessageLocation =
   | { store: "channel"; key: ChannelId }
@@ -33,8 +32,7 @@ export function createMessageLocator(
       return list ? { key, list } : undefined;
     });
     if (hit) {
-      if (threadKeyByTs.size > MAX_REMEMBERED_THREADS) threadKeyByTs.clear();
-      threadKeyByTs.set(ts, hit.key);
+      setBounded(threadKeyByTs, ts, hit.key, MAX_REMEMBERED_THREADS);
     } else {
       threadKeyByTs.delete(ts);
     }
@@ -52,22 +50,4 @@ export function createMessageLocator(
     if (reacted) results.push({ list: reacted, location: { key: reactionKey, store: "reaction" } });
     return results;
   };
-}
-
-export function latestMessageTsMsByUser(
-  messagesByChannel: Record<ChannelId, Message[]>,
-  threadMessages: Record<Ts, Message[]>,
-  userId: UserId,
-): number | undefined {
-  let latest: number | undefined;
-  const scan = (list: Message[] | undefined) => {
-    for (const m of list ?? []) {
-      if (m.userId !== userId || m.deleted || m.kind !== "normal") continue;
-      const ms = tsToMs(m.ts);
-      if (!latest || ms > latest) latest = ms;
-    }
-  };
-  for (const list of Object.values<Message[]>(messagesByChannel)) scan(list);
-  for (const list of Object.values<Message[]>(threadMessages)) scan(list);
-  return latest;
 }

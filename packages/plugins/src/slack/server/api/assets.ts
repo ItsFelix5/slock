@@ -9,12 +9,20 @@ export const ASSET_PATH = "/api/assets";
 const ALLOWED_FILE_HOSTS = [/\.slack-files\.com$/, /\.slack\.com$/, /\.slack-edge\.com$/];
 
 const INLINE_TYPE_RE =
-  /^(?:image\/(?!svg)[\w.+-]+|video\/[\w.+-]+|audio\/[\w.+-]+|application\/pdf|text\/vtt)(?:;|$)/i;
+  /^(?:image\/[\w.+-]+|video\/[\w.+-]+|audio\/[\w.+-]+|application\/pdf|text\/vtt)(?:;|$)/i;
 
 const PLAIN_TEXT_TYPE_RE =
   /^(?:text\/[\w.+-]+|application\/(?:json|xml|javascript|x-yaml|yaml|toml|x-sh|sql)|[\w.-]+\/[\w.-]+\+(?:json|xml))(?:;|$)/i;
 
+const SVG_TYPE_RE = /^image\/svg\+xml(?:;|$)/i;
+
 export function safeTypeHeaders(type: string | null): Record<string, string> {
+  if (type && SVG_TYPE_RE.test(type))
+    return {
+      "content-security-policy": "sandbox",
+      "content-type": type,
+      "x-content-type-options": "nosniff",
+    };
   if (type && INLINE_TYPE_RE.test(type))
     return { "content-type": type, "x-content-type-options": "nosniff" };
   if (type && PLAIN_TEXT_TYPE_RE.test(type))

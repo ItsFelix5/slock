@@ -1,7 +1,7 @@
 import { EmojiText } from "@slock/blockkit";
 import { service } from "@slock/core/solid";
 import type { MessageHeaderProps } from "@slock/plugins/messages/client/api";
-import { mentionText } from "@slock/plugins/users/client/api";
+import { plainTitle } from "@slock/plugins/users/client/api";
 import { createResetSignal, IconButton, Menu, MenuItem } from "@slock/ui";
 import { For, Show } from "solid-js";
 import "./HeaderCanvasMenu.css";
@@ -38,7 +38,7 @@ export default function HeaderCanvasMenu(props: MessageHeaderProps) {
               <span class="truncate">
                 <EmojiText
                   text={
-                    mentionText(item.title) || canvas.canvasTitle(item.fileId) || "Untitled canvas"
+                    plainTitle(item.title) || canvas.canvasTitle(item.fileId) || "Untitled canvas"
                   }
                 />
               </span>

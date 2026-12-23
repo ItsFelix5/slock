@@ -6,6 +6,8 @@ services:
         PLUGINS: ${PLUGINS:-core}
     ports:
       - "127.0.0.1:${SLOCK_PORT:-5175}:5175"
+    environment:
+      SLOCK_RELAY_URL: ${SLOCK_RELAY_URL:-}
     volumes:
       - data:/app/data
     healthcheck:

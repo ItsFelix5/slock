@@ -12,7 +12,13 @@ export function PluginSettings(props: {
   return (
     <>
       <div class="flex-align-center plugin-settings-header">
-        <IconButton icon="arrow-left" label="Back" onClick={props.onBack} size="sm" tone="dim" />
+        <IconButton
+          icon="arrow-left"
+          aria-label="Back"
+          onClick={props.onBack}
+          size="sm"
+          tone="dim"
+        />
         <h2>{props.name}</h2>
       </div>
       <View />

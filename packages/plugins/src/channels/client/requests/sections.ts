@@ -1,17 +1,8 @@
-import { fetchInitialData } from "@slock/plugins/slack/client/api/initialData";
 import { parseChannelId, replyError } from "@slock/slack";
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "@slock/slack/client";
-import type { BootstrapSection, ChannelId, ChannelSection, RawChannelSection } from "@slock/types";
+import type { ChannelId, ChannelSection, RawChannelSection } from "@slock/types";
 
 export async function fetchSections(signal: AbortSignal): Promise<ChannelSection[]> {
-  const initial = await fetchInitialData();
-  if (initial.error?.sections) throw new Error(initial.error.sections);
-  return initial.sections === undefined
-    ? fetchFreshSections(signal)
-    : mapInitialSections(initial.sections);
-}
-
-export async function fetchFreshSections(signal: AbortSignal): Promise<ChannelSection[]> {
   const data = await apiGet<{ channel_sections?: RawChannelSection[] }>("/api/sections", signal);
   if (!data.ok) throw replyError(data, "users.channelSections.list failed");
   return (extractChannelSections(data) ?? []).map((s) => ({
@@ -58,17 +49,6 @@ export async function updateSectionChannels(
 ): Promise<void> {
   const data = await apiPut(`/api/sections/${sectionId}/channels`, changes);
   if (!data.ok) throw replyError(data, "users.channelSections.channels.bulkUpdate failed");
-}
-
-function mapInitialSections(sections: Record<string, BootstrapSection>): ChannelSection[] {
-  return Object.entries(sections).map(([id, section]) => ({
-    channelIds: (section.channel_ids ?? []).map(parseChannelId),
-    id,
-    name: section.name ?? "Section",
-    sidebar:
-      section.filtering === "all" || section.filtering === "active" ? section.filtering : "hid",
-    type: normalizeSectionType(section.type ?? "standard"),
-  }));
 }
 
 function normalizeSectionType(type: string): string {

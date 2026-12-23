@@ -1,6 +1,6 @@
 {
   "id": "appearance",
-  "category": "Looks and layout",
+  "category": "Core",
   "name": "Appearance",
   "requires": [],
   "boot": true

@@ -1,32 +1,80 @@
 import type { ProfileFieldDef, User } from "@slock/types";
 import { createCopyFeedback, IconButton } from "@slock/ui";
-import { For, Show } from "solid-js";
+import { For, Match, Show, Switch } from "solid-js";
+import ProfileFileField from "./ProfileFileField";
 import type { ProfileForm } from "./profileForm";
 import UserProfileFieldValue from "./UserProfileFieldValue";
 import { formatStartDate } from "./userProfileTime";
 import "./UserProfileContact.css";
 
-type CustomField = { label: string; value: string; alt?: string; type?: string };
+type CustomField = { id: string; label: string; value: string; alt?: string; type?: string };
+
+function StaticField(props: { field: CustomField }) {
+  return (
+    <div class="user-profile-field">
+      <div class="user-profile-field-label text-muted">{props.field.label}</div>
+      <UserProfileFieldValue
+        alt={props.field.alt}
+        type={props.field.type}
+        value={props.field.value}
+      />
+    </div>
+  );
+}
+
 export default function UserProfileContact(props: {
   user: User;
   isSelf: boolean;
+  email: string | undefined;
   startDate: string | undefined;
   customFields: CustomField[];
   editableFields: ProfileFieldDef[];
   form: ProfileForm;
 }) {
   const [copiedKey, copy] = createCopyFeedback();
+  const valueFor = (id: string) => props.customFields.find((entry) => entry.id === id);
   return (
     <div class="user-profile-section">
       <h3 class="user-profile-section-title">Contact information</h3>
-      <Show when={props.user.email}>
+      <Show
+        fallback={
+          <Show when={props.user.realName}>
+            {(name) => (
+              <StaticField field={{ id: "real_name", label: "Full name", value: name() }} />
+            )}
+          </Show>
+        }
+        when={props.isSelf}
+      >
+        <div class="user-profile-field">
+          <label class="user-profile-field-label text-muted" for="profile-full-name">
+            Full name
+          </label>
+          <input
+            class="user-profile-field-input"
+            data-commit-on-enter
+            disabled={props.form.isSavingField("fullName")}
+            id="profile-full-name"
+            onBlur={() => props.form.commitSelfField("fullName")}
+            onInput={(event) => props.form.setInput("fullName", event.currentTarget.value)}
+            type="text"
+            value={props.form.inputs.fullName}
+          />
+        </div>
+      </Show>
+      <Show when={props.user.username}>
+        {(username) => (
+          <StaticField field={{ id: "username", label: "Username", value: username() }} />
+        )}
+      </Show>
+      <Show when={props.email}>
         <div class="user-profile-field">
           <div class="user-profile-field-label text-muted">Email</div>
           <a
             class="user-profile-field-value user-profile-field-link"
-            href={`mailto:${props.user.email}`}
+            href={`mailto:${props.email}`}
           >
-            {props.user.email}
+            {props.email}
           </a>
         </div>
       </Show>
@@ -46,39 +94,49 @@ export default function UserProfileContact(props: {
         fallback={
           <For each={props.editableFields}>
             {(field) => (
-              <div class="user-profile-field">
-                <label
-                  class="user-profile-field-label text-muted"
-                  for={`profile-field-${field.id}`}
-                >
-                  {field.label}
-                </label>
-                <input
-                  class="user-profile-field-input"
-                  disabled={props.form.isSavingField(`custom:${field.id}`)}
-                  id={`profile-field-${field.id}`}
-                  onBlur={() => props.form.commitCustomField(field.id)}
-                  onInput={(event) =>
-                    props.form.setCustomValue(field.id, event.currentTarget.value)
-                  }
-                  data-commit-on-enter
-                  type={field.type === "date" ? "date" : "text"}
-                  value={props.form.customValues[field.id] ?? ""}
-                />
-              </div>
+              <Switch
+                fallback={
+                  <Show when={valueFor(field.id)}>
+                    {(entry) => <StaticField field={entry()} />}
+                  </Show>
+                }
+              >
+                <Match when={!field.readOnly && field.type === "file"}>
+                  <ProfileFileField
+                    field={field}
+                    form={props.form}
+                    value={valueFor(field.id)?.value}
+                  />
+                </Match>
+                <Match when={!field.readOnly}>
+                  <div class="user-profile-field">
+                    <label
+                      class="user-profile-field-label text-muted"
+                      for={`profile-field-${field.id}`}
+                    >
+                      {field.label}
+                    </label>
+                    <input
+                      class="user-profile-field-input"
+                      disabled={props.form.isSavingField(`custom:${field.id}`)}
+                      id={`profile-field-${field.id}`}
+                      onBlur={() => props.form.commitCustomField(field.id)}
+                      onInput={(event) =>
+                        props.form.setCustomValue(field.id, event.currentTarget.value)
+                      }
+                      data-commit-on-enter
+                      type={field.type === "date" ? "date" : "text"}
+                      value={props.form.customValues[field.id] ?? ""}
+                    />
+                  </div>
+                </Match>
+              </Switch>
             )}
           </For>
         }
         when={!props.isSelf}
       >
-        <For each={props.customFields}>
-          {(field) => (
-            <div class="user-profile-field">
-              <div class="user-profile-field-label text-muted">{field.label}</div>
-              <UserProfileFieldValue alt={field.alt} type={field.type} value={field.value} />
-            </div>
-          )}
-        </For>
+        <For each={props.customFields}>{(field) => <StaticField field={field} />}</For>
       </Show>
       <For
         each={[
@@ -101,7 +159,7 @@ export default function UserProfileContact(props: {
                     class="user-profile-copy-btn"
                     icon={copiedKey() === value() ? "check" : "copy"}
                     iconSize={15}
-                    label={copiedKey() === value() ? "Copied" : `Copy ${entry.label}`}
+                    aria-label={copiedKey() === value() ? "Copied" : `Copy ${entry.label}`}
                     onClick={() => void copy(value(), value())}
                     size="sm"
                   />

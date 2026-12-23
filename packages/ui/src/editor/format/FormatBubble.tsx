@@ -1,32 +1,45 @@
+import { service } from "@slock/core/solid";
 import { createEffect, createSignal, For, Show, untrack } from "solid-js";
 import IconButton from "../../button/IconButton";
 import { useShortcut } from "../../hooks/useShortcut";
 import FloatingPanel from "../../overlay/floating/FloatingPanel";
+import Tooltip from "../../overlay/Tooltip";
 import { toggleInlineFormat } from "../editorShortcuts";
 import type Quill from "../quill";
 import type { Range } from "../quill";
-import { bubbleFits } from "./bubbleVisibility";
+import { visibleSpan } from "./bubbleVisibility";
 import FormatBubbleColors, { type ColorChoice } from "./FormatBubbleColors";
 import FormatBubbleLink from "./FormatBubbleLink";
 import {
   BUBBLE_BUTTONS,
   type BubbleButton,
+  buttonHint,
   isButtonActive,
   toggleBlockFormat,
 } from "./formatBubbleButtons";
 
 const URL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
 
+const ui = service("ui");
+
 interface FormatBubbleProps {
+  checklists?: boolean;
   formats: string[];
   quill: Quill | undefined;
 }
 
 export default function FormatBubble(props: FormatBubbleProps) {
-  const buttons = () => BUBBLE_BUTTONS.filter(({ format }) => props.formats.includes(format));
+  const buttons = () =>
+    BUBBLE_BUTTONS.filter(
+      (button) =>
+        props.formats.includes(button.format) &&
+        (props.checklists || !("value" in button && button.value === "unchecked")),
+    );
   const [open, setOpen] = createSignal(false);
   const [active, setActive] = createSignal<Record<string, unknown>>({});
-  const [anchor, setAnchor] = createSignal<HTMLDivElement>();
+  const [anchor, setAnchor] = createSignal<HTMLDivElement | undefined>(undefined, {
+    equals: false,
+  });
   const [linkRange, setLinkRange] = createSignal<Range>();
   const [tagRange, setTagRange] = createSignal<Range>();
 
@@ -133,14 +146,15 @@ export default function FormatBubble(props: FormatBubbleProps) {
         const bounds =
           range && range.length > 0 ? quill.getBounds(range.index, range.length) : null;
         const format = range ? quill.getFormat(range) : {};
-        if (!(bounds && bubbleFits(bounds, format, quill.container.clientHeight))) {
+        const span = bounds && visibleSpan(bounds, format, quill.container.clientHeight);
+        if (!(bounds && span)) {
           setOpen(false);
           return;
         }
         Object.assign(element.style, {
-          height: `${bounds.height}px`,
+          height: `${span.height}px`,
           left: `${bounds.left}px`,
-          top: `${bounds.top}px`,
+          top: `${span.top}px`,
           width: `${bounds.width}px`,
         });
         setActive(format);
@@ -193,13 +207,15 @@ export default function FormatBubble(props: FormatBubbleProps) {
             >
               <For each={buttons()}>
                 {(button) => (
-                  <IconButton
-                    active={isButtonActive(button, active())}
-                    icon={button.icon}
-                    onClick={() => press(button)}
-                    size="sm"
-                    tabindex={-1}
-                  />
+                  <Tooltip content={buttonHint(button, ui.shortcuts.list())}>
+                    <IconButton
+                      active={isButtonActive(button, active())}
+                      icon={button.icon}
+                      onClick={() => press(button)}
+                      size="sm"
+                      tabindex={-1}
+                    />
+                  </Tooltip>
                 )}
               </For>
             </Show>

@@ -4,6 +4,7 @@ import { flush as flushSolid } from "solid-js";
 import { NO_CHANNEL, PING_KINDS } from "../../../../../packages/plugins/src/activity/client/kinds";
 import { createActivityItems } from "../../../../../packages/plugins/src/activity/client/store/activityItems";
 import { createActivityReadState } from "../../../../../packages/plugins/src/activity/client/store/activityReadState";
+import { createVisibleItems } from "../../../../../packages/plugins/src/activity/client/store/visibleItems";
 import { inRoot } from "../../../../support/core";
 import { ch, stamp, uid } from "../../../../support/slack";
 
@@ -33,7 +34,10 @@ const reminder = (patch: Partial<ActivityItem> = {}) =>
 
 const roots: (() => void)[] = [];
 
-function setup(initial: ActivityItem[], options: { lastRead?: number; failMark?: boolean } = {}) {
+function setup(
+  initial: ActivityItem[],
+  options: { failMark?: boolean; hidden?: string[]; lastRead?: number } = {},
+) {
   const marked: unknown[][] = [];
   const channelSyncs: [string, string][] = [];
   const threadSyncs: [string, string, string][] = [];
@@ -68,6 +72,10 @@ function setup(initial: ActivityItem[], options: { lastRead?: number; failMark?:
           return Promise.resolve(true);
         },
         threadReadTsFor: () => undefined,
+        visibleItems: createVisibleItems(
+          activityItems,
+          (entry) => !!options.hidden?.includes(entry.id),
+        ),
       }),
     };
   });
@@ -107,11 +115,11 @@ describe("read state", () => {
 
   test("marking read then unread brings back an item the feed called read", () => {
     const entry = item("a", { unread: false });
-    const { state } = setup([entry]);
+    const { items, state } = setup([entry]);
     expect(state.isActivityItemUnread(entry)).toBe(false);
     state.markActivityItemUnread(entry);
     flushSolid();
-    expect(state.isActivityItemUnread(entry)).toBe(true);
+    expect(items[0] && state.isActivityItemUnread(items[0])).toBe(true);
   });
 
   test("marking a thread reply unread restores at least one unread", () => {
@@ -229,6 +237,24 @@ describe("unread counts", () => {
     expect(state.unreadActivityCount()).toBe(2);
     expect(state.unreadPingCount()).toBe(1);
     expect(state.hasUnreadActivity()).toBe(true);
+  });
+
+  test("hidden items leave every count", () => {
+    const { state } = setup([item("a"), item("b")], { hidden: ["a"] });
+    expect(state.unreadActivityCount()).toBe(1);
+    expect(state.unreadPingCount()).toBe(1);
+  });
+
+  test("hidden pings are taken off the gateway count", () => {
+    const { state } = setup([item("a"), item("b")], { hidden: ["a"] });
+    state.setGatewayActivityBadgeCounts({ at_user: 3 });
+    flushSolid();
+    expect(state.unreadPingCount()).toBe(2);
+  });
+
+  test("a hidden-only feed has nothing unread", () => {
+    const { state } = setup([item("a")], { hidden: ["a"] });
+    expect(state.hasUnreadActivity()).toBe(false);
   });
 
   test("gateway counts win once they arrive and negative counts are ignored", () => {

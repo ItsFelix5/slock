@@ -233,7 +233,6 @@ export default function ChannelDetails() {
                       channelId={d().id}
                       channelName={nameOf(d())}
                       groupChat={groupChat()}
-                      memberCount={memberCount(d())}
                       private={d().private}
                       refetch={() => void refresh(d().id)}
                     />

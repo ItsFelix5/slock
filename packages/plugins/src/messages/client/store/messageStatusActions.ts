@@ -1,15 +1,15 @@
-import { defined } from "@slock/core";
 import { createFlags, service } from "@slock/core/solid";
 import { defineMutation } from "@slock/plugins/query/client/api";
 import { parseTs } from "@slock/slack";
 import type { ChannelId, Message, Ts } from "@slock/types";
+import { newestPosted } from "../api/messageOrder";
 import { tsFromMs, tsJustBefore, tsToMs } from "../lib/tsTime";
 import { toggleThreadSubscription } from "../requests/send";
 
 const feedback = service("feedback");
 const env = service("env");
 
-type SubscriptionWrite = { channelId: ChannelId; ts: Ts; wasSubscribed: boolean };
+type SubscriptionWrite = { channelId: ChannelId; ts: Ts; wasSubscribed: boolean; lastRead: Ts };
 
 export function createMessageStatusActions(deps: {
   clearChannelUnread: (channelId: ChannelId) => void;
@@ -22,6 +22,7 @@ export function createMessageStatusActions(deps: {
   syncChannelRead: (channelId: ChannelId, ts: Ts) => Promise<boolean>;
   setThreadRead: (channelId: ChannelId, threadTs: Ts, ts: Ts) => Promise<boolean>;
   threadReadTsFor: (threadTs: Ts) => Ts | undefined;
+  setThreadReadTs: (threadTs: Ts, ts: Ts) => void;
   hasMoreHistory: (channelId: ChannelId) => boolean;
   hasNewerHistory: (channelId: ChannelId) => boolean;
   messagesByChannel: Record<ChannelId, Message[]>;
@@ -43,8 +44,12 @@ export function createMessageStatusActions(deps: {
       feedback.flash(write.ts, "Failed to update thread subscription.", "error");
       showSubscribed(write, write.wasSubscribed);
     },
-    optimistic: (write) => showSubscribed(write, !write.wasSubscribed),
-    run: (write) => toggleThreadSubscription(write.channelId, write.ts, write.wasSubscribed),
+    optimistic: (write) => {
+      if (!write.wasSubscribed) deps.setThreadReadTs(write.ts, write.lastRead);
+      showSubscribed(write, !write.wasSubscribed);
+    },
+    run: (write) =>
+      toggleThreadSubscription(write.channelId, write.ts, write.wasSubscribed, write.lastRead),
   });
   const isThreadSubscriptionPending = (channelId: ChannelId, ts: Ts) =>
     subscription.pending(threadKey(channelId, ts));
@@ -54,14 +59,19 @@ export function createMessageStatusActions(deps: {
     return !!threadMessages[ts]?.[0]?.isSubscribed;
   }
   const toggleThreadSubscribed = (channelId: ChannelId, ts: Ts) =>
-    subscription.run({ channelId, ts, wasSubscribed: isThreadSubscribed(ts) });
+    subscription.run({
+      channelId,
+      ts,
+      wasSubscribed: isThreadSubscribed(ts),
+      lastRead: newestPosted(threadMessages[ts])?.ts ?? ts,
+    });
 
   const unsubscribeFromThread = (channelId: ChannelId, ts: Ts) =>
-    subscription.run({ channelId, ts, wasSubscribed: true });
+    subscription.run({ channelId, ts, wasSubscribed: true, lastRead: ts });
   async function markCurrentChannelRead(channelId: ChannelId): Promise<boolean> {
     const loadedLatest = deps.hasNewerHistory(channelId)
       ? undefined
-      : messagesByChannel[channelId]?.at(-1)?.ts;
+      : newestPosted(messagesByChannel[channelId])?.ts;
     const latest = loadedLatest ?? tsFromMs(env.now());
     const latestMs = tsToMs(latest);
     if (latestMs <= (deps.lastReadFor(channelId) ?? 0)) {
@@ -79,8 +89,7 @@ export function createMessageStatusActions(deps: {
       const readTs = deps.threadReadTsFor(threadTs) ?? root?.threadLastRead ?? threadTs;
       return ts !== threadTs && Number(ts) > Number(readTs);
     }
-    const anchor = deps.unreadDividerTsFor(channelId) ?? deps.lastReadFor(channelId) ?? 0;
-    return tsToMs(ts) > anchor;
+    return tsToMs(ts) > (deps.lastReadFor(channelId) ?? 0);
   }
   async function moveReadMarker(
     channelId: ChannelId,
@@ -107,7 +116,7 @@ export function createMessageStatusActions(deps: {
       markUnread: false,
     });
     if (!moved) return false;
-    const latest = messagesByChannel[channelId]?.at(-1)?.ts;
+    const latest = newestPosted(messagesByChannel[channelId])?.ts;
     if (!deps.hasNewerHistory(channelId) && (!latest || latest === ts))
       deps.clearChannelUnread(channelId);
     return true;
@@ -123,7 +132,7 @@ export function createMessageStatusActions(deps: {
     if (threadTs) {
       const list = threadMessages[threadTs] ?? [];
       const idx = list.findIndex((m) => m.ts === ts);
-      const previousTs = idx > 0 ? defined(list[idx - 1]).ts : tsJustBefore(ts);
+      const previousTs = newestPosted(list.slice(0, Math.max(idx, 0)))?.ts ?? tsJustBefore(ts);
       if (!(await deps.setThreadRead(channelId, threadTs, previousTs))) {
         feedback.flash(ts, "Failed to mark as unread.", "error");
         return false;
@@ -132,9 +141,9 @@ export function createMessageStatusActions(deps: {
     }
     const list = messagesByChannel[channelId] ?? [];
     const idx = list.findIndex((m) => m.ts === ts);
-    const atRealStart = idx === 0 && !deps.hasMoreHistory(channelId);
-    const previousTs =
-      idx > 0 ? defined(list[idx - 1]).ts : atRealStart ? parseTs("0") : tsJustBefore(ts);
+    const previous = newestPosted(list.slice(0, Math.max(idx, 0)));
+    const atRealStart = idx !== -1 && !previous && !deps.hasMoreHistory(channelId);
+    const previousTs = previous?.ts ?? (atRealStart ? parseTs("0") : tsJustBefore(ts));
     return moveReadMarker(channelId, previousTs, {
       failure: "Failed to mark as unread.",
       flashKey: ts,

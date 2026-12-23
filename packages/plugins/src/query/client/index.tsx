@@ -6,7 +6,6 @@ import { createEffect } from "solid-js";
 import { installExitFlush } from "./exitFlush";
 import { createIdbAdapter, noPersistence, pruneSnapshots } from "./persistStore";
 import { toResourceEnv } from "./resourceEnv";
-import { installRevalidateTriggers } from "./revalidateTriggers";
 
 const setup: Setup = async (ctx) => {
   const hub = createResourceHub(toResourceEnv(ctx.get("env")));
@@ -19,8 +18,6 @@ const setup: Setup = async (ctx) => {
       if (idle) hub.evictInactive();
     },
   );
-  const env = ctx.get("env");
-  ctx.onCleanup(installRevalidateTriggers({ now: env.now, onRevalidate: hub.revalidate }));
   ctx.onCleanup(installExitFlush(hub.flush));
   ctx.add("realtime.reconnect", hub.revalidate);
   ctx.onCleanup(() => {

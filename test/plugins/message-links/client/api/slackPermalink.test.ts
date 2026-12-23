@@ -198,7 +198,12 @@ describe("parseSlackChannelLink", () => {
     ],
     ["trailing slash", "https://app.slack.com/client/T0123/C0123ABCD/", ch("C0123ABCD")],
     ["dm", "https://app.slack.com/client/T0123/D0123ABCD", ch("D0123ABCD")],
-    ["archive form is not a client link", "https://team.slack.com/archives/C0123ABCD", null],
+    ["archive form", "https://team.slack.com/archives/C0123ABCD", ch("C0123ABCD")],
+    [
+      "archive message is not a channel link",
+      "https://team.slack.com/archives/C0123ABCD/p1700000000123456",
+      null,
+    ],
     [
       "thread form is not a channel link",
       "https://app.slack.com/client/T0123/C0123ABCD/thread/C0123ABCD-1700000000.123456",

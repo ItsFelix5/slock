@@ -1,0 +1,23 @@
+.channel-details-setting-select {
+  width: min(190px, 55%);
+}
+
+.channel-details-retention-row {
+  gap: var(--space-sm);
+}
+
+.channel-details-retention-input {
+  width: 70px;
+}
+
+.channel-details-retention-invalid {
+  margin-top: var(--space-xs);
+  color: var(--danger);
+}
+
+.channel-retention-save-bar {
+  position: sticky;
+  bottom: calc(-1 * var(--space-lg));
+  margin: 0 -20px calc(-1 * var(--space-lg));
+  background: var(--composer-bg);
+}

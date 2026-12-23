@@ -74,7 +74,7 @@ const renameCanvas =
     if (!name) return errorResponse("invalid_title", 400);
     const raw = await wire.fetchRaw(threadId, c.creds);
     if (!raw.ok) return errorResponse(raw.error, 502);
-    const edit = { controls: [], deleted: [], title: name, upserts: [] };
+    const edit = { base: [], controls: [], deleted: [], title: name, upserts: [] };
     const context = await controlContext(edit, c.creds);
     const result = await applyCanvasEdit(
       wire,

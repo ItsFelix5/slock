@@ -1,0 +1,6 @@
+{
+  "id": "message-actions",
+  "category": "Looks and layout",
+  "name": "Message actions",
+  "requires": ["channels", "composer", "messages", "plugins", "slack"]
+}

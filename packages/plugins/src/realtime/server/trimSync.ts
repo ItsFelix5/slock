@@ -1,7 +1,8 @@
 import { logUnknown } from "@slock/core";
 import type { RawDraft } from "@slock/plugins/slack/server/api/slackReplies";
+import { trimPostingPref } from "@slock/plugins/slack/server/api/trim/slackChannels";
 import { trimDraft } from "@slock/plugins/slack/server/api/trim/slackDrafts";
-import type { ChannelUpdates, GatewayEvent } from "@slock/types";
+import type { ChannelUpdates, GatewayEvent, RawPostingPermissions } from "@slock/types";
 
 type SyncPayload = {
   channel?: string | { id?: string };
@@ -16,7 +17,7 @@ type SyncPayload = {
   user?: string | { id?: string };
   updates?: {
     is_archived?: boolean;
-    permissions?: unknown;
+    permissions?: RawPostingPermissions;
     topic?: { value?: string };
   };
   value?: string;
@@ -36,7 +37,12 @@ function updatedChannelIds(payload: SyncPayload): string[] {
 function trimUpdates(updates: SyncPayload["updates"]): ChannelUpdates {
   return {
     archived: updates?.is_archived,
-    postingChanged: updates?.permissions ? true : undefined,
+    permissions: updates?.permissions
+      ? {
+          post: trimPostingPref(updates.permissions.post),
+          thread: trimPostingPref(updates.permissions.thread),
+        }
+      : undefined,
     topic: updates?.topic?.value,
   };
 }
@@ -101,15 +107,26 @@ export function trimSyncEvent(payload: SyncPayload): GatewayEvent | null {
     case "saved_updated":
       return { type: payload.type };
     case "activity":
+    case "ai_assistant_status":
+    case "channel_created":
+    case "clear_mention_notification":
     case "document_change":
     case "hello":
+    case "huddle_invite":
+    case "huddle_invite_cancel":
     case "pong":
     case "reconnect_url":
+    case "sh_room_join":
+    case "sh_room_leave":
+    case "sh_room_update":
     case "subscription_update":
+    case "team_icon_change":
+    case "team_pref_change":
     case "update_global_thread_state":
+    case "visits_changed":
       return null;
     default:
-      logUnknown("gateway event", payload.type);
+      logUnknown("gateway event", payload.type, payload);
       return null;
   }
 }

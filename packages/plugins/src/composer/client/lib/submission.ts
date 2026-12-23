@@ -1,14 +1,14 @@
 export async function submitComposerPayload(opts: {
   blocks?: unknown;
-  files: File[];
+  hasFiles: boolean;
   isSlashAttempt: boolean;
   onError: (err: unknown) => void;
   onSuccess: (clearFiles: boolean) => void;
   runCommand: () => Promise<{ handled: boolean; succeeded: boolean }>;
-  sendMessage: (blocks?: unknown) => Promise<void>;
+  sendMessage: (blocks?: unknown) => Promise<unknown>;
   uploadFiles: () => Promise<void>;
 }): Promise<boolean> {
-  if (opts.files.length > 0) {
+  if (opts.hasFiles) {
     opts.onSuccess(true);
     opts.uploadFiles().catch(opts.onError);
     return true;

@@ -1,6 +1,6 @@
 {
   "id": "channel-members",
-  "category": "People and channels",
+  "category": "Core",
   "name": "Channel members",
   "requires": [
     "channel-details",

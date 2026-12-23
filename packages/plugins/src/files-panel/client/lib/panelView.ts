@@ -1,5 +1,5 @@
 import { sameItems } from "@slock/core";
-import { mentionText } from "@slock/plugins/users/client/api";
+import { plainTitle } from "@slock/plugins/users/client/api";
 import type { FilesLinksEntry } from "../api";
 
 export type TypeFilter = "all" | "images" | "files" | "links";
@@ -22,7 +22,7 @@ export function linkDomain(url: string): string {
 
 function entryTitle(entry: FilesLinksEntry): string {
   return entry.kind === "file"
-    ? mentionText(entry.file.title || entry.file.name || "")
+    ? plainTitle(entry.file.title || entry.file.name || "")
     : entry.link.title || entry.link.url;
 }
 

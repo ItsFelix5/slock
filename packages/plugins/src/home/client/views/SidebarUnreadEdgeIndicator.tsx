@@ -1,8 +1,12 @@
+import { parseChannelId } from "@slock/slack";
+import type { ChannelId } from "@slock/types";
 import { Icon } from "@slock/ui";
 import { createSignal, onSettled, Show } from "solid-js";
+import UnreadEdgeContent from "./UnreadEdgeTarget";
 import "./SidebarUnreadEdgeIndicator.css";
 
-const NO_EDGES = { above: false, aboveMention: false, below: false, belowMention: false };
+type Edge = { ids: ChannelId[]; mention: boolean };
+type Edges = { above?: Edge; below?: Edge };
 
 function unreadRows(container: HTMLElement): HTMLElement[] {
   return [...container.querySelectorAll<HTMLElement>(".sidebar-row.unread")];
@@ -12,47 +16,53 @@ function isMention(row: HTMLElement): boolean {
   return row.querySelector(".sidebar-badge") !== null;
 }
 
+function edgeOf(nearestFirst: HTMLElement[]): Edge | undefined {
+  if (!nearestFirst.length) return;
+  const ids = nearestFirst.flatMap((row) =>
+    row.dataset.channelId ? [parseChannelId(row.dataset.channelId)] : [],
+  );
+  return { ids, mention: nearestFirst.some(isMention) };
+}
+
+function EdgePill(props: { class: string; edge: Edge; onClick: () => void; up: boolean }) {
+  return (
+    <button
+      class={["sidebar-unread-edge", props.class, { mention: props.edge.mention }]}
+      onClick={props.onClick}
+      type="button"
+    >
+      <Icon name={props.up ? "caret-up-filled" : "caret-down-filled"} size={12} />
+      <UnreadEdgeContent ids={props.edge.ids} />
+    </button>
+  );
+}
+
 export default function SidebarUnreadEdgeIndicator(props: {
   containerRef: () => HTMLDivElement | undefined;
 }) {
-  const [edges, setEdges] = createSignal(NO_EDGES);
+  const [edges, setEdges] = createSignal<Edges>({});
+
+  function aboveAndBelow(container: HTMLElement) {
+    const bounds = container.getBoundingClientRect();
+    const rows = unreadRows(container);
+    return {
+      above: rows.filter((row) => row.getBoundingClientRect().bottom <= bounds.top),
+      below: rows.filter((row) => row.getBoundingClientRect().top >= bounds.bottom),
+    };
+  }
 
   function recompute() {
     const container = props.containerRef();
     if (!container) return;
-    const bounds = container.getBoundingClientRect();
-    let hasAbove = false;
-    let hasBelow = false;
-    let mentionAbove = false;
-    let mentionBelow = false;
-    for (const row of unreadRows(container)) {
-      const rect = row.getBoundingClientRect();
-      if (rect.bottom <= bounds.top) {
-        hasAbove = true;
-        if (isMention(row)) mentionAbove = true;
-      } else if (rect.top >= bounds.bottom) {
-        hasBelow = true;
-        if (isMention(row)) mentionBelow = true;
-      }
-    }
-    setEdges({
-      above: hasAbove,
-      aboveMention: mentionAbove,
-      below: hasBelow,
-      belowMention: mentionBelow,
-    });
+    const { above, below } = aboveAndBelow(container);
+    setEdges({ above: edgeOf(above.toReversed()), below: edgeOf(below) });
   }
 
   function scrollToward(direction: -1 | 1) {
     const container = props.containerRef();
     if (!container) return;
-    const bounds = container.getBoundingClientRect();
-    const rows = unreadRows(container);
-    const target =
-      direction === -1
-        ? rows.filter((row) => row.getBoundingClientRect().bottom <= bounds.top).at(-1)
-        : rows.find((row) => row.getBoundingClientRect().top >= bounds.bottom);
-    target?.scrollIntoView({ block: "center" });
+    const { above, below } = aboveAndBelow(container);
+    (direction === -1 ? above.at(-1) : below[0])?.scrollIntoView({ block: "center" });
   }
 
   let recomputeRaf = 0;
@@ -88,25 +98,24 @@ export default function SidebarUnreadEdgeIndicator(props: {
   return (
     <>
       <Show when={edges().above}>
-        <button
-          class={["sidebar-unread-edge sidebar-unread-edge-top", { mention: edges().aboveMention }]}
-          onClick={() => scrollToward(-1)}
-          type="button"
-        >
-          <Icon name="caret-up-filled" size={12} />
-        </button>
+        {(edge) => (
+          <EdgePill
+            class="sidebar-unread-edge-top"
+            edge={edge()}
+            onClick={() => scrollToward(-1)}
+            up
+          />
+        )}
       </Show>
       <Show when={edges().below}>
-        <button
-          class={[
-            "sidebar-unread-edge sidebar-unread-edge-bottom",
-            { mention: edges().belowMention },
-          ]}
-          onClick={() => scrollToward(1)}
-          type="button"
-        >
-          <Icon name="caret-down-filled" size={12} />
-        </button>
+        {(edge) => (
+          <EdgePill
+            class="sidebar-unread-edge-bottom"
+            edge={edge()}
+            onClick={() => scrollToward(1)}
+            up={false}
+          />
+        )}
       </Show>
     </>
   );

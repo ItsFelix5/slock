@@ -4,18 +4,31 @@ import { fakeSlackServer } from "../../../support/slackServer";
 
 const slack = fakeSlackServer("channel-members", setup);
 
-describe("people count", () => {
-  test("asks like the web client and returns only the humans", async () => {
-    slack.replies["users/counts"] = { counts: { everyone: 3, people: 2 }, ok: true };
-    const { json } = await slack.request("/api/channels/C1/people-count");
-    expect(json).toEqual({ people: 2 });
+describe("counts", () => {
+  test("asks like the web client and returns only the counts shown", async () => {
+    slack.replies["users/counts"] = {
+      counts: { apps: 1, everyone: 3, people: 2 },
+      ok: true,
+    };
+    const { json } = await slack.request("/api/channels/C1/counts");
+    expect(json).toEqual({ counts: { apps: 1, people: 2 } });
     expect(slack.sent("users/counts")).toMatchObject({ as_admin: "false", channel: "C1" });
   });
 
   test("an unreadable channel has no count", async () => {
     slack.replies["users/counts"] = { error: "channel_not_found", ok: false };
-    const { json } = await slack.request("/api/channels/C1/people-count");
+    const { json } = await slack.request("/api/channels/C1/counts");
     expect(json).toEqual({});
+  });
+});
+
+describe("members page", () => {
+  test("the people filter leaves bots and apps out", async () => {
+    slack.replies["users/list"] = { ok: true, results: [] };
+    await slack.request("/api/channels/C1/members?filter=people");
+    expect(slack.sent("users/list")).toMatchObject({
+      filter: "everyone AND NOT bots AND NOT apps",
+    });
   });
 });
 

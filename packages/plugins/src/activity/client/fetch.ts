@@ -1,3 +1,4 @@
+import { defineQuery } from "@slock/plugins/query/client/api";
 import { fetchCounts } from "@slock/plugins/slack/client/api";
 import { broadcastRangeOf, replyError } from "@slock/slack";
 import { apiGet, apiPost } from "@slock/slack/client";
@@ -38,7 +39,13 @@ export function parseFeedEntry(raw: RawActivityFeedEntry): FeedEntry | undefined
   return mapFeedEntry(raw, parseFloat(raw.feed_ts ?? "") * 1000);
 }
 
-export async function fetchActivityFeedEntries(
+const feedPages = defineQuery<string, ActivityFeedPage>({
+  load: (query, { signal }) => fetchFeedPage(query, signal),
+  name: "activityFeed",
+  revalidates: false,
+});
+
+export function fetchActivityFeedEntries(
   limit = 50,
   cursor?: string,
   types: string = ACTIVITY_FEED_TYPES_PARAM,
@@ -47,10 +54,14 @@ export async function fetchActivityFeedEntries(
   const query = new URLSearchParams({ limit: String(limit), types });
   if (cursor) query.set("cursor", cursor);
   if (unreadOnly) query.set("unreadOnly", "true");
+  return feedPages.refresh(query.toString());
+}
+
+async function fetchFeedPage(query: string, signal: AbortSignal): Promise<ActivityFeedPage> {
   const data = await apiGet<{
     items?: RawActivityFeedEntry[];
     response_metadata?: { next_cursor?: string };
-  }>(`/api/activity?${query}`);
+  }>(`/api/activity?${query}`, signal);
   if (!data.ok) throw replyError(data, "activity.feed failed");
   const entries = (data.items ?? [])
     .map(parseFeedEntry)
@@ -86,9 +97,9 @@ export function resolveActivityEntry(
     text: msg?.text || entry.text || "",
 
     threadTs:
-      entry.kind === "reaction"
-        ? (msg?.threadTs ?? ((msg?.replyCount ?? 0) > 0 ? msg?.ts : undefined) ?? entry.threadTs)
-        : entry.threadTs,
+      entry.threadTs ??
+      msg?.threadTs ??
+      (isReaction && (msg?.replyCount ?? 0) > 0 ? msg?.ts : undefined),
     userId,
   };
 }

@@ -25,9 +25,11 @@ const entry = (
   blocks: blocks(id),
   channelId: ch(channelId),
   clientMsgId: `cmid-${id}`,
+  files: [],
   id,
   lastUpdatedTs: stamp(lastUpdatedTs),
   threadTs: threadTs ? stamp(threadTs) : undefined,
+  unfurl: [],
 });
 
 let server: Awaited<ReturnType<typeof fakeDraftServer>>;
@@ -138,7 +140,6 @@ describe("remote events", () => {
     store.removeRemote("c");
     flush();
     expect(keys()).toEqual([]);
-    expect(store.channelHasDraft(ch("C1"))).toBe(false);
   });
 });
 
@@ -155,8 +156,7 @@ describe("channel views", () => {
       ["a", undefined],
       ["b", "9.9"],
     ]);
-    expect(store.channelHasDraft(ch("C1"))).toBe(true);
-    expect(store.channelHasDraft(ch("CX"))).toBe(false);
+    expect(store.draftsForChannel(ch("CX"))).toEqual([]);
   });
 
   test("draftsForChannel updates when a second draft joins a channel that already has one", () => {
@@ -190,7 +190,7 @@ describe("local writes", () => {
     flush();
     const call = server.calls.find((item) => item.method === "DELETE");
     expect(call?.path).toBe("/api/drafts/a");
-    expect(call?.body).toEqual({ lastUpdatedTs: "42" });
+    expect(call?.body).toEqual({ keepFiles: false, lastUpdatedTs: "42" });
     expect(store.drafts.C1).toBeUndefined();
   });
 

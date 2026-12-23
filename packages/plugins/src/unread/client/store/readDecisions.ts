@@ -27,6 +27,7 @@ export type ChannelSnapshot = {
   id: ChannelId;
   lastRead: number | undefined;
   latest: LatestMessage | undefined;
+  seen: Ts | undefined;
   unread: boolean;
   viewed: boolean;
 };
@@ -63,17 +64,22 @@ export function dividerStep(
 }
 
 export function channelReadPlan(
-  { hasDivider, hasNewer, lastRead, latest, unread, viewed }: ChannelSnapshot,
+  { hasDivider, hasNewer, lastRead, latest, seen, unread, viewed }: ChannelSnapshot,
   markedTs: Ts | undefined,
 ): ChannelReadPlan | undefined {
-  if (!(hasDivider && viewed) || hasNewer) return;
+  if (!hasDivider || hasNewer) return;
   if (!latest || latest.pending) return;
+  const upTo = viewed ? latest.ts : seen;
+  if (!upTo) return;
   if (markedTs && (lastRead ?? 0) < toMs(markedTs)) return;
-  if (markedTs === latest.ts) return { clear: unread };
-  const latestMs = toMs(latest.ts);
+  const reachedLatest = upTo === latest.ts;
+  if (markedTs === upTo) return reachedLatest ? { clear: unread } : undefined;
+  const upToMs = toMs(upTo);
+  const advances = upToMs > (lastRead ?? 0);
+  if (!(advances || reachedLatest)) return;
   return {
-    clear: true,
-    mark: { syncMs: latestMs > (lastRead ?? 0) ? latestMs : undefined, ts: latest.ts },
+    clear: reachedLatest,
+    mark: { syncMs: advances ? upToMs : undefined, ts: upTo },
   };
 }
 

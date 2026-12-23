@@ -21,6 +21,19 @@
   position: relative;
 }
 
+.later-reminder {
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.later-reminder-text {
+  font-size: var(--font-size-secondary);
+  overflow-wrap: anywhere;
+}
+
 .later-feedback {
   position: absolute;
   right: 12px;

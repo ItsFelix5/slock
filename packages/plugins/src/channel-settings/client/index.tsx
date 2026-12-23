@@ -12,7 +12,7 @@ const setup: Setup = (ctx) => {
   ctx.add(
     "realtime.handler",
     gatewayHandler(["channel_updated"], (event) => {
-      if (!event.updates.postingChanged) return;
+      if (!event.updates.permissions) return;
       for (const id of event.channels) postingPrefs.invalidate(parseChannelId(id));
     }),
   );

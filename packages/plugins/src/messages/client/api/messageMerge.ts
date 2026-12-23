@@ -1,5 +1,6 @@
 import { deepEqual } from "@slock/core";
 import type { Message, Ts } from "@slock/types";
+import { compareMessages } from "./messageOrder";
 
 const PENDING_ID_PREFIX = "pending-";
 
@@ -21,10 +22,7 @@ export function confirmsPending(pending: Message, confirmed: Message): boolean {
 export function dedupeMessages(messages: Message[]): Message[] {
   const byTimestamp = new Map<string, Message>();
   for (const message of messages) byTimestamp.set(message.ts, message);
-  return [...byTimestamp.values()]
-    .map((message) => ({ message, ts: parseFloat(message.ts || "0") }))
-    .sort((a, b) => a.ts - b.ts || (a.message.id < b.message.id ? -1 : 1))
-    .map(({ message }) => message);
+  return [...byTimestamp.values()].sort(compareMessages);
 }
 
 export function dropVanished(
@@ -35,9 +33,11 @@ export function dropVanished(
 ): Message[] {
   const returned = new Set(fresh.map((m) => m.ts));
   const missing = new Set(known.map((m) => m.ts).filter((ts) => !returned.has(ts) && covers(ts)));
-  return current.filter(
-    (m) => !missing.has(m.ts) || isPendingMessage(m) || m.deleted || m.isEphemeral,
-  );
+  return current.flatMap((m) => {
+    if (!missing.has(m.ts) || isPendingMessage(m) || m.isEphemeral) return m;
+    if (!m.deleted) return [];
+    return m.replyCount ? { ...m, replyCount: 0 } : m;
+  });
 }
 
 export function mergeMessages(existing: Message[], fresh: Message[]): Message[] {
@@ -51,7 +51,13 @@ export function mergeMessages(existing: Message[], fresh: Message[]): Message[] 
   const reconciledFresh = fresh.map((m) => {
     const prev = existingByTs.get(m.ts);
     if (!prev) return m;
-    if (m.deleted && !prev.deleted) return { ...prev, deleted: true };
+    if (m.deleted && !prev.deleted)
+      return {
+        ...prev,
+        deleted: true,
+        deletedReplies: m.deletedReplies ?? prev.deletedReplies,
+        replyCount: m.replyCount ?? prev.replyCount,
+      };
     const patched =
       m.isSubscribed === undefined && prev.isSubscribed !== undefined
         ? { ...m, isSubscribed: prev.isSubscribed }

@@ -59,8 +59,12 @@ function listText(list: Element, verbatim: boolean): string {
   const indent = "    ".repeat(Number(list.getAttribute("data-indent") ?? 0));
   return Array.from(list.children, (item, index) => {
     const marker = listMarker(item, index);
+    const padding = " ".repeat(marker.length);
+    // The editor wraps a copy that starts indented in items holding only the deeper list.
+    const wrapper = item.firstChild instanceof Element && item.firstChild.matches("ul, ol");
+    const prefix = wrapper ? padding : marker;
     const text = join(childPieces(item, verbatim));
-    return `${indent}${marker}${text.replaceAll("\n", `\n${indent}${" ".repeat(marker.length)}`)}`;
+    return `${indent}${prefix}${text.replaceAll("\n", `\n${indent}${padding}`)}`;
   }).join("\n");
 }
 
@@ -101,9 +105,10 @@ function pieceOf(node: Node, verbatim: boolean): Piece[] {
     const code = join(childPieces(node, true)).replace(TRAILING_NEWLINE_RE, "");
     return block(`\`\`\`\n${code}\n\`\`\``);
   }
-  if (node.matches("ul, ol")) return block(listText(node, verbatim));
-  // A selection spanning list items clones them without their list.
-  if (node.matches("li")) return block(`- ${join(childPieces(node, verbatim))}`);
+  if (node.matches("ul, ol")) {
+    const list = listText(node, verbatim);
+    return block(node.matches(".quote-bar") ? quoted(list) : list);
+  }
   if (node instanceof HTMLTableRowElement) return block(rowText(node, verbatim));
   if (node.matches(QUOTE_SELECTOR)) return block(quoted(join(childPieces(node, verbatim))));
   const heading = node.tagName.match(HEADING_TAG_RE)?.[1];

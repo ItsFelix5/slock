@@ -1,6 +1,6 @@
 {
   "id": "canvas",
-  "category": "Search and files",
+  "category": "Core",
   "name": "Canvas",
   "requires": ["emoji", "files", "message-links", "query", "realtime", "shell", "users"],
   "boot": true

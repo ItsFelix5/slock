@@ -142,13 +142,13 @@ export default function AppearanceTab() {
           <div class="settings-theme-actions flex-align-center">
             <IconButton
               icon={pasteResult() === "pasted" ? "check" : "arrow-down"}
-              label={pasteResult() === "failed" ? "Invalid theme" : "Paste theme"}
+              aria-label={pasteResult() === "failed" ? "Invalid theme" : "Paste theme"}
               onClick={pasteTheme}
               size="sm"
             />
             <IconButton
               icon={copiedKey() === "theme" ? "check" : "copy"}
-              label={copiedKey() === "theme" ? "Copied" : "Copy theme"}
+              aria-label={copiedKey() === "theme" ? "Copied" : "Copy theme"}
               onClick={copyTheme}
               size="sm"
             />

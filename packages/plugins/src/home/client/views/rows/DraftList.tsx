@@ -62,7 +62,7 @@ export default function DraftList(props: {
         )}
         renderItem={(entry) => (
           <>
-            <span class="suggestion-icon flex-center">
+            <span class={["suggestion-icon flex-center", { danger: entry.failed }]}>
               <Show
                 fallback={<Icon name={channelIconName(false)} size={12} />}
                 when={entry.threadTs}
@@ -71,7 +71,7 @@ export default function DraftList(props: {
               </Show>
             </span>
             <span class="suggestion-label truncate">
-              <EmojiText text={blockPreviewText(entry.blocks)} />
+              <EmojiText text={blockPreviewText(entry.blocks) || "Files"} />
             </span>
           </>
         )}

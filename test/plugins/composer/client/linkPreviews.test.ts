@@ -41,9 +41,16 @@ const requested = () => env.fetch.calls.map((call) => String(call.init?.body));
 
 function mount(...urls: string[]) {
   const [blocks, setBlocks] = createSignal(linked(...urls));
+  const [dismissed, setDismissed] = createSignal<ReadonlySet<string>>(new Set());
   const previews = createRoot((stop) => {
     dispose = stop;
-    return createLinkPreviews({ blocks, channelId: () => ch("C1"), enabled: () => true });
+    return createLinkPreviews({
+      blocks,
+      channelId: () => ch("C1"),
+      dismissed,
+      enabled: () => true,
+      onDismiss: (urls) => setDismissed((known) => new Set([...known, ...urls])),
+    });
   });
   return {
     previews,

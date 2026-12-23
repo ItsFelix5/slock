@@ -1,0 +1,7 @@
+.attachment-icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}

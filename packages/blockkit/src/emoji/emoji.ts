@@ -47,16 +47,14 @@ for (const { a: aliasOf, n: name } of rows) {
   if (aliasOf) canonicalByName.get(aliasOf)?.aliases.push(name);
 }
 
-function resolveStandardEmoji(name: string): string | undefined {
-  return STANDARD_EMOJI[name.toLowerCase()] ?? hexCodepointsToEmoji(name);
-}
-
 export function resolveEmojiGlyph(
   name: string,
   source: Pick<EmojiSource, "aliasTarget">,
 ): string | undefined {
   const alias = source.aliasTarget(name);
-  return resolveStandardEmoji(name) ?? (alias ? resolveStandardEmoji(alias) : undefined);
+  return (
+    STANDARD_EMOJI[name.toLowerCase()] ?? (alias ? STANDARD_EMOJI[alias.toLowerCase()] : undefined)
+  );
 }
 
 export const EMOJI_TOKEN_RE = /:([a-z0-9_+'-]+(?:::skin-tone-[2-6])?):/gi;

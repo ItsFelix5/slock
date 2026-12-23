@@ -1,0 +1,15 @@
+.channel-details-settings-warning {
+  gap: 10px;
+  padding: var(--space-sm) 10px;
+  margin-bottom: var(--space-md);
+  font-size: var(--font-size-meta);
+  color: var(--error-text);
+  background: var(--error-bg);
+  border-radius: var(--radius-control);
+}
+
+.channel-details-settings-error-code {
+  margin-top: 2px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}

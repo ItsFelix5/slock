@@ -180,7 +180,13 @@ describe("replies", () => {
   test("a reply posts into its thread and links the parent", async () => {
     const permalink = "https://x.slack.com/archives/C1/p1700000000000100";
     const reply = await mountComposer({
-      replyTo: { onCancel: () => {}, onJump: () => {}, onSent: () => {}, permalink },
+      replyTo: {
+        onCancel: () => {},
+        onJump: () => {},
+        onRestore: () => {},
+        onSent: () => {},
+        permalink,
+      },
       threadTs: parseTs("1700000000.000100"),
     });
     try {

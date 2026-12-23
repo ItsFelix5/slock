@@ -21,6 +21,10 @@
   opacity: 1;
 }
 
+.canvas-margin-count {
+  font-size: var(--font-size-meta);
+}
+
 .canvas-margin-thread .reaction-row {
   flex-wrap: nowrap;
   gap: var(--space-xs);
@@ -48,8 +52,7 @@
 }
 
 ::highlight(canvas-comment) {
-  text-decoration: underline 2px color-mix(in srgb, var(--warning) 70%, transparent);
-  background-color: color-mix(in srgb, var(--warning) 22%, transparent);
+  text-decoration: underline 2px var(--warning);
 }
 
 ::highlight(canvas-thread) {

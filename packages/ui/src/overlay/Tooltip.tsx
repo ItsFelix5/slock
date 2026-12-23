@@ -16,7 +16,7 @@ interface TooltipProps {
 function TooltipBubble(
   props: TooltipProps & {
     anchor: () => HTMLElement | undefined;
-    onScroll: () => void;
+    onAnchorLost: () => void;
   },
 ) {
   const content = children(() => props.content);
@@ -26,7 +26,7 @@ function TooltipBubble(
         align={props.align ?? "center"}
         anchor={props.anchor}
         class="tooltip-bubble"
-        onScroll={props.onScroll}
+        onAnchorLost={props.onAnchorLost}
         open
         placement={props.placement ?? "top"}
       >
@@ -55,7 +55,7 @@ export default function Tooltip(props: TooltipProps) {
     >
       {props.children}
       <Show when={open() && !props.disabled}>
-        <TooltipBubble {...props} anchor={() => anchorRef} onScroll={close} />
+        <TooltipBubble {...props} anchor={() => anchorRef} onAnchorLost={close} />
       </Show>
     </span>
   );

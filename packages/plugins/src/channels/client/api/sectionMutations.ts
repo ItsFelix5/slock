@@ -1,4 +1,4 @@
-import type { ChannelId, ChannelSection, UserPrefs } from "@slock/types";
+import type { ChannelId, ChannelSection, SectionSort, UserPrefs } from "@slock/types";
 
 export type ChannelPlacementOutcome = "failed" | "applied" | "applied-with-warning";
 
@@ -71,6 +71,21 @@ export function setSectionSidebarPreference(
   }
   channelSections[sectionId] = entry;
   return { ...prefs, sectionSidebar, channelSections };
+}
+
+export function setSectionSortPreference(
+  prefs: UserPrefs,
+  sectionId: string,
+  sort: SectionSort,
+): UserPrefs {
+  return {
+    ...prefs,
+    channelSections: {
+      ...prefs.channelSections,
+      [sectionId]: { ...prefs.channelSections[sectionId], sort },
+    },
+    sectionSort: { ...prefs.sectionSort, [sectionId]: sort },
+  };
 }
 
 export function setSectionCollapsedPreference(

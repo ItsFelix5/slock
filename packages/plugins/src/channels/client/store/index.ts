@@ -5,7 +5,7 @@ import { defineMutation, defineQuery } from "@slock/plugins/query/client/api";
 import { fetchChannelDetails } from "@slock/plugins/slack/client/api";
 import type { Overlay } from "@slock/resource";
 import type { Channel, ChannelId, UserId, UserPrefs } from "@slock/types";
-import { createMemo, createStore } from "solid-js";
+import { type Accessor, createMemo, createStore, runWithOwner } from "solid-js";
 import type { ChannelDecorator } from "../api";
 import { joinChannel, leaveChannel } from "../requests/channels";
 import { channelLookup, channelManagers, channelRosters } from "./queries";
@@ -47,7 +47,7 @@ export function createChannelsStore(deps: {
   });
   const channels = createMemo<Channel[]>(() =>
     [...baseChannelsById().values()]
-      .filter((c) => !c.canvasFileId)
+      .filter((c) => !(c.canvasFileId || leftChannels.has(c.id)))
       .map((c) => (channelPatches[c.id] ? { ...c, ...channelPatches[c.id] } : c)),
   );
   const canvasMemberIds = createMemo(
@@ -70,13 +70,30 @@ export function createChannelsStore(deps: {
   const decorated = (channel: Channel): Channel =>
     deps.decorators().reduce((current, decorate) => decorate(current), channel);
 
-  function channelById(id: ChannelId): Channel | undefined {
-    const base =
-      baseChannelsById().get(id) ??
-      (deps.bootstrap() ? channelLookup.peek(id) : channelLookup.read(id));
-    if (!base) return;
-    const patch = channelPatches[id];
+  const withPatch = (base: Channel): Channel => {
+    const patch = channelPatches[base.id];
     return decorated(patch ? { ...base, ...patch } : base);
+  };
+
+  const knownChannels = new Map<ChannelId, Accessor<Channel | undefined>>();
+  function knownChannel(id: ChannelId): Channel | undefined {
+    let memo = knownChannels.get(id);
+    if (!memo) {
+      const create = () =>
+        createMemo(() => {
+          const base = baseChannelsById().get(id);
+          return base ? withPatch(base) : undefined;
+        });
+      memo = runWithOwner(null, create) ?? create();
+      knownChannels.set(id, memo);
+    }
+    return memo();
+  }
+
+  function channelById(id: ChannelId): Channel | undefined {
+    if (baseChannelsById().has(id)) return knownChannel(id);
+    const base = deps.bootstrap() ? channelLookup.peek(id) : channelLookup.read(id);
+    return base ? withPatch(base) : undefined;
   }
 
   async function resolveChannel(id: ChannelId): Promise<Channel | undefined> {
@@ -124,7 +141,7 @@ export function createChannelsStore(deps: {
     });
 
   function isChannelMember(id: ChannelId): boolean {
-    return baseChannelsById().has(id) || canvasMemberIds().has(id);
+    return !leftChannels.has(id) && (baseChannelsById().has(id) || canvasMemberIds().has(id));
   }
 
   function channelRosterIds(channelId: ChannelId): Set<UserId> | undefined {
@@ -211,7 +228,6 @@ export function createChannelsStore(deps: {
     ensureChannelRoster,
     ensureChannelTopic,
     invalidateChannelRoster,
-    isChannelLeft: leftChannels.has,
     isChannelMember,
     isJoinPending: (channelId: ChannelId) => joining.pending(channelId),
     isLeavePending: (channelId: ChannelId) => leaving.pending(channelId),

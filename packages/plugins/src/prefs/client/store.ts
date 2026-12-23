@@ -1,3 +1,4 @@
+import { setClockSource } from "@slock/core";
 import { service } from "@slock/core/solid";
 import type { Overlay } from "@slock/resource";
 import type { UserPrefs } from "@slock/types";
@@ -16,6 +17,7 @@ export function createPrefsStore(deps: {
   overlayUserPrefs: (change: (current: UserPrefs) => UserPrefs) => Overlay;
   userPrefs: () => UserPrefs | undefined;
 }) {
+  setClockSource(() => deps.userPrefs()?.clock24 ?? true);
   return {
     ...createDndSnooze(),
     ...createNotificationPrefs(deps),

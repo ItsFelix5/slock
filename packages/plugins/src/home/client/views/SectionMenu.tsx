@@ -1,11 +1,17 @@
 import { service } from "@slock/core/solid";
+import type { SectionSort } from "@slock/types";
 import { IconButton, Menu, MenuItem } from "@slock/ui";
-import { Show } from "solid-js";
+import { For, Show } from "solid-js";
 import type { Category } from "./categories";
 import type { ChannelSections } from "./useChannelSections";
 import "./rows/SidebarSection.css";
 
 const dialogs = service("shell.dialogs");
+
+const SORT_MODES: { label: string; sort: SectionSort }[] = [
+  { label: "Sort by recent", sort: "recent" },
+  { label: "Sort A to Z", sort: "default" },
+];
 
 export default function SectionMenu(props: { cat: Category; sections: ChannelSections }) {
   const {
@@ -15,6 +21,7 @@ export default function SectionMenu(props: { cat: Category; sections: ChannelSec
     sectionMenuOpen,
     sectionStructurePending,
     setSectionMenuOpen,
+    setSectionSort,
     startRename,
   } = props.sections;
   const deleteSection = async () => {
@@ -52,6 +59,20 @@ export default function SectionMenu(props: { cat: Category; sections: ChannelSec
         </MenuItem>
       </Show>
       <Show when={props.cat.reorderable}>
+        <For each={SORT_MODES}>
+          {(mode) => (
+            <MenuItem
+              icon={props.cat.sort === mode.sort ? "check" : undefined}
+              iconSize={14}
+              onClick={() => {
+                setSectionMenuOpen(null);
+                void setSectionSort(props.cat.id, mode.sort);
+              }}
+            >
+              {mode.label}
+            </MenuItem>
+          )}
+        </For>
         <MenuItem
           disabled={sectionStructurePending() || !canMoveSection(props.cat.id, -1)}
           icon="arrow-up"

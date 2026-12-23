@@ -28,6 +28,7 @@ export async function listInstalledApps(
   creds: Credentials | null,
 ): Promise<SlackReply<{ apps: InstalledApp[] }>> {
   const apps = new Map<string, InstalledApp>();
+  const seen = new Set<string>();
   let cursor = "";
   do {
     const page = await callSlack<Page>(
@@ -38,6 +39,8 @@ export async function listInstalledApps(
     if (!page.ok) return page;
     for (const app of page.apps) apps.set(app.id, toInstalledApp(app));
     cursor = page.response_metadata?.next_cursor ?? "";
+    if (seen.has(cursor)) return { error: "repeated_cursor", ok: false };
+    seen.add(cursor);
   } while (cursor);
   return { apps: [...apps.values()], ok: true };
 }

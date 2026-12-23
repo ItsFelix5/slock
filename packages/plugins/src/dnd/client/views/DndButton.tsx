@@ -48,7 +48,7 @@ export default function DndButton() {
         class="sidebar-global-search-btn icon-shift"
         disabled={prefsStore.isDndPending()}
         icon={prefsStore.isDndActive() ? "moon-filled" : "moon"}
-        label={
+        aria-label={
           prefsStore.hasDndStatusError()
             ? "Retry Do Not Disturb status"
             : prefsStore.isDndActive()
@@ -68,7 +68,7 @@ export default function DndButton() {
         class="menu-panel dnd-duration-panel"
         onMouseEnter={hover.cancelClose}
         onMouseLeave={hover.scheduleClose}
-        onScroll={hover.close}
+        onAnchorLost={hover.close}
         open={hover.open()}
       >
         <For each={DURATIONS}>

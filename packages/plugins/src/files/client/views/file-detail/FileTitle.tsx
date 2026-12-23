@@ -1,5 +1,5 @@
 import { EmojiText } from "@slock/blockkit";
-import { mentionText } from "@slock/plugins/users/client/api";
+import { plainTitle } from "@slock/plugins/users/client/api";
 import type { SlackFile } from "@slock/types";
 import { IconButton } from "@slock/ui";
 import { createSignal, Show } from "solid-js";
@@ -41,13 +41,13 @@ export default function FileTitle(props: { editable: boolean; file: SlackFile })
       when={draft() === null}
     >
       <h2 class="file-detail-title truncate">
-        <EmojiText text={mentionText(current())} />
+        <EmojiText text={plainTitle(current())} />
       </h2>
       <Show when={props.editable}>
         <IconButton
           icon="edit"
           iconSize={14}
-          label="Rename"
+          aria-label="Rename"
           onClick={() => setDraft(current())}
           size="sm"
         />

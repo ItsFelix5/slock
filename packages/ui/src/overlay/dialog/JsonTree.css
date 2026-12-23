@@ -13,6 +13,7 @@
 }
 
 summary.json-tree-row {
+  position: relative;
   cursor: pointer;
 }
 
@@ -57,8 +58,9 @@ summary.json-tree-row {
 }
 
 .json-tree-row .icon-btn {
-  vertical-align: middle;
-  margin-block: -4px;
+  position: absolute;
+  inset-block-start: -2px;
+  inset-inline-end: 0;
   opacity: 0;
 }
 

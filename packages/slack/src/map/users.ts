@@ -51,6 +51,7 @@ export function mapUser(raw: RawUser): User {
   const realName = raw.profile?.real_name || raw.real_name;
   const name = raw.profile?.display_name || realName || raw.name;
   const customFields = mapCustomFields(raw.profile);
+  const isBot = !!raw.is_bot || raw.id === "USLACKBOT" || isSlack;
   const avatarUrl: string | undefined = isSlack
     ? SLACK_AVATAR_URL
     : raw.profile?.image_192 ||
@@ -64,10 +65,12 @@ export function mapUser(raw: RawUser): User {
     avatarUrl,
     botId: raw.profile?.bot_id || undefined,
     customFields,
+    deactivated: raw.deleted || undefined,
     email: raw.profile?.email || undefined,
     id: parseUserId(raw.id),
+    isExternal: raw.is_stranger || undefined,
 
-    isBot: !!raw.is_bot || raw.id === "USLACKBOT" || isSlack,
+    isBot,
     isWorkspaceAdmin: !!(raw.is_admin || raw.is_owner || raw.is_primary_owner),
     isWorkspaceOwner: !!(raw.is_owner || raw.is_primary_owner),
     name: name ?? "",
@@ -79,8 +82,10 @@ export function mapUser(raw: RawUser): User {
     startDate: mapStartDate(raw.profile),
     statusEmoji: raw.profile?.status_emoji || undefined,
     statusText: raw.profile?.status_text || undefined,
+    teamId: raw.profile?.team ?? raw.team_id,
     title: raw.profile?.title || undefined,
-    tz: raw.tz,
-    tzLabel: raw.tz_label || tzLabelFromOffset(raw.tz_offset),
+    tz: isBot ? undefined : raw.tz,
+    tzLabel: isBot ? undefined : raw.tz_label || tzLabelFromOffset(raw.tz_offset),
+    username: isBot ? undefined : raw.name || undefined,
   };
 }

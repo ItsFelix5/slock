@@ -15,7 +15,6 @@ describe("buildCategories properties", () => {
       channels: channelIds.map((id) => channel(id, { lastActivity: int(random, 0, 5) })),
       dms: dmIds,
       hasDms: random() < 0.5,
-      left: subset(),
       muted: subset(),
       open: subset(),
       sections: [
@@ -41,13 +40,6 @@ describe("buildCategories properties", () => {
       const shown = result.flatMap((c) => [...ids(c.channels), ...c.dmIds]);
       expect(new Set(shown).size).toBe(shown.length);
       expect(new Set(result.map((c) => c.id)).size).toBe(result.length);
-    });
-  });
-
-  test("left channels never show", () => {
-    forAll(randomWorld, (world) => {
-      const shown = build(world).flatMap((c) => ids(c.channels));
-      for (const id of world.left ?? []) expect(shown).not.toContain(id);
     });
   });
 

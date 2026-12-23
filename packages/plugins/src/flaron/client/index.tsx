@@ -1,18 +1,26 @@
 import type { Setup } from "@slock/core";
 import { service } from "@slock/core/solid";
-import { IconButton } from "@slock/ui";
+import { IconButton, type IconName } from "@slock/ui";
 import { createSignal } from "solid-js";
 import { reportChannelNamesToFlaron } from "./report";
+
+type ReportState = "idle" | "sending" | "sent" | "failed";
+
+const STATE_ICONS: Record<ReportState, IconName> = {
+  failed: "warning",
+  idle: "cloud-upload",
+  sending: "cloud-upload",
+  sent: "check",
+};
 
 const setup: Setup = (ctx) => {
   const channels = service("channels");
 
   function ReportRow() {
-    const [reporting, setReporting] = createSignal(false);
-    const [reported, setReported] = createSignal(false);
+    const [state, setState] = createSignal<ReportState>("idle");
 
     async function report() {
-      setReporting(true);
+      setState("sending");
       try {
         await reportChannelNamesToFlaron(
           channels
@@ -20,9 +28,9 @@ const setup: Setup = (ctx) => {
             .filter((channel) => channel.private)
             .map((channel) => channel.name),
         );
-        setReported(true);
-      } finally {
-        setReporting(false);
+        setState("sent");
+      } catch {
+        setState("failed");
       }
     }
 
@@ -30,12 +38,12 @@ const setup: Setup = (ctx) => {
       <div class="settings-row flex-between">
         <div class="settings-row-label">Send private channels to Flaron</div>
         <IconButton
-          disabled={reporting()}
-          icon="cloud-upload"
-          label={
-            reporting()
+          disabled={state() === "sending"}
+          icon={STATE_ICONS[state()]}
+          aria-label={
+            state() === "sending"
               ? "Sending…"
-              : reported()
+              : state() === "sent"
                 ? "Sent to Flaron"
                 : "Send private channel names to Flaron"
           }

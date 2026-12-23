@@ -1,19 +1,36 @@
 .bk-alert {
-  padding: 9px 10px;
+  --bk-alert-color: var(--text-secondary);
+  --bk-alert-bg: var(--hover-bg);
+  display: flex;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
   font-size: var(--font-size-secondary);
-  background: var(--hover-bg);
-  border-left: 3px solid var(--block-kit-button-primary);
-  border-radius: 5px;
+  background: var(--bk-alert-bg);
+  border-radius: var(--radius-md);
+}
+
+.bk-alert-icon {
+  flex-shrink: 0;
+  margin-top: calc((1lh - 16px) / 2);
+  color: var(--bk-alert-color);
+}
+
+.bk-alert--info {
+  --bk-alert-color: var(--accent);
+  --bk-alert-bg: var(--accent-subtle);
 }
 
 .bk-alert--warning {
-  border-left-color: var(--warning);
+  --bk-alert-color: var(--warning);
+  --bk-alert-bg: var(--warning-subtle);
 }
 
 .bk-alert--error {
-  border-left-color: var(--block-kit-button-danger);
+  --bk-alert-color: var(--error-text);
+  --bk-alert-bg: var(--error-bg);
 }
 
 .bk-alert--success {
-  border-left-color: var(--block-kit-button-primary);
+  --bk-alert-color: var(--presence-active);
+  --bk-alert-bg: rgb(from var(--presence-active) r g b / 12%);
 }

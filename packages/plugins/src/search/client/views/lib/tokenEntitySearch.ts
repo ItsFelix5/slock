@@ -2,9 +2,9 @@ import { createTypeahead } from "@slock/plugins/query/client/api";
 import { channelMatches } from "@slock/plugins/slack/client/api";
 import { userMatches } from "@slock/plugins/users/client/api";
 import { createEffect } from "solid-js";
+import { PEOPLE_MODIFIERS } from "../../searchQuery";
 import { partialToken } from "./queryToken";
 
-const PEOPLE_MODIFIERS = new Set(["creator", "from", "with"]);
 const SEARCH_DELAY_MS = 150;
 
 export function mergeById<T extends { id: string }>(local: T[], remote: T[]): T[] {
@@ -20,10 +20,12 @@ export function createTokenEntitySearch(deps: { text: () => string; cursor: () =
   createEffect(
     () => partialToken(deps.text(), deps.cursor()),
     (token) => {
+      const bare = token?.modifier === "" ? token.sigil : "";
       const inPerson = token?.modifier === "in" && token.sigil === "@";
-      const people = !!token && (inPerson || PEOPLE_MODIFIERS.has(token.modifier));
+      const people = inPerson || bare === "@" || PEOPLE_MODIFIERS.has(token?.modifier ?? "");
+      const places = bare === "#" || (token?.modifier === "in" && !inPerson);
       users.set(token && people ? token.term : "");
-      channels.set(token?.modifier === "in" && !inPerson ? token.term : "");
+      channels.set(token && places ? token.term : "");
     },
   );
 

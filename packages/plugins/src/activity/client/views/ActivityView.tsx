@@ -43,7 +43,7 @@ export default function ActivityView() {
   const tagRows = createMemo(() => {
     const tag = selectedTag();
     if (tag === "all") {
-      const isCovered = createPingCoverage(activityStore.activityItems);
+      const isCovered = createPingCoverage(activityStore.visibleActivityItems());
       return rows().filter((row) => !row.items.every(isCovered));
     }
     return rows().filter((row) => row.items.some((item) => item.kind === tag));

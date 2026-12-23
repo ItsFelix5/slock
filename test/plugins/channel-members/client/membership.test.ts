@@ -25,7 +25,7 @@ test("adding an app reloads the apps list", async () => {
   h.env.fetch.respond(/\/members$/, json({}));
   await h.members.addPerson({ ...person, isBot: true });
   await h.settle();
-  expect(h.loads).toEqual(["everyone", "apps", "apps"]);
+  expect(h.loads).toEqual(["people", "apps", "apps"]);
 });
 
 test("promoting and removing update the manager list without a reload", async () => {

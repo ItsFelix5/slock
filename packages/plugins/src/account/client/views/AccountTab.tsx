@@ -110,14 +110,16 @@ export default function AccountTab() {
                     <IconButton
                       disabled={!!switching()}
                       icon="arrow-right"
-                      label={switching() === account.id ? "Switching…" : "Switch to this account"}
+                      aria-label={
+                        switching() === account.id ? "Switching…" : "Switch to this account"
+                      }
                       onClick={() => handleSwitch(account.id)}
                       size="sm"
                     />
                     <IconButton
                       disabled={!!switching()}
                       icon="trash"
-                      label="Remove"
+                      aria-label="Remove"
                       onClick={() => handleRemove(account.id)}
                       size="sm"
                       tone="dim"

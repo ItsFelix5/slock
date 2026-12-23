@@ -1,30 +1,18 @@
-import type { CardBlock, CarouselBlock } from "@slock/types";
-import { ICON_NAMES, Icon, type IconName, isOneOf } from "@slock/ui";
+import type { BlockElement, CardBlock, CarouselBlock } from "@slock/types";
 import { For, Show } from "solid-js";
 import BkText from "../BkText";
 import type { BlockActionContext } from "../BlockKit";
 import ElementRenderer from "../elements/ElementRenderer";
 import ImageElement from "../elements/ImageElement";
+import { SlackIcon } from "./SlackIcon";
 import "./Card.css";
-
-const SLACK_ICON_NAME_MAP: Record<string, IconName> = {
-  clipboard: "copy",
-  compass: "explore",
-  cube: "blocks",
-  gear: "settings",
-  lightbulb: "emoji-objects",
-  upload: "file-upload",
-};
-
-function slackIconName(name: string): IconName {
-  if (SLACK_ICON_NAME_MAP[name]) return SLACK_ICON_NAME_MAP[name];
-  return isOneOf(name, ICON_NAMES) ? name : "help";
-}
 
 export function Card(props: { block: CardBlock; context?: BlockActionContext }) {
   return (
     <article class="bk-card">
-      <Show when={props.block.hero_image}>{(heroImage) => <ImageElement el={heroImage()} />}</Show>
+      <Show when={props.block.hero_image}>
+        {(heroImage) => <ImageElement el={heroImage()} hero />}
+      </Show>
       <div class="bk-card-content">
         <Show
           when={
@@ -40,7 +28,7 @@ export function Card(props: { block: CardBlock; context?: BlockActionContext }) 
             >
               {(slackIcon) => (
                 <span class="bk-card-slack-icon flex-center">
-                  <Icon name={slackIconName(slackIcon().name)} size={16} />
+                  <SlackIcon name={slackIcon().name} />
                 </span>
               )}
             </Show>
@@ -70,7 +58,7 @@ export function Card(props: { block: CardBlock; context?: BlockActionContext }) 
         </Show>
         <Show when={props.block.actions?.length}>
           <div class="bk-card-actions">
-            <For each={props.block.actions}>
+            <For each={orderedActions(props.block.actions)}>
               {(el) => (
                 <ElementRenderer blockId={props.block.block_id} context={props.context} el={el} />
               )}
@@ -82,10 +70,39 @@ export function Card(props: { block: CardBlock; context?: BlockActionContext }) 
   );
 }
 
+const MAX_CARD_ACTIONS = 3;
+const MAX_CAROUSEL_CARDS = 10;
+
+function actionRank(el: BlockElement) {
+  if (el.type !== "button") return 1;
+  if (el.style === "danger") return 0;
+  return el.style === "primary" ? 2 : 1;
+}
+
+function orderedActions(actions: BlockElement[] | undefined) {
+  return (actions ?? [])
+    .slice(0, MAX_CARD_ACTIONS)
+    .toSorted((a, b) => actionRank(a) - actionRank(b));
+}
+
+function scrollByCard(event: KeyboardEvent & { currentTarget: HTMLDivElement }) {
+  const direction = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+  if (!direction || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const { target } = event;
+  if (target instanceof HTMLElement && target.matches("input, textarea, select")) return;
+  const carousel = event.currentTarget;
+  const card = carousel.firstElementChild;
+  if (!card) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const gap = Number.parseFloat(getComputedStyle(carousel).columnGap) || 0;
+  carousel.scrollBy({ left: direction * (card.getBoundingClientRect().width + gap) });
+}
+
 export function Carousel(props: { block: CarouselBlock; context?: BlockActionContext }) {
   return (
-    <div class="bk-carousel">
-      <For each={props.block.elements}>
+    <div class="bk-carousel" onKeyDown={scrollByCard} tabindex={0}>
+      <For each={props.block.elements.slice(0, MAX_CAROUSEL_CARDS)}>
         {(card) => <Card block={card} context={props.context} />}
       </For>
     </div>

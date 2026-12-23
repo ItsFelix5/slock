@@ -30,6 +30,13 @@ describe("splitReplyLink on text", () => {
     expect(result.text).toBe("agreed");
   });
 
+  test("trailing newlines are trimmed from the reply text", () => {
+    expect(splitReplyLink({ text: `${PERMALINK} agreed\n\n` }).text).toBe("agreed");
+    expect(splitReplyLink({ text: `${encodeReplyLink(PERMALINK)}\nthanks!\n` }).text).toBe(
+      "thanks!",
+    );
+  });
+
   test("a permalink alone is just a link", () => {
     expect(splitReplyLink({ text: PERMALINK }).replyRef).toBeNull();
     expect(splitReplyLink({ text: `<${PERMALINK}|.>` }).replyRef).toBeNull();
@@ -106,6 +113,32 @@ describe("splitReplyLink on blocks", () => {
   test("blocks with only the link collapse to nothing", () => {
     const blocks = richText({
       elements: [{ text: INVISIBLE_LABEL, type: "link", url: PERMALINK }],
+      type: "rich_text_section",
+    });
+    expect(splitReplyLink({ blocks, text: "" }).blocks).toBeUndefined();
+  });
+
+  test("trailing newlines are trimmed from the reply text", () => {
+    const blocks = richText({
+      elements: [
+        { text: INVISIBLE_LABEL, type: "link", url: PERMALINK },
+        { text: " \nhi there\n\n", type: "text" },
+        { text: "\n", type: "text" },
+      ],
+      type: "rich_text_section",
+    });
+    const result = splitReplyLink({ blocks, text: "" });
+    expect(result.blocks).toEqual(
+      richText({ elements: [{ text: "hi there", type: "text" }], type: "rich_text_section" }),
+    );
+  });
+
+  test("a newline only tail leaves no reply body", () => {
+    const blocks = richText({
+      elements: [
+        { text: INVISIBLE_LABEL, type: "link", url: PERMALINK },
+        { text: "\n", type: "text" },
+      ],
       type: "rich_text_section",
     });
     expect(splitReplyLink({ blocks, text: "" }).blocks).toBeUndefined();

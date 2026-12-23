@@ -1,6 +1,6 @@
 {
   "id": "keybinds",
-  "category": "Looks and layout",
+  "category": "Core",
   "name": "Keybinds",
   "requires": ["settings", "shell"]
 }

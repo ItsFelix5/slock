@@ -190,3 +190,24 @@
 .format-bubble-link {
   width: 200px;
 }
+
+.ql-editor summary {
+  display: block;
+  padding-bottom: var(--space-xs);
+  font-weight: 700;
+  border-bottom: 1px solid var(--border);
+}
+
+.ql-editor column-break {
+  display: block;
+  height: 0;
+  margin: var(--space-xs) 0;
+  border-top: 1px dashed var(--border-strong);
+}
+
+.ql-editor .ql-link-button {
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--composer-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}

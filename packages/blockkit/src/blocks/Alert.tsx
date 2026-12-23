@@ -1,19 +1,22 @@
 import type { AlertBlock } from "@slock/types";
-import { Show } from "solid-js";
+import { Icon, type IconName } from "@slock/ui";
 import BkText from "../BkText";
 import "./Alert.css";
 
+const LEVEL_ICON: Record<NonNullable<AlertBlock["level"]>, IconName> = {
+  default: "info-filled",
+  error: "close-circle-filled",
+  info: "info-filled",
+  success: "check-circle-filled",
+  warning: "warning-filled",
+};
+
 export default function Alert(props: { block: AlertBlock }) {
+  const level = () => props.block.level ?? "default";
   return (
-    <section class={`bk-alert flex-col gap-xs bk-alert--${props.block.level ?? "default"}`}>
-      <Show when={props.block.title}>
-        <strong>
-          <BkText text={props.block.title} />
-        </strong>
-      </Show>
-      <Show when={props.block.text}>
-        <BkText text={props.block.text} />
-      </Show>
+    <section class={`bk-alert bk-alert--${level()}`}>
+      <Icon class="bk-alert-icon" name={LEVEL_ICON[level()]} size={16} />
+      <BkText text={props.block.text} />
     </section>
   );
 }

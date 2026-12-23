@@ -1,14 +1,15 @@
 import { EmojiText } from "@slock/blockkit";
-import { assertNever, formatShortWhenFromMs } from "@slock/core";
+import { assertNever, formatDayTime, formatShortWhenFromMs } from "@slock/core";
 import { service, usePoint } from "@slock/core/solid";
+import type { StoredDraft } from "@slock/plugins/drafts/client/api";
 import { blockPreviewText } from "@slock/slack/client";
-import type { DraftEntry } from "@slock/types";
 import {
   Icon,
   type ListDirection,
   listNavigationIndex,
   type ShortcutSpec,
   SuggestionList,
+  Tooltip,
   useClickOutside,
   useEscapeClose,
   useListShortcuts,
@@ -39,19 +40,23 @@ function relativeLabel(ts: string | undefined): string {
   return formatShortWhenFromMs(ms, now);
 }
 
+function fullLabel(ts: string | undefined) {
+  return ts ? formatDayTime(ts, env.now()) : "";
+}
+
 type Row =
-  | { kind: "entry"; entry: DraftEntry }
+  | { kind: "entry"; entry: StoredDraft }
   | { kind: "save-new" }
   | { kind: "action"; action: ComposerDraftAction };
 
 export default function DraftsMenu(props: {
   hasContent: boolean;
   onClose: () => void;
-  onDelete: (entry: DraftEntry) => Promise<void>;
+  onDelete: (entry: StoredDraft) => Promise<void>;
   onSaveAndStartNew: () => void;
   onSaveAs: (action: ComposerDraftAction, name: string) => void;
-  onSwitchTo: (entry: DraftEntry) => void;
-  stack: DraftEntry[];
+  onSwitchTo: (entry: StoredDraft) => void;
+  stack: StoredDraft[];
 }) {
   const actions = usePoint("composer.draftAction");
   const [naming, setNaming] = createSignal<ComposerDraftAction>();
@@ -107,7 +112,7 @@ export default function DraftsMenu(props: {
     const row = index === null ? undefined : rows()[index];
     return row?.kind === "entry" ? row.entry : undefined;
   };
-  const remove = async (entry: DraftEntry) => {
+  const remove = async (entry: StoredDraft) => {
     await props.onDelete(entry);
     if (rows().length === 0) props.onClose();
     else setActive((index) => (index === null ? null : Math.min(index, rows().length - 1)));
@@ -130,13 +135,15 @@ export default function DraftsMenu(props: {
       case "entry":
         return (
           <>
-            <span class="suggestion-icon flex-center">
+            <span class={["suggestion-icon flex-center", { danger: row.entry.failed }]}>
               <Icon name="stacked-cards" size={13} />
             </span>
             <span class="suggestion-label truncate">
-              <EmojiText text={blockPreviewText(row.entry.blocks)} />
+              <EmojiText text={blockPreviewText(row.entry.blocks) || "Files"} />
             </span>
-            <span class="suggestion-desc truncate">{relativeLabel(row.entry.lastUpdatedTs)}</span>
+            <Tooltip content={fullLabel(row.entry.lastUpdatedTs)}>
+              <span class="suggestion-desc truncate">{relativeLabel(row.entry.lastUpdatedTs)}</span>
+            </Tooltip>
           </>
         );
       case "save-new":

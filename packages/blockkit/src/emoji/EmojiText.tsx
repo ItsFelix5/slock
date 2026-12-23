@@ -1,10 +1,13 @@
 import { decodeTextEntities } from "@slock/slack";
+import { Tooltip } from "@slock/ui";
+import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, Match, Switch } from "solid-js";
 import { useEmojiFreeze } from "../context";
 import { EMOJI_TOKEN_RE, resolveEmojiGlyph } from "./emoji";
 import { useEmojiSource } from "./emojiSource";
 import "./EmojiText.css";
 import { defined } from "@slock/core";
+import EmojiPreview from "./EmojiPreview";
 import { STILL_EMOJI_SIZE } from "./stillEmoji";
 
 type Part = { type: "text"; value: string } | { type: "emoji"; name: string };
@@ -20,6 +23,18 @@ function splitParts(text: string): Part[] {
   }
   if (lastIndex < text.length) result.push({ type: "text", value: text.slice(lastIndex) });
   return result;
+}
+
+function EmojiAnchor(props: { children: JSX.Element; name: string; noPreview?: boolean }) {
+  return (
+    <Tooltip
+      class="emoji-anchor"
+      content={<EmojiPreview name={props.name} />}
+      disabled={props.noPreview}
+    >
+      {props.children}
+    </Tooltip>
+  );
 }
 
 function StillEmojiImg(props: { name: string; url: string; onError?: () => void }) {
@@ -50,21 +65,22 @@ function StillEmojiImg(props: { name: string; url: string; onError?: () => void 
       height={STILL_EMOJI_SIZE}
       ref={canvas}
       role="img"
-      title={`:${props.name}:`}
       width={STILL_EMOJI_SIZE}
     />
   );
 }
 
-export function EmojiGlyph(props: { glyph: string; name: string }) {
+export function EmojiGlyph(props: { glyph: string; name: string; noPreview?: boolean }) {
   return (
-    <span class="emoji" data-emoji-name={props.name} title={`:${props.name}:`}>
-      {props.glyph}
-    </span>
+    <EmojiAnchor name={props.name} noPreview={props.noPreview}>
+      <span class="emoji" data-emoji-name={props.name}>
+        {props.glyph}
+      </span>
+    </EmojiAnchor>
   );
 }
 
-function EmojiPart(props: { name: string }) {
+function EmojiPart(props: { name: string; noPreview?: boolean }) {
   const freeze = useEmojiFreeze();
   const emoji = useEmojiSource();
   const [brokenUrl, setBrokenUrl] = createSignal<string | null>();
@@ -83,23 +99,26 @@ function EmojiPart(props: { name: string }) {
   return (
     <Switch fallback={<span class="emoji-missing">{`:${props.name}:`}</span>}>
       <Match when={url()}>
-        {(src) =>
-          freeze() ? (
-            <StillEmojiImg name={props.name} onError={onError} url={src()} />
-          ) : (
-            <img
-              alt={`:${props.name}:`}
-              class="emoji-img"
-              data-emoji-name={props.name}
-              decoding="async"
-              onError={onError}
-              src={src()}
-              title={`:${props.name}:`}
-            />
-          )
-        }
+        {(src) => (
+          <EmojiAnchor name={props.name} noPreview={props.noPreview}>
+            {freeze() ? (
+              <StillEmojiImg name={props.name} onError={onError} url={src()} />
+            ) : (
+              <img
+                alt={`:${props.name}:`}
+                class="emoji-img"
+                data-emoji-name={props.name}
+                decoding="async"
+                onError={onError}
+                src={src()}
+              />
+            )}
+          </EmojiAnchor>
+        )}
       </Match>
-      <Match when={unicode()}>{(glyph) => <EmojiGlyph glyph={glyph()} name={props.name} />}</Match>
+      <Match when={unicode()}>
+        {(glyph) => <EmojiGlyph glyph={glyph()} name={props.name} noPreview={props.noPreview} />}
+      </Match>
       <Match when={url() === undefined}>
         <span class="emoji-img emoji-placeholder" data-emoji-name={props.name} />
       </Match>
@@ -107,11 +126,18 @@ function EmojiPart(props: { name: string }) {
   );
 }
 
-export default function EmojiText(props: { text: string }) {
-  const parts = createMemo(() => splitParts(decodeTextEntities(props.text)));
+function TextPart(props: { noPreview?: boolean; part: Part }) {
+  return props.part.type === "text" ? (
+    props.part.value
+  ) : (
+    <EmojiPart name={props.part.name} noPreview={props.noPreview} />
+  );
+}
+
+export default function EmojiText(props: { noPreview?: boolean; text: string }) {
   return (
-    <For each={parts()}>
-      {(part) => (part.type === "text" ? part.value : <EmojiPart name={part.name} />)}
+    <For each={splitParts(decodeTextEntities(props.text))}>
+      {(part) => <TextPart noPreview={props.noPreview} part={part} />}
     </For>
   );
 }

@@ -57,6 +57,12 @@ export interface Outbox {
   sent: SentMessage[];
 }
 
+function attempt(outbox: Outbox): Promise<void> {
+  if (!outbox.failNext) return Promise.resolve();
+  outbox.failNext = false;
+  return Promise.reject(new Error("offline"));
+}
+
 function provide<K extends keyof Services>(id: K, service: Services[K]): PluginDef {
   return { id, setup: (ctx) => ctx.provide(id, service) };
 }
@@ -67,14 +73,10 @@ export function composerServices(outbox: Outbox): PluginDef[] {
     provide(
       "messages",
       partialService<Services["messages"]>({
-        sendFiles: () => Promise.resolve(),
-        sendMessage: (channelId, text, _unfurl, threadTs, blocks) => {
-          if (outbox.failNext) {
-            outbox.failNext = false;
-            return Promise.reject(new Error("offline"));
-          }
+        sendFiles: () => attempt(outbox),
+        sendMessage: async (channelId, text, _unfurl, threadTs, blocks) => {
+          await attempt(outbox);
           outbox.sent.push({ blocks, channelId, text, threadTs });
-          return Promise.resolve();
         },
       }),
     ),
@@ -138,8 +140,8 @@ export function composerServices(outbox: Outbox): PluginDef[] {
     },
     provide("templates", partialService<Services["templates"]>({ templates: sourceOf([]) })),
     provide("composer", {
+      cleanPastedLinks: () => true,
       pendingFiles: createPendingFilesStore(),
-      uploadOnAttach: () => false,
     }),
     { id: "emoji", setup: (ctx) => ctx.provide("emoji", createEmojiIndex(emojiSource)) },
     { id: "emoji-autoconvert", setup: (ctx) => ctx.add("composer.editor", emojiAutoconvert) },

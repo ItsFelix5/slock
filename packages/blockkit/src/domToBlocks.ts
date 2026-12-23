@@ -178,11 +178,16 @@ export function fragmentToBlocks(root: HTMLElement): Block[] {
         if (elements.length) pushSubBlock({ elements, type: "rich_text_preformatted" });
       } else if (child.matches("ul, ol")) {
         const items = Array.from(child.children, (li) => collectInline(li, {}, []));
+        const indent = Number(child.dataset.indent ?? 0);
+        const offset = child instanceof HTMLOListElement ? child.start - 1 : 0;
         pushSubBlock({
           elements: items.map((elements) => ({
             elements,
             type: "rich_text_section",
           })),
+          ...(indent ? { indent } : {}),
+          ...(offset ? { offset } : {}),
+          ...(child.matches(".quote-bar") ? { border: 1 } : {}),
           style: child.matches("ol") ? "ordered" : "bullet",
           type: "rich_text_list",
         });

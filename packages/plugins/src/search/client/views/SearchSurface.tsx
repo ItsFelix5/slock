@@ -1,7 +1,7 @@
 import { inside, scrollActiveListOption, useShortcut } from "@slock/ui";
 import { Show, untrack } from "solid-js";
 import { createSearchSession } from "../engine/session";
-import type { SearchInputs } from "../searchQuery";
+import { FILE_FILTERS, isFileScope, MESSAGE_FILTERS, type SearchInputs } from "../searchQuery";
 import FilterMenu from "./FilterMenu";
 import { openRow } from "./openRow";
 import ScopeBar from "./ScopeBar";
@@ -10,12 +10,13 @@ import SearchQueryInput, { type SearchQueryInputHandle } from "./SearchQueryInpu
 import "./Search.css";
 
 export default function SearchSurface(props: {
-  expand?: (inputs: SearchInputs) => void;
+  handle?: (handle: SearchQueryInputHandle) => void;
   initial: SearchInputs;
   jumpOnly?: boolean;
   onChange?: (inputs: SearchInputs) => void;
   onEscape?: () => void;
   onOpened?: () => void;
+  searchMessages?: (query: string) => void;
 }) {
   let input: SearchQueryInputHandle | undefined;
   let list: HTMLDivElement | undefined;
@@ -23,6 +24,8 @@ export default function SearchSurface(props: {
 
   const initial = untrack(() => props.initial);
   const jumpOnly = untrack(() => !!props.jumpOnly);
+  const messages = initial.scope === "messages";
+  const filters = jumpOnly ? [] : FILE_FILTERS;
   const session = createSearchSession({
     initial,
     jumpOnly,
@@ -30,6 +33,7 @@ export default function SearchSurface(props: {
     open: async (row, split) => {
       if (await openRow(row, split)) props.onOpened?.();
     },
+    searchMessages: (query) => props.searchMessages?.(query),
     writeInput: (query) => input?.setQuery(query),
   });
 
@@ -63,11 +67,11 @@ export default function SearchSurface(props: {
   useShortcut({
     allowInInputs: true,
     combo: { key: "g", mod: true },
-    enabled: () => !!props.expand,
+    enabled: () => !!props.searchMessages && !jumpOnly,
     group: "App",
-    handler: () => props.expand?.(session.typed()),
+    handler: () => props.searchMessages?.(session.typed().query),
     id: "search.expand",
-    label: "Open search in full view",
+    label: "Search messages for this",
     scope: "general",
     target,
   });
@@ -78,6 +82,7 @@ export default function SearchSurface(props: {
         <SearchQueryInput
           handle={(handle) => {
             input = handle;
+            props.handle?.(handle);
           }}
           initial={initial.query}
           list={{
@@ -87,17 +92,20 @@ export default function SearchSurface(props: {
               scrollActiveListOption(() => list);
             },
           }}
+          modifiers={messages ? MESSAGE_FILTERS : filters}
           onEscape={props.onEscape}
           onQuery={session.setQuery}
           onRemove={session.removeActiveHistory}
           onSubmit={session.submit}
-          placeholder="Search Slack"
+          placeholder={messages ? "Search messages" : "Jump to channels, people, files"}
+          suggestSigils={messages}
+          suggestWords={messages || isFileScope(session.typed().scope)}
         />
-        <Show when={!jumpOnly}>
+        <Show when={messages}>
           <FilterMenu input={() => input} session={session} />
         </Show>
       </div>
-      <Show when={!jumpOnly}>
+      <Show when={!(messages || jumpOnly)}>
         <ScopeBar session={session} target={target} />
       </Show>
       <SearchList

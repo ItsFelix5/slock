@@ -4,11 +4,11 @@
   position: relative;
   flex: 1;
   min-width: 0;
-  max-width: 700px;
+  max-width: calc(800px + var(--canvas-gutter) + var(--space-2xl));
   margin: 0 auto;
-  padding: 0 var(--canvas-gutter) 20vh var(--space-2xl);
-  font-size: var(--font-size-secondary);
-  line-height: 1.5;
+  padding: calc(var(--space-3xl) * 3) var(--canvas-gutter) 20vh var(--space-2xl);
+  font-size: var(--font-size-body);
+  line-height: 22px;
   color: var(--text-primary);
 }
 
@@ -29,12 +29,12 @@
   box-sizing: border-box;
   width: 100%;
   padding: 0;
-  margin: 20px 0 0.5em;
+  margin: 0 0 20px;
   overflow: hidden;
   font: inherit;
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.3;
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 34px;
   color: inherit;
   resize: none;
   background: none;
@@ -54,11 +54,10 @@
 
 .canvas-editor .ql-editor {
   min-height: 12em;
-  line-height: 1.5;
 }
 
 .canvas-editor .ql-editor p {
-  margin: 0.4em 0;
+  margin: var(--space-xs) 0;
 }
 
 .canvas-editor .ql-editor h1,
@@ -67,32 +66,36 @@
 .canvas-editor .ql-editor h4,
 .canvas-editor .ql-editor h5,
 .canvas-editor .ql-editor h6 {
-  margin: 1em 0 0.4em;
-  font-weight: 700;
-  line-height: 1.3;
+  margin: 20px 0 2px;
+  font-size: var(--font-size-body);
+  font-weight: 900;
+  line-height: 22px;
 }
 
 .canvas-editor .ql-editor h1 {
-  font-size: 21px;
+  margin: 28px 0 6px;
+  font-size: 22px;
+  line-height: 30px;
 }
 
 .canvas-editor .ql-editor h2 {
+  margin: 24px 0 2px;
   font-size: 18px;
+  line-height: 27px;
 }
 
-.canvas-editor .ql-editor h3,
-.canvas-editor .ql-editor h4 {
-  font-size: var(--font-size-heading-xs);
-}
-
-.canvas-editor .ql-editor h5,
-.canvas-editor .ql-editor h6 {
-  font-size: var(--font-size-secondary);
-}
-
-.canvas-editor .ql-editor ol,
 .canvas-editor .ql-editor blockquote {
   margin: 0;
+}
+
+.canvas-editor .ql-editor code {
+  padding: 2px 3px 1px;
+  color: var(--warning);
+  background: none;
+  border-color: var(--border-strong);
+  font-size: 12px;
+  line-height: 22px;
+  border-radius: 3px;
 }
 
 .canvas-editor .ql-editor a {
@@ -108,7 +111,7 @@
 }
 
 .canvas-editor .ql-editor hr {
-  margin: 0.9em 0;
+  margin: 17px 0;
 }
 
 .canvas-editor .ql-editor .canvas-softbreak > [contenteditable="false"]::after {
@@ -118,7 +121,7 @@
 
 .canvas-editor .ql-editor .canvas-readonly-block {
   position: relative;
-  margin: 0.6em 0;
+  margin: 20px 0;
   cursor: default;
   user-select: none;
   border-radius: var(--radius-sm);
@@ -135,9 +138,13 @@
 }
 
 .canvas-editor .ql-editor .ql-code-block-container {
-  margin: 0.6em 0;
-  background: var(--hover-bg);
-  border-color: var(--border);
+  padding: var(--space-sm);
+  margin: 20px 0;
+  font-size: 12px;
+  line-height: 20px;
+  background: none;
+  border-color: var(--border-strong);
+  border-radius: var(--radius-sm);
 }
 
 .ql-editor .canvas-control {

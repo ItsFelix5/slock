@@ -49,6 +49,19 @@ describe("bootstrap seeding", () => {
     expect(store.isChannelUnread(ch("C1"))).toBe(true);
   });
 
+  test("ignores a stale persisted bootstrap and seeds from the refetch", () => {
+    const { setBootstrap, setFresh, store } = mount(() => harness());
+    setFresh(false);
+    setBootstrap({ channels: [channel("C1", true)], directMessages: [], lastReadByChannel: {} });
+    flushSolid();
+    expect(store.isChannelUnread(ch("C1"))).toBe(false);
+    setBootstrap({ channels: [channel("C1")], directMessages: [], lastReadByChannel: {} });
+    setFresh(true);
+    flushSolid();
+    expect(store.isChannelUnread(ch("C1"))).toBe(false);
+    expect(store.lastReadFor(ch("C1"))).toBeUndefined();
+  });
+
   test("waits for counts before seeding", () => {
     const { setBootstrap, store } = mount(() => harness());
     setBootstrap({
@@ -176,6 +189,18 @@ describe("window activity", () => {
     unmountAll();
     flushSolid();
     expect(store.isViewed(ch("C2"))).toBe(false);
+  });
+
+  test("a seen channel only reads on view while the setting is on", () => {
+    browser.setFocused(true);
+    const [markOnView, setMarkOnView] = createSignal(true);
+    const { store } = mount(() => harness(undefined, markOnView));
+    store.setBottomSeen(ch("C1"), true);
+    flushSolid();
+    expect(store.readsOnView(ch("C1"))).toBe(true);
+    setMarkOnView(false);
+    flushSolid();
+    expect(store.readsOnView(ch("C1"))).toBe(false);
   });
 
   test("every listener is removed on dispose", () => {

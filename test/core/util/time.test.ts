@@ -1,10 +1,13 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import {
+  clockOptions,
   formatDay,
   formatDayFromMs,
+  formatDayTime,
   formatShortWhenFromMs,
   formatTime,
   formatTimeFromMs,
+  setClockSource,
 } from "../../../packages/core/src/util/time";
 import { forAll, int } from "../../support/core";
 
@@ -141,5 +144,48 @@ describe("formatDay", () => {
     const now = noon(2024, 2, 15);
     expect(formatDay(`${localMs(2024, 2, 15) / 1000}.000200`, now)).toBe("Today");
     expect(formatDay(`${localMs(2024, 2, 14) / 1000}.000200`, now)).toBe("Yesterday");
+  });
+});
+
+describe("clock source", () => {
+  afterEach(() => setClockSource(() => true));
+
+  test("24 hour clock pads hours and shows seconds on request", () => {
+    expect(formatTimeFromMs(localMs(2024, 4, 3, 0, 5))).toBe("00:05");
+    expect(formatTimeFromMs(localMs(2024, 4, 3, 12, 5))).toBe("12:05");
+    expect(formatTimeFromMs(localMs(2024, 4, 3, 13, 5))).toBe("13:05");
+    expect(formatTimeFromMs(new Date(2024, 4, 3, 13, 5, 9).getTime(), true)).toBe("13:05:09");
+  });
+
+  test("12 hour clock counts midnight and noon as 12", () => {
+    setClockSource(() => false);
+    expect(formatTimeFromMs(localMs(2024, 4, 3, 0, 5))).toBe("12:05 AM");
+    expect(formatTimeFromMs(localMs(2024, 4, 3, 12, 5))).toBe("12:05 PM");
+    expect(formatTimeFromMs(localMs(2024, 4, 3, 13, 5))).toBe("1:05 PM");
+    expect(formatTimeFromMs(new Date(2024, 4, 3, 13, 5, 9).getTime(), true)).toBe("1:05:09 PM");
+  });
+
+  test("the source is read on every call", () => {
+    let twentyFour = true;
+    setClockSource(() => twentyFour);
+    const ms = localMs(2024, 4, 3, 13, 5);
+    expect(formatTimeFromMs(ms)).toBe("13:05");
+    twentyFour = false;
+    expect(formatTimeFromMs(ms)).toBe("1:05 PM");
+    expect(formatTime(`${ms / 1000}.000100`)).toBe("1:05 PM");
+  });
+
+  test("options follow the source", () => {
+    expect(clockOptions()).toEqual({ hour: "2-digit", hourCycle: "h23", minute: "2-digit" });
+    setClockSource(() => false);
+    expect(clockOptions()).toEqual({ hour: "numeric", hourCycle: "h12", minute: "2-digit" });
+  });
+
+  test("formatDayTime joins day and clock", () => {
+    const now = noon(2024, 2, 15);
+    const ts = `${localMs(2024, 2, 15, 13, 5) / 1000}.000100`;
+    expect(formatDayTime(ts, now)).toBe("Today at 13:05");
+    setClockSource(() => false);
+    expect(formatDayTime(ts, now)).toBe("Today at 1:05 PM");
   });
 });

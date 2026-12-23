@@ -19,6 +19,7 @@ export default function MessageRowAvatar(props: {
       fallback={
         <MessageAvatarButton
           color={props.user?.avatarColor}
+          deactivated={props.user?.deactivated}
           name={props.displayName}
           onClick={() => {}}
           src={props.avatarUrl}
@@ -32,6 +33,7 @@ export default function MessageRowAvatar(props: {
         <AuthorHoverCard userId={userId()}>
           <MessageAvatarButton
             color={props.user?.avatarColor}
+            deactivated={props.user?.deactivated}
             name={props.displayName}
             onClick={() => usersStore.openUserProfile(userId())}
             src={props.avatarUrl}

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import type { RawAttachment, RawFile } from "@slock/types";
+import type { Block, RawAttachment, RawFile } from "@slock/types";
 import { mapFileShare } from "../../../packages/plugins/src/files/client/requests";
 import { mapLink } from "../../../packages/plugins/src/files-panel/client/requests";
 import { mapAttachment, mapFile } from "../../../packages/slack/src/map/files";
@@ -41,6 +41,21 @@ describe("mapFile", () => {
       url_private: "https://x/y.gif",
     });
     expect(file.thumbUrl).toBe("https://x/y.gif");
+  });
+
+  test("shows a GIF through its animated thumbnail, not the still ones", () => {
+    const file = mapFile({
+      created: 1,
+      id: "F1",
+      mimetype: "image/gif",
+      original_h: 457,
+      original_w: 498,
+      thumb_480: "still.png",
+      thumb_480_gif: "moving.gif",
+      thumb_480_h: 440,
+      thumb_480_w: 480,
+    });
+    expect(file).toMatchObject({ height: 457, thumbUrl: "moving.gif", width: 498 });
   });
 
   test("derives the mimetype from the file extension", () => {
@@ -100,6 +115,18 @@ describe("mapFile", () => {
 });
 
 describe("mapAttachment", () => {
+  test("maps the wrapped message of a thread root unfurl", () => {
+    const attachment = mapAttachment({
+      channel_id: "D0BM98Z1R1U",
+      children: [{ channel_id: "C0CA2USBPEW", is_msg_unfurl: true, text: "inner", ts: "1.2" }],
+      is_msg_unfurl: true,
+      ts: "1.3",
+    });
+    expect(attachment.children).toMatchObject([
+      { channelId: "C0CA2USBPEW", isMessageUnfurl: true, text: "inner" },
+    ]);
+  });
+
   test("takes the player from video_html and falls back to the thumbnail", () => {
     const attachment = mapAttachment({
       thumb_height: 360,
@@ -144,6 +171,23 @@ describe("mapAttachment", () => {
       },
       500,
     );
+  });
+});
+
+describe("mapAttachment embeds and shared messages", () => {
+  const frame = (src: string) => `<iframe src="${src}"></iframe>`;
+
+  test("an audio embed keeps the height Slack reserves for it", () => {
+    const audio = { audio_html: frame("https://a.test/e"), audio_html_height: 80 };
+    expect(mapAttachment(audio)).toMatchObject({ embedHeight: 80, embedUrl: "https://a.test/e" });
+    const video = mapAttachment({ ...audio, video_html: frame("https://v.test/e") });
+    expect(video.embedUrl).toBe("https://v.test/e");
+    expect(video.embedHeight).toBeUndefined();
+  });
+
+  test("a shared message shows the original rich text", () => {
+    const blocks: Block[] = [{ type: "divider" }];
+    expect(mapAttachment({ message_blocks: [{ message: { blocks } }] }).blocks).toEqual(blocks);
   });
 });
 

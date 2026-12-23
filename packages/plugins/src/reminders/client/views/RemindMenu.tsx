@@ -1,6 +1,6 @@
 import { toLocalInputValue } from "@slock/core";
 import { service } from "@slock/core/solid";
-import type { ChannelId, Ts } from "@slock/types";
+import type { SavedTarget } from "@slock/plugins/later/client/api";
 import { Button, Menu, MenuItem } from "@slock/ui";
 import { createSignal, For, Show } from "solid-js";
 import { dateDueFromInput, nextHourInputValue, REMINDER_OPTIONS } from "../times";
@@ -12,19 +12,19 @@ const isFuture = (dateDue: number | null): dateDue is number =>
   dateDue !== null && dateDue > Math.floor(env.now() / 1000);
 
 export default function RemindMenu(props: {
-  channelId: ChannelId;
   close: () => void;
   onRemind?: () => void;
-  ts: Ts;
+  target: SavedTarget;
 }) {
   const [open, setOpen] = createSignal(false);
   const [customTime, setCustomTime] = createSignal(nextHourInputValue(new Date(env.now())));
   const customDateDue = () => dateDueFromInput(customTime());
+  const savedMessage = () => ("channelId" in props.target ? props.target : undefined);
 
   const remind = (dateDue: number) => {
     setOpen(false);
     props.close();
-    void later.setReminder(props.channelId, props.ts, dateDue);
+    void later.setReminder(props.target, dateDue);
     props.onRemind?.();
   };
   const remindAtCustomTime = (event: SubmitEvent) => {
@@ -66,16 +66,18 @@ export default function RemindMenu(props: {
           Set reminder
         </Button>
       </form>
-      <Show when={later.reminderDue(props.channelId, props.ts)}>
-        <MenuItem
-          onClick={() => {
-            setOpen(false);
-            props.close();
-            void later.clearReminder(props.channelId, props.ts);
-          }}
-        >
-          Clear reminder
-        </MenuItem>
+      <Show when={later.reminderDue(props.target) ? savedMessage() : undefined}>
+        {(target) => (
+          <MenuItem
+            onClick={() => {
+              setOpen(false);
+              props.close();
+              void later.clearReminder(target().channelId, target().ts);
+            }}
+          >
+            Clear reminder
+          </MenuItem>
+        )}
       </Show>
     </Menu>
   );

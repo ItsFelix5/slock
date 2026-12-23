@@ -87,6 +87,10 @@ button.activity-type-button.active {
   background: var(--accent);
 }
 
+button.activity-type-button.active:hover {
+  filter: brightness(1.1);
+}
+
 .activity-empty {
   gap: 9px;
   align-items: center;

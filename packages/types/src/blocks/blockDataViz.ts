@@ -4,6 +4,7 @@ import type { ButtonElement } from "./blockElements";
 interface TableCell {
   element?: ButtonElement;
   elements?: RichTextBlock["elements"];
+  fallback?: TableCell;
   text?: string;
   type: "action_cell" | "raw_text" | "raw_number" | "rich_text";
   value?: number;

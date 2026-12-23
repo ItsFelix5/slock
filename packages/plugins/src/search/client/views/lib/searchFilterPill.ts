@@ -16,7 +16,6 @@ class FilterPillBlot extends getEmbedBlot() {
     node.dataset.negated = String(value.negated);
     node.textContent = value.negated ? `-${value.label}` : value.label;
     node.dataset.copy = node.textContent;
-    node.contentEditable = "false";
     return node;
   }
 

@@ -1,41 +1,21 @@
-import { Slot } from "@slock/core/solid";
-import type { ChannelId, Message, Ts } from "@slock/types";
+import type { Ts } from "@slock/types";
 import { IconButton, Menu } from "@slock/ui";
-import MessageActionsMenuItems from "../../api/cards/MessageActionsMenuItems";
-import type { OpenThreadHandler } from "../../api/messageFocus";
+import type { MessageBarProps } from "../../api";
+import { BarActions, MenuActions } from "../../api/MessageActions";
 
-export default function MessageActionsBar(props: {
-  channelId: ChannelId;
-  msg: Message;
-  threadTs?: Ts;
-  onOpenThread?: OpenThreadHandler;
-  onReplyLink?: (msg: Message) => void;
-  onEditRequest: () => void;
-
-  rowFocused: () => boolean;
-  reactionPickerTs: () => Ts | null;
-  onToggleReactionPicker: (ts: Ts) => void;
-  moreMenuTs: () => Ts | null;
-  onToggleMoreMenu: (ts: Ts) => void;
-}) {
+export default function MessageActionsBar(
+  props: MessageBarProps & {
+    moreMenuTs: () => Ts | null;
+    onToggleMoreMenu: (ts: Ts) => void;
+  },
+) {
   const pickerOpen = () => props.reactionPickerTs() === props.msg.ts;
   const moreOpen = () => props.moreMenuTs() === props.msg.ts;
   const toggleMore = () => props.onToggleMoreMenu(props.msg.ts);
 
   return (
     <div class={["message-hover-actions", { "force-visible": pickerOpen() || moreOpen() }]}>
-      <Slot
-        channelId={props.channelId}
-        msg={props.msg}
-        onEditRequest={props.onEditRequest}
-        onOpenThread={props.onOpenThread}
-        onReplyLink={props.onReplyLink}
-        onToggleReactionPicker={props.onToggleReactionPicker}
-        point="messages.bar"
-        reactionPickerTs={props.reactionPickerTs}
-        rowFocused={props.rowFocused}
-        threadTs={props.threadTs}
-      />
+      <BarActions {...props} />
       <Menu
         align="end"
         class="message-hover-picker-wrap"
@@ -46,19 +26,13 @@ export default function MessageActionsBar(props: {
           <IconButton
             class="message-hover-btn icon-shift busy hover-hl"
             icon="ellipsis-vertical-filled"
-            label="More actions"
+            aria-label="More actions"
             onClick={toggleMore}
             tabindex={props.rowFocused() ? undefined : -1}
           />
         }
       >
-        <MessageActionsMenuItems
-          channelId={props.channelId}
-          msg={props.msg}
-          onClose={toggleMore}
-          onEditRequest={props.onEditRequest}
-          threadTs={props.threadTs}
-        />
+        <MenuActions {...props} close={toggleMore} />
       </Menu>
     </div>
   );

@@ -1,0 +1,29 @@
+.huddle-pane {
+  min-width: 0;
+  background: var(--main-bg);
+}
+
+.huddle-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.huddle-title-btn {
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-control);
+}
+
+.huddle-title-btn:hover {
+  background: var(--hover-bg);
+}
+
+.huddle-lobby-count {
+  margin: 0;
+}
+
+.huddle-lobby {
+  flex: 1;
+  gap: var(--space-lg);
+  align-items: center;
+  justify-content: center;
+}

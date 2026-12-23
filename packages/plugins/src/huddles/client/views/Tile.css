@@ -1,0 +1,53 @@
+.huddle-tile {
+  position: absolute;
+  container-type: size;
+  overflow: hidden;
+  background: var(--composer-bg);
+  border: 2px solid transparent;
+  border-radius: var(--radius-lg);
+}
+
+.huddle-tile.speaking {
+  border-color: var(--presence-active);
+}
+
+.huddle-tile:focus-visible {
+  --focus-offset: -2px;
+}
+
+.huddle-tile .avatar-large {
+  width: clamp(48px, 36cqmin, 160px);
+  height: clamp(48px, 36cqmin, 160px);
+  font-size: clamp(var(--font-size-heading-xs), 14cqmin, 56px);
+}
+
+.huddle-video {
+  object-fit: cover;
+}
+
+.huddle-video.contain {
+  object-fit: contain;
+}
+
+.huddle-video.mirrored {
+  transform: scaleX(-1);
+}
+
+.huddle-tile-name {
+  position: absolute;
+  bottom: var(--space-sm);
+  left: var(--space-sm);
+  max-width: calc(100% - var(--space-lg));
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--text-on-avatar);
+  background: var(--scrim-strong);
+  border-radius: var(--radius-control);
+}
+
+.huddle-tile-reaction {
+  position: absolute;
+  top: var(--space-sm);
+  right: var(--space-sm);
+  font-size: var(--font-size-display);
+  line-height: 1;
+}

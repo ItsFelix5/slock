@@ -1,8 +1,10 @@
 import { createSignal, untrack } from "solid-js";
+import { handleLink } from "../../linkClick";
 import Quill from "../quill";
 
 interface LinkEditState {
   anchorEl: HTMLElement;
+  button: boolean;
   index: number;
   length: number;
   text: string;
@@ -12,14 +14,16 @@ interface LinkEditState {
 function readLink(
   quill: Quill,
   node: HTMLElement,
-): { index: number; length: number; url: string } | undefined {
+): { button: boolean; index: number; length: number; url: string } | undefined {
   if (!node.isConnected) return;
   const blot = Quill.find(node, true);
   if (!(blot && "length" in blot)) return;
   const index = quill.getIndex(blot);
   const length = blot.length();
   const format = quill.getFormat(index, length);
-  return typeof format.link === "string" ? { index, length, url: format.link } : undefined;
+  return typeof format.link === "string"
+    ? { button: !!format.link_button, index, length, url: format.link }
+    : undefined;
 }
 
 // Links in nested editors also sit inside the outer one, which must leave them alone.
@@ -30,12 +34,18 @@ function ownLink(quill: Quill, target: EventTarget | Node | null) {
   return link?.closest(".ql-editor") === quill.root && link.getAttribute("href") ? link : undefined;
 }
 
-function openTab(link: HTMLAnchorElement) {
+function openTab(link: HTMLAnchorElement, event?: MouseEvent) {
+  if (handleLink(link, event)) return;
   window.open(link.href, "_blank", "noopener,noreferrer");
 }
 
 export function caretLink(quill: Quill) {
   return ownLink(quill, window.getSelection()?.focusNode ?? null);
+}
+
+export function toggleLinkButton(quill: Quill, node: HTMLElement) {
+  const link = readLink(quill, node);
+  if (link) quill.formatText(link.index, link.length, "link_button", !link.button, "user");
 }
 
 export function followLink(quill: Quill, link: HTMLAnchorElement) {
@@ -69,7 +79,7 @@ export function createLinkEditController(getQuill: () => Quill | undefined) {
       openFromNode(found.link);
     } else if (found.link.isContentEditable && window.getSelection()?.isCollapsed) {
       // Browsers do not follow links inside editable content.
-      openTab(found.link);
+      openTab(found.link, event);
     }
   };
 
@@ -77,7 +87,7 @@ export function createLinkEditController(getQuill: () => Quill | undefined) {
     const found = clicked(event);
     if (!found?.quill.isEnabled()) return;
     event.preventDefault();
-    openTab(found.link);
+    openTab(found.link, event);
   };
 
   const revalidate = () => {
@@ -89,9 +99,20 @@ export function createLinkEditController(getQuill: () => Quill | undefined) {
       close();
       return;
     }
-    if (link.index !== current.index || link.length !== current.length) {
+    if (
+      link.index !== current.index ||
+      link.length !== current.length ||
+      link.button !== current.button
+    ) {
       setState({ ...current, ...link });
     }
+  };
+
+  const toggleButton = () => {
+    const quill = getQuill();
+    const current = state();
+    if (!(quill && current)) return;
+    toggleLinkButton(quill, current.anchorEl);
   };
 
   const update = (url: string, text: string) => {
@@ -117,5 +138,5 @@ export function createLinkEditController(getQuill: () => Quill | undefined) {
     );
   };
 
-  return { close, handleClick, handleDoubleClick, revalidate, state, update };
+  return { close, handleClick, handleDoubleClick, revalidate, state, toggleButton, update };
 }

@@ -61,10 +61,16 @@ function press(target: Element, key: string, init: KeyboardEventInit = {}) {
 }
 
 describe("play, mute and fullscreen", () => {
-  test.each([" ", "k"])("%j toggles playback from the seek bar", (key) => {
+  test("space toggles playback from the seek bar", () => {
     const { log, seek } = mount();
-    press(seek, key);
+    press(seek, " ");
     expect(log).toEqual(["play"]);
+  });
+
+  test("k is left to channel navigation", () => {
+    const { log, seek } = mount();
+    press(seek, "k");
+    expect(log).toEqual([]);
   });
 
   test("space on a button is left to the button", () => {

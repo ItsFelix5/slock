@@ -62,7 +62,7 @@ export function createPinnedSlice(deps: { panes: Pick<Services["shell.panes"], "
   }
 
   const pinnedMessagesFor = (channelId: ChannelId) =>
-    pins.peek(channelId)?.filter((pin) => pin.message);
+    pins.peek(channelId)?.filter((pin) => pin.message || pin.file);
 
   function isPinnedMessagesLoading(channelId: ChannelId): boolean {
     const { refreshing, status } = pins.entry(channelId);

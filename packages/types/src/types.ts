@@ -15,9 +15,23 @@ export interface Reaction {
   users: UserId[];
 }
 
+export interface Huddle {
+  creatorId?: UserId;
+  ended: boolean;
+  endedAt?: number;
+  id: string;
+  participantIds: UserId[];
+  pastParticipantIds: UserId[];
+  ringingIds: UserId[];
+  startedAt?: number;
+  threadTs?: Ts;
+  topic: string;
+}
+
 export type MessageKind = "normal" | "system";
 
 export interface Message {
+  appId?: string;
   attachments?: Attachment[];
   blocks?: Block[];
   botIcon?: string;
@@ -28,10 +42,13 @@ export interface Message {
   canvasComment?: { resolved: boolean; threadId: string };
   day: string;
   deleted?: boolean;
+  deletedReplies?: Message[];
   edited?: boolean;
   editedTs?: Ts;
   editHistory?: string[];
   files?: SlackFile[];
+  grouped?: Message[];
+  huddle?: Huddle;
   id: string;
   pending?: boolean;
   pendingFiles?: PendingFile[];
@@ -43,7 +60,6 @@ export interface Message {
   isLocked?: boolean;
   isSubscribed?: boolean;
   kind: MessageKind;
-  lastReplyLabel?: string;
   latestReply?: Ts;
   metadata?: RawMessage["metadata"];
   reactions?: Reaction[];
@@ -57,9 +73,20 @@ export interface Message {
   threadRoot?: Message;
 
   threadTs?: Ts;
-  time: string;
   ts: Ts;
   userId: UserId | undefined;
+}
+
+export interface PostingRule {
+  type?: string;
+  userIds: UserId[];
+}
+
+export interface ChannelPosting {
+  post?: PostingRule;
+  readOnly?: boolean;
+  thread?: PostingRule;
+  threadOnly?: boolean;
 }
 
 export interface Channel {
@@ -70,6 +97,7 @@ export interface Channel {
   memberCount?: number;
   mentions?: number;
   name: string;
+  posting?: ChannelPosting;
   private: boolean;
   topic: string;
   unread: boolean;
@@ -119,6 +147,8 @@ export interface BrowsableChannel {
   topic: string;
 }
 
+export type SectionSort = "default" | "recent";
+
 export interface ChannelSection {
   channelIds: ChannelId[];
   id: string;
@@ -126,7 +156,7 @@ export interface ChannelSection {
 
   sidebar: "hid" | "active" | "all";
 
-  sort?: "recent";
+  sort?: SectionSort;
 
   type: string;
 }

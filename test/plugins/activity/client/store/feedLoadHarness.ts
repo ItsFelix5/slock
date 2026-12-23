@@ -56,6 +56,7 @@ export function harness(
       },
       fetchHistoryAround: async () => ({ messages: [] }),
       fetchMessagesByIds: async () => new Map<string, Message>(),
+      isArchivedLocally: () => false,
       items,
       onReactionPushed: (name) => reactionFlashes.push(name),
       ready,

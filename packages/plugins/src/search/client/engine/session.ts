@@ -3,10 +3,12 @@ import { type ListDirection, listNavigationIndex } from "@slock/ui";
 import { createEffect, createMemo, createSignal, untrack } from "solid-js";
 import {
   resolveRequest,
-  SCOPES,
+  type Scope,
   type SearchInputs,
   type SearchRequest,
   SORT_MODES,
+  SWITCHER_SCOPES,
+  withoutPrefix,
 } from "../searchQuery";
 import { composeResults } from "./composeResults";
 import { directoryReady } from "./localRows";
@@ -35,6 +37,7 @@ interface SearchSessionOptions {
   jumpOnly: boolean;
   onChange?: (inputs: SearchInputs) => void;
   open: (row: OpenableRow, split: boolean) => void;
+  searchMessages?: (query: string) => void;
   writeInput: (query: string) => void;
 }
 
@@ -42,8 +45,7 @@ const keyOf = ({ excludeBots, jumpOnly, myChannels, query, scope, sort }: Search
   JSON.stringify([scope, query, sort, excludeBots, myChannels, jumpOnly]);
 
 function defaultIndex(snapshot: Snapshot | undefined): number | null {
-  if (!snapshot?.rows.length || snapshot.scope === "messages") return null;
-  return snapshot.rows[0]?.kind === "messages" && snapshot.rows.length > 1 ? 1 : 0;
+  return snapshot?.rows.length && snapshot.scope !== "messages" ? 0 : null;
 }
 
 const stepped = <Value>(values: readonly Value[], current: Value, step: 1 | -1) =>
@@ -139,11 +141,11 @@ export function createSearchSession(options: SearchSessionOptions) {
     switch (row.kind) {
       case "history":
         options.writeInput(row.entry.text);
-        update({ scope: "messages" });
+        update({});
         return searchMessagesNow();
       case "messages":
-        void saveToHistory.run(resolve().query);
-        return update({ scope: "messages" });
+        void saveToHistory.run(row.query);
+        return options.searchMessages?.(row.query);
       case "more":
         return loadMore();
       case "retry":
@@ -161,6 +163,12 @@ export function createSearchSession(options: SearchSessionOptions) {
   function activate(index: number, split: boolean) {
     const row = rows()[index];
     if (row) activateRow(row, split);
+  }
+
+  function setScope(scope: Scope) {
+    const query = withoutPrefix(inputs.query);
+    if (query !== inputs.query) options.writeInput(query);
+    update({ query, scope });
   }
 
   createEffect(settled, (next) => {
@@ -193,8 +201,8 @@ export function createSearchSession(options: SearchSessionOptions) {
     activeIndex,
     busy: () => settled()?.key !== keyOf(typed()),
     cycleScope(step: 1 | -1) {
-      const scope = stepped(SCOPES, resolve().scope, step);
-      if (scope) update({ scope });
+      const scope = stepped<Scope>(SWITCHER_SCOPES, resolve().scope, step);
+      if (scope) setScope(scope);
     },
     cycleSort() {
       const sort = stepped(SORT_MODES, resolve().sort, 1);
@@ -205,7 +213,7 @@ export function createSearchSession(options: SearchSessionOptions) {
       if (shown()?.hasMore && !composition().paged?.moreFailed()) loadMore();
     },
     move(direction: ListDirection) {
-      const next = listNavigationIndex(direction, activeIndex(), rows().length);
+      const next = listNavigationIndex(direction, activeIndex(), rows().length, { wrap: true });
       if (next !== undefined) setChosen(next);
     },
     moreFailed: () => !!composition().paged?.moreFailed(),
@@ -221,6 +229,7 @@ export function createSearchSession(options: SearchSessionOptions) {
     setQuery(query: string) {
       if (query !== inputs.query) update({ query }, false);
     },
+    setScope,
     shown,
     submit(split: boolean) {
       const request = resolve();

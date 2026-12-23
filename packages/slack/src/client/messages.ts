@@ -1,9 +1,16 @@
-import { formatDay, formatTime } from "@slock/core";
+import { formatDay } from "@slock/core";
 import { service } from "@slock/core/services";
 import type { Message, MessageKind, RawMessage, RawReaction, Reaction } from "@slock/types";
 import { ifPresent, isTs, parseTs, parseUserId } from "../ids";
 import { mapAttachment, mapFile } from "../map/files";
-import { botIconOf, botTeamIdOf, isHiddenSubtype } from "../rawMessage";
+import { mapHuddle } from "../map/huddles";
+import {
+  botIconOf,
+  botTeamIdOf,
+  isBroadcastReply,
+  isHiddenSubtype,
+  relaySenderOf,
+} from "../rawMessage";
 import { blockPreviewText } from "./blockPreview";
 
 const env = service("env");
@@ -18,6 +25,7 @@ const SYSTEM_SUBTYPES = new Set([
   "channel_unarchive",
   "channel_convert_to_public",
   "channel_convert_to_private",
+  "channel_posting_permissions",
   "group_join",
   "group_leave",
   "group_topic",
@@ -25,6 +33,7 @@ const SYSTEM_SUBTYPES = new Set([
   "group_name",
   "group_archive",
   "group_unarchive",
+  "huddle_thread",
   "pinned_item",
   "unpinned_item",
 ]);
@@ -69,6 +78,7 @@ export function mapMessage(m: RawMessage): Message {
   const kind: MessageKind = subtype && SYSTEM_SUBTYPES.has(subtype) ? "system" : "normal";
   const text = m.text || blockPreviewText(m.blocks);
   return {
+    appId: m.app_id,
     attachments: Array.isArray(m.attachments) ? m.attachments.map(mapAttachment) : undefined,
     blocks: m.blocks,
 
@@ -82,19 +92,18 @@ export function mapMessage(m: RawMessage): Message {
       : undefined,
     day: formatDay(ts, env.now()),
     deleted: isHiddenSubtype(subtype) || m.deleted || undefined,
+    deletedReplies: m.deleted_replies?.map(mapMessage),
     edited: !!m.edited,
     editedTs: editedTsOf(m.edited),
     files: Array.isArray(m.files) ? m.files.map(mapFile) : undefined,
+    huddle: m.room && mapHuddle(m.room),
     id: ts,
-    isBroadcast: subtype === "thread_broadcast",
+    isBroadcast: isBroadcastReply(m),
     isEphemeral: !!m.is_ephemeral,
     isLocked: m.is_locked || undefined,
     isSubscribed: typeof m.subscribed === "boolean" ? m.subscribed : undefined,
     kind,
     latestReply: ifPresent(parseTs, m.latest_reply),
-    lastReplyLabel: m.latest_reply
-      ? `${formatDay(m.latest_reply, env.now())} at ${formatTime(m.latest_reply)}`
-      : undefined,
     metadata: m.metadata,
     reactions: m.reactions?.map(mapReaction),
     replyCount: m.reply_count,
@@ -105,8 +114,9 @@ export function mapMessage(m: RawMessage): Message {
     threadLastRead: ifPresent(parseTs, m.last_read),
     threadRoot: m.root ? mapMessage(m.root) : undefined,
     threadTs: m.thread_ts && m.thread_ts !== m.ts ? parseTs(m.thread_ts) : undefined,
-    time: formatTime(ts),
     ts,
-    userId: ifPresent(parseUserId, m.user ?? m.bot_id),
+    userId: isHiddenSubtype(subtype)
+      ? undefined
+      : ifPresent(parseUserId, relaySenderOf(m) ?? m.user ?? m.bot_id),
   };
 }

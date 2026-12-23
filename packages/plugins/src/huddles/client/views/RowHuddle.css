@@ -1,0 +1,5 @@
+.sidebar-row-huddle {
+  gap: var(--space-xs);
+  font-weight: 600;
+  color: var(--presence-active);
+}

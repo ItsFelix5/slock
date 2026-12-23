@@ -63,6 +63,7 @@ export interface ResourceCache<K, T> {
   set(key: K, data: T): void;
   state(key: K): EntryState<T>;
   subscribe(key: K, listener: StateListener<T>, options?: SubscribeOptions): Unsubscribe;
+  values(): T[];
 }
 
 export class ResourceCleared extends Error {

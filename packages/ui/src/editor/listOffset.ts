@@ -2,22 +2,27 @@ import type Keyboard from "quill/modules/keyboard";
 import type { Context } from "quill/modules/keyboard";
 import Quill, { Parchment, type Range } from "./quill";
 
-const COUNTER = "list-0";
 const LIST_PREFIX = /^\s*?(\d+\.|-|\*)$/;
 const CHECKLIST_PREFIX = /^\s*?(\d+\.|-|\*|\[ ?\]|\[x\])$/;
 
 class ListOffsetAttributor extends Parchment.StyleAttributor {
   override add(node: HTMLElement, value: string | number) {
-    return super.add(node, `${COUNTER} ${Number(value)}`);
+    node.style.setProperty(this.keyName, String(value));
+    return true;
+  }
+
+  override remove(node: HTMLElement) {
+    node.style.removeProperty(this.keyName);
+    if (!node.getAttribute("style")) node.removeAttribute("style");
   }
 
   override value(node: HTMLElement) {
-    return super.value(node).split(" ")[1] ?? "";
+    return node.style.getPropertyValue(this.keyName).trim();
   }
 }
 
 Quill.register(
-  new ListOffsetAttributor("listOffset", "counter-set", {
+  new ListOffsetAttributor("listOffset", "--list-offset", {
     scope: Parchment.Scope.BLOCK,
   }),
 );
@@ -31,7 +36,7 @@ function listValue(marker: string) {
 export const listAutofillBinding = (checklists: boolean, offsets: boolean) => ({
   key: " ",
   collapsed: true,
-  format: { "code-block": false, blockquote: false, table: false },
+  format: { "code-block": false, table: false },
   prefix: checklists ? CHECKLIST_PREFIX : LIST_PREFIX,
   handler(this: Keyboard, range: Range, context: Context) {
     const [, offset] = this.quill.getLine(range.index);
@@ -75,11 +80,17 @@ export const listIndentBindings = () => ({
 export function wireListOffsetCleanup(quill: Quill) {
   quill.on("text-change", (_delta, _old, source) => {
     if (source !== "user") return;
+    let previous: Record<string, unknown> = {};
     for (const line of quill.getLines()) {
       // Block embeds return undefined here, whatever the types say.
-      const { list, listOffset } = line.formats() ?? {};
-      if (listOffset && !list)
+      const formats = line.formats() ?? {};
+      const continuesList =
+        formats.list === previous.list &&
+        formats.indent === previous.indent &&
+        formats.blockquote === previous.blockquote;
+      if (formats.listOffset && (formats.list !== "ordered" || continuesList))
         quill.formatLine(quill.getIndex(line), 1, "listOffset", false, "api");
+      previous = formats;
     }
   });
 }

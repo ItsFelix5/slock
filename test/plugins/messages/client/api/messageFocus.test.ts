@@ -80,13 +80,34 @@ describe("focus stability", () => {
     expect(focus.focusedTs()).toBe(stamp("1.000"));
   });
 
-  test("losing the focused message moves focus to a message that still exists", async () => {
+  test("sending a message focuses it and keeps it focused once confirmed", async () => {
+    const { focus, setMessages } = await mountFocus(list("1.000", "2.000"));
+    focus.focusMessage(stamp("1.000"));
+    flush();
+    setMessages([...list("1.000", "2.000"), { ...message("3.000"), pending: true }]);
+    flush();
+    expect(focus.focusedTs()).toBe(stamp("3.000"));
+    setMessages(list("1.000", "2.000", "3.500"));
+    flush();
+    expect(focus.focusedTs()).toBe(stamp("3.500"));
+  });
+
+  test("losing the focused message moves focus to the message that took its place", async () => {
     const { focus, setMessages } = await mountFocus(list("1.000", "2.000", "3.000"));
     focus.focusMessage(stamp("1.000"));
     flush();
     setMessages(list("2.000", "3.000"));
     flush();
-    expect(focus.focusedTs()).toBe(stamp("3.000"));
+    expect(focus.focusedTs()).toBe(stamp("2.000"));
+  });
+
+  test("losing the last focused message moves focus to the previous one", async () => {
+    const { focus, setMessages } = await mountFocus(list("1.000", "2.000", "3.000"));
+    focus.focusMessage(stamp("3.000"));
+    flush();
+    setMessages(list("1.000", "2.000"));
+    flush();
+    expect(focus.focusedTs()).toBe(stamp("2.000"));
   });
 
   test("clearing the list clears focus", async () => {

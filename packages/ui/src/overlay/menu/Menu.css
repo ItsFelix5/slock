@@ -61,3 +61,18 @@
   margin-left: auto;
   color: var(--accent);
 }
+
+.menu-tiles {
+  display: grid;
+  grid-template-columns: repeat(var(--tile-columns), 1fr);
+  gap: var(--space-xs);
+  padding-bottom: var(--space-xs);
+  margin-bottom: var(--space-xs);
+  border-bottom: 1px solid var(--border);
+}
+
+.menu-tiles .menu-item {
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+}

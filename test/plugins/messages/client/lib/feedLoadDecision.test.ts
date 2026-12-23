@@ -13,8 +13,8 @@ function input(patch: Partial<FeedLoadInput>): FeedLoadInput {
     direction: undefined,
     lastLoad: undefined,
     metrics: short,
-    size: 3,
-    sizeAtLayoutLoad: undefined,
+    extent: "b",
+    extentAtLayoutLoad: undefined,
     ...patch,
   };
 }
@@ -26,9 +26,9 @@ describe("nextFeedLoad", () => {
     expect(nextFeedLoad(input({ direction: "older", metrics: tall }))).toBeUndefined();
   });
 
-  test("a layout check is skipped while the size is unchanged since the last layout load", () => {
-    expect(nextFeedLoad(input({ sizeAtLayoutLoad: 3 }))).toBeUndefined();
-    expect(nextFeedLoad(input({ sizeAtLayoutLoad: 2 }))).toBe("older");
+  test("a layout check is skipped while the extent is unchanged since the last layout load", () => {
+    expect(nextFeedLoad(input({ extentAtLayoutLoad: "b" }))).toBeUndefined();
+    expect(nextFeedLoad(input({ extentAtLayoutLoad: "a" }))).toBe("older");
   });
 
   test("a layout check never flips to the edge opposite the last load", () => {

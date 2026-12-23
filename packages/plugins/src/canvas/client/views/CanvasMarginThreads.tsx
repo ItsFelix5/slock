@@ -1,6 +1,6 @@
 import type { FileId } from "@slock/types";
 import { IconButton, paintHighlight } from "@slock/ui";
-import { createEffect, createSignal, For, onSettled } from "solid-js";
+import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
 import { isThreadAnnotation } from "../../protocol/api";
 import type { CanvasCommentsController } from "../lib/canvasComments";
 import CommentReactions from "./CommentReactions";
@@ -147,7 +147,7 @@ export default function CanvasMarginThreads(props: {
           >
             <IconButton
               icon="message"
-              label={
+              aria-label={
                 thread().replyCount === 0
                   ? "Open comment"
                   : `Open comment, ${thread().replyCount} ${thread().replyCount === 1 ? "reply" : "replies"}`
@@ -156,6 +156,9 @@ export default function CanvasMarginThreads(props: {
               size="sm"
               tone={thread().replyCount > 0 ? "accent" : "dim"}
             />
+            <Show when={thread().replyCount > 0}>
+              <span class="canvas-margin-count text-dim">{thread().replyCount}</span>
+            </Show>
             <CommentReactions
               canReact={props.canReact}
               comments={props.comments}

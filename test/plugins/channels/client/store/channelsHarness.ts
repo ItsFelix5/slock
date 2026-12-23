@@ -4,8 +4,10 @@ import type { Services } from "@slock/core/types";
 import type { Channel, ChannelId, UserPrefs } from "@slock/types";
 import { provideUi } from "@slock/ui";
 import { createEffect, createRoot, flush, getOwner, runWithOwner } from "solid-js";
+import type { ChannelDecorator } from "../../../../../packages/plugins/src/channels/client/api";
 import querySetup from "../../../../../packages/plugins/src/query/client/index";
 import { createFakeEnv, type FakeEnv, partialService } from "../../../../support/core";
+import { userPrefs } from "../../../../support/prefs";
 import { ch } from "../../../../support/slack";
 
 const WRITES = /\/api\/(channels|sections|preferences)\/.+/;
@@ -29,28 +31,7 @@ export const section = (id: string, channelIds: ChannelId[] = []): RawSection =>
   type: "standard",
 });
 
-const emptyPrefs = (): UserPrefs => ({
-  channelFrecency: {},
-  channelNotifications: {},
-  channelSections: {},
-  emojiUse: {},
-  globalNotifications: {
-    desktop: "all",
-    desktopPushEnabled: true,
-    keywords: [],
-    mpdmDesktop: "all",
-    noTextInNotifications: false,
-    pushIdleWait: 2,
-    pushShowPreview: true,
-    threadsEverything: true,
-  },
-  highlightWords: [],
-  mutedChannels: [],
-  notifyAllChannels: [],
-  sectionCollapsed: {},
-  sectionSidebar: {},
-  sectionSort: {},
-});
+const emptyPrefs = () => userPrefs();
 
 const json = (body: object, status = 200) => new Response(JSON.stringify(body), { status });
 export const succeed = () => json({ ok: true });
@@ -63,7 +44,12 @@ export async function settle() {
   }
 }
 
-export async function startChannels(options: { sections?: RawSection[]; starred?: ChannelId[] }) {
+export async function startChannels(options: {
+  channels?: Channel[];
+  decorate?: ChannelDecorator;
+  sections?: RawSection[];
+  starred?: ChannelId[];
+}) {
   const env: FakeEnv = createFakeEnv(1, 1_000_000);
   const flashes: string[] = [];
   const host = createHost({ env, reactive: solidReactive });
@@ -117,10 +103,10 @@ export async function startChannels(options: { sections?: RawSection[]; starred?
     const prefs = () => prefsState().data;
     const store = createChannelsStore({
       bootstrap: () => ({
-        channels: [] satisfies Channel[],
+        channels: options.channels ?? [],
         starredChannelIds: starredState().data ?? [],
       }),
-      decorators: () => [],
+      decorators: () => (options.decorate ? [options.decorate] : []),
       overlayStarredIds: (change) => starredQuery.overlay(null, change),
       overlayUserPrefs: (change) => prefsQuery.overlay(null, change),
       setActiveView: () => {},

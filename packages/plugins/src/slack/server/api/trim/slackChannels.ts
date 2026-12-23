@@ -4,6 +4,7 @@ import type {
   RawChannelText,
   RawCountGroup,
   RawCounts,
+  RawPostingPref,
 } from "@slock/types";
 
 export function trimCountGroup(group: RawCountGroup): RawCountGroup {
@@ -46,22 +47,29 @@ function trimChannelText(value: string | RawChannelText | undefined) {
   return typeof value === "string" || !value ? value : { value: value.value };
 }
 
+export function trimPostingPref(pref: RawPostingPref | undefined): RawPostingPref | undefined {
+  return pref && { role: pref.role, type: pref.type, user: pref.user };
+}
+
 function trimChannelProperties(properties: RawChannelProperties): RawChannelProperties {
   return {
     canvas: properties.canvas?.file_id
       ? {
           file_id: properties.canvas.file_id,
+          is_empty: properties.canvas.is_empty,
           quip_thread_id: properties.canvas.quip_thread_id,
         }
       : undefined,
     channel_email_addresses: properties.channel_email_addresses?.map((entry) => ({
       address: entry.address,
     })),
+    posting_restricted_to: trimPostingPref(properties.posting_restricted_to),
     tabs: properties.tabs?.map((tab) => ({
       data: tab.data ? { file_id: tab.data.file_id } : undefined,
       label: tab.label,
       type: tab.type,
     })),
+    threads_restricted_to: trimPostingPref(properties.threads_restricted_to),
   };
 }
 
@@ -91,7 +99,9 @@ export function trimChannel(channel: RawChannel): RawChannel {
     is_member: channel.is_member,
     is_mpim: channel.is_mpim,
     is_private: channel.is_private,
+    is_read_only: channel.is_read_only,
     is_record_channel: channel.is_record_channel,
+    is_thread_only: channel.is_thread_only,
     last_read: channel.last_read,
     latest: channel.latest,
     members: channel.members,

@@ -1,1 +1,1 @@
-{ "id": "attachments", "category": "Write", "name": "Attachments", "requires": [], "boot": true }
+{ "id": "attachments", "category": "Core", "name": "Attachments", "requires": [], "boot": true }

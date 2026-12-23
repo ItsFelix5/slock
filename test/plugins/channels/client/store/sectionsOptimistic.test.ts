@@ -51,15 +51,19 @@ describe("reorder", () => {
     h.stop();
   });
 
-  test("a reorder while another section edit is in flight is refused", async () => {
+  test("a reorder while another section edit is in flight waits for it", async () => {
     const h = await start();
     const renamed = h.store.renameChannelSection("a", "alpha");
     await settle();
-    expect(await h.store.reorderChannelSection("c", "a")).toBe(false);
+    const reordered = h.store.reorderChannelSection("c", "a");
+    await settle();
     expect(h.requests("/sections/c/order")).toBe(0);
-    expect(h.store.sections()?.map((s) => s.id)).toEqual(["a", "b", "c"]);
     h.answer("/sections/a", succeed());
     expect(await renamed).toBe(true);
+    await settle();
+    expect(h.requests("/sections/c/order")).toBe(1);
+    h.answer("/sections/c/order", succeed());
+    expect(await reordered).toBe(true);
     await settle();
     expect(h.store.isSectionStructurePending()).toBe(false);
     h.stop();

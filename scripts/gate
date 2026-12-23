@@ -1,0 +1,27 @@
+#!/bin/sh
+dir="${XDG_RUNTIME_DIR:-/tmp}/slock-gate"
+mkdir -p "$dir"
+find "$dir" -type f -name 'k*' -mmin +1440 -delete
+
+key=k$({ git ls-files -z -co --exclude-standard | xargs -0 stat -c '%n %s %y' 2>/dev/null; echo "$*"; } | sha1sum | cut -c1-20)
+log="$dir/$key.log"
+code="$dir/$key.code"
+
+replay() {
+  echo "gate: same tree and command already ran, replaying result" >&2
+  cat "$log"
+  exit "$(cat "$code")"
+}
+
+[ -f "$code" ] && replay
+exec 9>"$dir/lock"
+flock -w 1800 9 || exit 1
+[ -f "$code" ] && replay
+
+{ nice -n 19 timeout -k 10 900 "$@"; echo $? >"$code.tmp"; } 2>&1 | tee "$log"
+status=$(cat "$code.tmp")
+case $status in
+  124|137) rm -f "$code.tmp" ;;
+  *) mv "$code.tmp" "$code" ;;
+esac
+exit "$status"

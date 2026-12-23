@@ -64,7 +64,7 @@ interface FloatingPanelProps {
   open: boolean;
   panelRef?: (element: HTMLDivElement | undefined) => void;
   placement?: Placement;
-  onScroll?: () => void;
+  onAnchorLost?: () => void;
   style?: JSX.CSSProperties;
   viewportPadding?: number;
 }
@@ -127,23 +127,23 @@ export default function FloatingPanel(props: FloatingPanelProps) {
   const handleScroll = (e: Event) => {
     if (panel && e.target instanceof Node && panel.contains(e.target)) return;
     const anchorElement = props.anchor();
-    if (!(e.target instanceof Node && anchorElement)) return;
-    const scrollAffectsAnchor = e.target === anchorElement || e.target.contains(anchorElement);
-    if (!scrollAffectsAnchor) return;
-    if (e.target instanceof Element) {
-      const containerRect = e.target.getBoundingClientRect();
-      const anchorRect = anchorElement.getBoundingClientRect();
-      const anchorStillVisible =
-        anchorRect.bottom > containerRect.top && anchorRect.top < containerRect.bottom;
-      if (anchorStillVisible) {
-        schedulePosition();
-        return;
-      }
-    }
-    props.onScroll?.();
+    if (e.target instanceof Node && anchorElement && e.target.contains(anchorElement))
+      schedulePosition();
   };
 
   createEffect(() => props.anchor(), schedulePosition);
+
+  createEffect(
+    () => (props.open ? props.anchor() : undefined),
+    (anchorElement) => {
+      if (!(anchorElement && untrack(() => props.onAnchorLost))) return;
+      const observer = new IntersectionObserver((entries) => {
+        if (entries.at(-1)?.isIntersecting === false) props.onAnchorLost?.();
+      });
+      observer.observe(anchorElement);
+      return () => observer.disconnect();
+    },
+  );
 
   const onResize = () => schedulePosition();
   const onWindowScroll = (e: Event) => handleScroll(e);
@@ -153,7 +153,7 @@ export default function FloatingPanel(props: FloatingPanelProps) {
     (isOpen) => {
       if (!isOpen) return;
       window.addEventListener("resize", onResize);
-      if (props.onScroll) window.addEventListener("scroll", onWindowScroll, true);
+      if (props.onAnchorLost) window.addEventListener("scroll", onWindowScroll, true);
       return () => {
         cancelAnimationFrame(frame ?? 0);
         resizeObserver?.disconnect();
@@ -161,7 +161,7 @@ export default function FloatingPanel(props: FloatingPanelProps) {
         panel = undefined;
         props.panelRef?.(undefined);
         window.removeEventListener("resize", onResize);
-        if (props.onScroll) window.removeEventListener("scroll", onWindowScroll, true);
+        if (props.onAnchorLost) window.removeEventListener("scroll", onWindowScroll, true);
       };
     },
   );

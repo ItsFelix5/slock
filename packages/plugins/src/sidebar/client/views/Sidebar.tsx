@@ -1,4 +1,4 @@
-import { service, usePoint } from "@slock/core/solid";
+import { Slot, service, usePoint } from "@slock/core/solid";
 import { ariaBoolean, ResizeHandle, useTabStripShortcuts } from "@slock/ui";
 import { dynamic } from "@solidjs/web";
 import { createComponent, createEffect, createMemo, createSignal, For, untrack } from "solid-js";
@@ -86,6 +86,7 @@ export default function Sidebar(props: { onWidth: (width: number) => void }) {
         </For>
       </div>
       <ActiveView />
+      <Slot point="sidebar.footer" />
     </div>
   );
 }

@@ -6,14 +6,6 @@
   border-radius: var(--radius-md);
 }
 
-.bk-card > .bk-image-el {
-  display: block;
-  width: 100%;
-  max-width: none;
-  max-height: 180px;
-  border-radius: 0;
-}
-
 .bk-card-content {
   padding: 10px;
 }
@@ -25,6 +17,14 @@
 .bk-card-heading .bk-image-el {
   width: 32px;
   height: 32px;
+}
+
+.bk-card .zoomable-image-frame .bk-image-el {
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  object-position: center;
+  border-radius: 0;
 }
 
 .bk-card-slack-icon {
@@ -53,6 +53,7 @@
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
+  justify-content: flex-end;
   margin-top: 10px;
 }
 
@@ -62,8 +63,10 @@
   overflow-x: auto;
   padding-bottom: 3px;
   scrollbar-width: thin;
+  scroll-snap-type: x proximity;
 }
 
 .bk-carousel > .bk-card {
   flex: 0 0 min(300px, 85%);
+  scroll-snap-align: start;
 }

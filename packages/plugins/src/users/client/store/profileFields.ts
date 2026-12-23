@@ -24,6 +24,6 @@ export function createUserProfiles(fetchUserProfile: UsersApi["fetchUserProfile"
   return {
     customFieldsFor: (id: UserId) => profiles.peek(id)?.customFields,
     mergeCustomFields,
-    profileStartDateFor: (id: UserId) => profiles.peek(id)?.startDate,
+    profileFor: (id: UserId) => profiles.peek(id),
   };
 }

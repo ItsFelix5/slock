@@ -1,11 +1,23 @@
-export const CLOCK_24H = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } as const;
+let is24Hour = () => true;
+
+export function setClockSource(read: () => boolean) {
+  is24Hour = read;
+}
+
+export const clockOptions = () =>
+  is24Hour()
+    ? ({ hour: "2-digit", hourCycle: "h23", minute: "2-digit" } as const)
+    : ({ hour: "numeric", hourCycle: "h12", minute: "2-digit" } as const);
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
-export function formatTimeFromMs(ms: number) {
+export function formatTimeFromMs(ms: number, seconds = false) {
   const date = new Date(ms);
   if (Number.isNaN(date.getTime())) return "Invalid Date";
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const hours = date.getHours();
+  const rest = `${pad(date.getMinutes())}${seconds ? `:${pad(date.getSeconds())}` : ""}`;
+  if (is24Hour()) return `${pad(hours)}:${rest}`;
+  return `${hours % 12 || 12}:${rest} ${hours < 12 ? "AM" : "PM"}`;
 }
 
 export function formatTime(ts: string) {
@@ -13,13 +25,13 @@ export function formatTime(ts: string) {
 }
 
 function perTimezone<T>(create: () => T): (atMs: number) => T {
-  let zone: string | undefined;
-  let value: T;
+  const byOffset = new Map<number, T>();
   return (atMs) => {
-    const current = `${Intl.DateTimeFormat().resolvedOptions().timeZone}${new Date(atMs).getTimezoneOffset()}`;
-    if (zone !== current) {
-      zone = current;
+    const offset = new Date(atMs).getTimezoneOffset();
+    let value = byOffset.get(offset);
+    if (!value) {
       value = create();
+      byOffset.set(offset, value);
     }
     return value;
   };
@@ -76,3 +88,6 @@ export function formatDayFromMs(ms: number, now: number) {
 export function formatDay(ts: string, now: number) {
   return formatDayFromMs(parseFloat(ts) * 1000, now);
 }
+
+export const formatDayTime = (ts: string, now: number) =>
+  `${formatDay(ts, now)} at ${formatTime(ts)}`;

@@ -1,6 +1,6 @@
 import { service } from "@slock/core/solid";
 import { isChannelId, isUserId } from "@slock/slack";
-import { type QueryToken, rewriteTokens } from "../../searchQuery";
+import { PEOPLE_MODIFIERS, type QueryToken, rewriteTokens } from "../../searchQuery";
 
 const channelsStore = service("channels");
 const usersStore = service("users");
@@ -11,7 +11,6 @@ export interface FilterPill {
   token: string;
 }
 
-const PEOPLE_MODIFIERS: ReadonlySet<string> = new Set(["creator", "from", "with"]);
 const LEADING_AT_RE = /^@/;
 const ENTITY_RE = /^<([@#])([A-Z0-9]+)(?:\|[^>]*)?>$/;
 

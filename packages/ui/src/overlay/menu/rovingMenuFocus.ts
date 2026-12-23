@@ -2,6 +2,9 @@ import { type ListDirection, listNavigationIndex } from "../../form/listNavigati
 import { useListShortcuts } from "../../hooks/useNavShortcuts";
 import { isTypeaheadKey, pushTypeahead, type TypeaheadState, typeaheadIndex } from "./typeahead";
 
+const isTextInput = (element: Element | null) =>
+  element instanceof HTMLInputElement && element.type === "text";
+
 export function createMenuRovingFocus(
   panelRef: () => HTMLElement | undefined,
   options?: { requireVisible?: boolean },
@@ -12,8 +15,13 @@ export function createMenuRovingFocus(
   };
 
   const menuItems = () =>
-    [...(panelRef()?.querySelectorAll<HTMLElement>(".menu-item:not([disabled])") ?? [])].filter(
+    [
+      ...(panelRef()?.querySelectorAll<HTMLElement>(
+        ".menu-item:not([disabled]), input:not([disabled])",
+      ) ?? []),
+    ].filter(
       (element) =>
+        (element.matches(".menu-item") || isTextInput(element)) &&
         element.closest("[data-menu-panel]") === panelRef() &&
         (!options?.requireVisible || element.getClientRects().length > 0),
     );
@@ -34,7 +42,7 @@ export function createMenuRovingFocus(
   const handleKeyDown = (event: KeyboardEvent, closeFromTab: () => void) => {
     const items = menuItems();
     const { target } = event;
-    if (!(target instanceof HTMLElement && items.includes(target))) return;
+    if (!(target instanceof HTMLElement && items.includes(target)) || isTextInput(target)) return;
     if (event.key === "Tab") {
       event.preventDefault();
       closeFromTab();
@@ -60,14 +68,18 @@ export function useMenuShortcuts(
   root: Parameters<typeof useListShortcuts>[0]["root"],
   enabled?: () => boolean,
 ) {
+  const move = (direction: ListDirection) =>
+    roving.moveByDirection(
+      document.activeElement instanceof HTMLElement ? document.activeElement : null,
+      direction,
+    );
+  useListShortcuts({ allowInInputs: false, enabled, move, root });
   useListShortcuts({
-    allowInInputs: false,
+    allowInInputs: true,
+    edges: false,
     enabled,
-    move: (direction) =>
-      roving.moveByDirection(
-        document.activeElement instanceof HTMLElement ? document.activeElement : null,
-        direction,
-      ),
-    root,
+    move,
+    root: () =>
+      roving.menuItems().find((item) => item === document.activeElement && isTextInput(item)),
   });
 }

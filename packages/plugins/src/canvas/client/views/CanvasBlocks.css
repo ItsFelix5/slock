@@ -14,7 +14,7 @@
 .canvas-editor .ql-editor .canvas-card-embed,
 .canvas-editor .ql-editor .canvas-unknown-embed {
   position: relative;
-  margin: 0.7em 0;
+  margin: 20px 0;
   border-radius: var(--radius-sm);
 }
 
@@ -96,12 +96,12 @@
 
 .canvas-table-remove-row {
   top: calc(50% - 9px);
-  right: -26px;
+  right: -9px;
 }
 
 .canvas-table-scroll {
-  padding-right: 30px;
-  margin-right: -30px;
+  padding-right: 10px;
+  margin-right: -10px;
 }
 
 .canvas-table {
@@ -112,7 +112,7 @@
 
 .canvas-table td {
   position: relative;
-  padding: var(--space-xs) 10px;
+  padding: var(--space-md) var(--space-lg);
   vertical-align: top;
   border: 1px solid var(--border);
 }

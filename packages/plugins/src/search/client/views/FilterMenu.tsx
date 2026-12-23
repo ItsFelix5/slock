@@ -10,7 +10,6 @@ const FILTERS: { label: string; modifier: Modifier }[] = [
   { label: "With", modifier: "with" },
   { label: "Has", modifier: "has" },
   { label: "Is", modifier: "is" },
-  { label: "File type", modifier: "type" },
   { label: "After", modifier: "after" },
   { label: "Before", modifier: "before" },
   { label: "During", modifier: "during" },
@@ -76,7 +75,7 @@ export default function FilterMenu(props: {
               onClick={() => {
                 menu.close();
                 const enabled = !props.session.typed()[toggle.key];
-                props.session.update({ scope: "messages", [toggle.key]: enabled });
+                props.session.update({ [toggle.key]: enabled });
               }}
             >
               {toggle.label}

@@ -26,7 +26,7 @@ export function createTypingSlice(deps: { userById: (id: UserId) => User | undef
         const live = entries.filter((entry) => entry.expiresAt > now);
         for (const entry of live) nextExpiry = Math.min(nextExpiry, entry.expiresAt);
         if (live.length === 0) delete all[key];
-        else all[key] = live;
+        else if (live.length !== entries.length) all[key] = live;
       }
     });
     if (nextExpiry !== Number.POSITIVE_INFINITY) armSweep(nextExpiry);

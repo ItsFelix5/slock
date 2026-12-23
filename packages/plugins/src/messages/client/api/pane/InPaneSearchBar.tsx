@@ -58,7 +58,7 @@ export default function InPaneSearchBar(props: {
           disabled={props.matchCount === 0}
           icon="caret-up"
           iconSize={14}
-          label="Previous match"
+          aria-label="Previous match"
           onClick={props.onPrev}
           size="sm"
         />
@@ -66,14 +66,14 @@ export default function InPaneSearchBar(props: {
           disabled={props.matchCount === 0}
           icon="caret-down"
           iconSize={14}
-          label="Next match"
+          aria-label="Next match"
           onClick={props.onNext}
           size="sm"
         />
         <IconButton
           icon="close"
           iconSize={14}
-          label="Close search"
+          aria-label="Close search"
           onClick={props.onClose}
           size="sm"
         />

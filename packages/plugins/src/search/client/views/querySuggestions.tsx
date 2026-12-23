@@ -2,6 +2,7 @@ import { startOfDay, toLocalInputValue } from "@slock/core";
 import { service } from "@slock/core/solid";
 import type { User } from "@slock/types";
 import { Avatar, fuzzySearch, Icon } from "@slock/ui";
+import { MODIFIERS } from "../searchQuery";
 import { partialToken } from "./lib/queryToken";
 
 const viewStore = service("conversations");
@@ -28,6 +29,8 @@ interface QuerySuggestionContext {
   currentDmUser?: User;
   currentUser?: User;
   modifiers?: readonly string[];
+  sigils?: boolean;
+  words?: boolean;
 }
 
 const EMOJI_VALUES = [":+1:", ":eyes:", ":heart:", ":white_check_mark:"];
@@ -55,6 +58,7 @@ const STATIC_VALUES: Record<string, readonly string[]> = {
 };
 
 const ENTITY_LIMIT = 6;
+const MIN_WORD = 2;
 const LEADING_COLON_RE = /^:/;
 
 function dateOffset(days: number) {
@@ -114,6 +118,47 @@ export function activeViewSuggestionContext(): QuerySuggestionContext {
   return { currentUser };
 }
 
+type Token = NonNullable<ReturnType<typeof partialToken>>;
+
+const builder =
+  (prefix: string, modifier: string) =>
+  (shown: string, value = shown, user?: User): QuerySuggestion => ({
+    id: `${prefix}${modifier}-${value}`,
+    label: `${prefix}${modifier}:${shown}`,
+    user,
+    value: `${prefix}${modifier}:${value}`,
+  });
+
+function bareSuggestions(
+  { atEnd, prefix, sigil, term }: Token,
+  users: User[],
+  channels: Named[],
+  { currentChannel, currentDmUser, modifiers = MODIFIERS, sigils, words }: QuerySuggestionContext,
+): QuerySuggestion[] {
+  if (!atEnd) return [];
+  const allowed = (modifier: string) => modifiers.includes(modifier);
+  const people = (modifier: string, featured?: User) =>
+    allowed(modifier)
+      ? entitySuggestions("@", term, users, builder(prefix, modifier), featured, (user) => user)
+      : [];
+  if (sigils && sigil === "#") {
+    if (!allowed("in")) return [];
+    return entitySuggestions("#", term, channels, builder(prefix, "in"), currentChannel);
+  }
+  if (sigils && sigil === "@") {
+    const [first, ...others] = people("from", currentDmUser);
+    const top = [first, people("in", currentDmUser)[0], people("with", currentDmUser)[0]];
+    return [...top.flatMap((suggestion) => suggestion ?? []), ...others];
+  }
+  if (!words || term.length < MIN_WORD) return [];
+  return modifiers
+    .filter((modifier) => modifier.startsWith(term))
+    .map((modifier) => {
+      const text = `${prefix}${modifier}:`;
+      return { id: text, label: text, value: text };
+    });
+}
+
 export function querySuggestions(
   text: string,
   cursor: number,
@@ -124,14 +169,10 @@ export function querySuggestions(
   const token = partialToken(text, cursor);
   if (!token) return [];
   const { modifier, prefix, raw, sigil, term } = token;
+  if (!modifier) return bareSuggestions(token, users, channels, context);
   if (context.modifiers && !context.modifiers.includes(modifier)) return [];
 
-  const build = (shown: string, value = shown, user?: User): QuerySuggestion => ({
-    id: `${prefix}${modifier}-${value}`,
-    label: `${prefix}${modifier}:${shown}`,
-    user,
-    value: `${prefix}${modifier}:${value}`,
-  });
+  const build = builder(prefix, modifier);
   const people = (featured?: User) =>
     entitySuggestions("@", term, users, build, featured, (user) => user);
 

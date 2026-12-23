@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { onLinkClick } from "../../packages/ui/src/linkClick";
+import { onLinkClick, opensBeside } from "../../packages/ui/src/linkClick";
 
 let cleanups: (() => void)[] = [];
 
@@ -18,6 +18,12 @@ function link(href: string, parent: HTMLElement = document.body) {
 
 function click(target: HTMLElement, init: MouseEventInit = {}) {
   const event = new MouseEvent("click", { bubbles: true, cancelable: true, ...init });
+  target.dispatchEvent(event);
+  return event;
+}
+
+function auxClick(target: HTMLElement, init: MouseEventInit) {
+  const event = new MouseEvent("auxclick", { bubbles: true, cancelable: true, ...init });
   target.dispatchEvent(event);
   return event;
 }
@@ -41,7 +47,29 @@ test("sees link clicks even when a body-level handler stops propagation", () => 
   expect(event.defaultPrevented).toBe(true);
 });
 
-test("ignores non-links, modified clicks and editable links", () => {
+test("takes ctrl, meta and middle clicks so they never open a Slack tab", () => {
+  const seen: boolean[] = [];
+  cleanups.push(
+    onLinkClick((_, event) => {
+      seen.push(opensBeside(event));
+      return true;
+    }),
+  );
+
+  const anchor = link("https://acme.slack.com/docs/T1/F1");
+  const events = [
+    click(anchor),
+    click(anchor, { ctrlKey: true }),
+    click(anchor, { metaKey: true }),
+    click(anchor, { shiftKey: true }),
+    auxClick(anchor, { button: 1 }),
+  ];
+
+  expect(seen).toEqual([false, true, true, true, true]);
+  expect(events.map((event) => event.defaultPrevented)).toEqual([true, true, true, true, true]);
+});
+
+test("ignores non-links, alt clicks, other buttons and editable links", () => {
   const seen: string[] = [];
   cleanups.push(
     onLinkClick((anchor) => {
@@ -52,8 +80,10 @@ test("ignores non-links, modified clicks and editable links", () => {
 
   const anchor = link("https://acme.slack.com/docs/T1/F1");
   click(document.body);
-  click(anchor, { ctrlKey: true });
+  click(anchor, { altKey: true });
   click(anchor, { button: 1 });
+  auxClick(anchor, { button: 2 });
+  auxClick(document.body, { button: 1 });
 
   const editor = document.createElement("div");
   editor.contentEditable = "true";

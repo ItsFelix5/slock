@@ -51,13 +51,13 @@ export default function DebugPane(props: { pane: Pane<DebugPaneContent> }) {
           </For>
           <IconButton
             icon="open-in-main-view"
-            label={`Open ${entity()?.label}`}
+            aria-label={`Open ${entity()?.label}`}
             onClick={() => entity()?.open(content().id)}
             size="sm"
           />
           <IconButton
             icon="refresh"
-            label="Reload"
+            aria-label="Reload"
             onClick={() => void debugData.refresh(target()).catch(() => {})}
             size="sm"
           />

@@ -1,11 +1,13 @@
+import { parseUserProfileLink } from "@slock/blockkit";
 import { getHost, service } from "@slock/core/solid";
 import {
   openConversation,
   openConversationInSplit,
 } from "@slock/plugins/conversations/client/api/nav";
+import { conversationAccess } from "@slock/plugins/dms/client/api/conversationAccess";
 import { fetchPermalinkMessage } from "@slock/plugins/slack/client/api";
 import type { ChannelId, Ts } from "@slock/types";
-import { onLinkClick } from "@slock/ui/linkClick";
+import { onLinkClick, opensBeside } from "@slock/ui/linkClick";
 import { onSettled } from "solid-js";
 import { consumeSharedProtocolLink } from "./api/incomingLinks";
 import {
@@ -18,6 +20,7 @@ import {
 import { handleMessageCopy } from "./messageCopy";
 
 const feedback = service("feedback");
+const users = service("users");
 
 const messageLinks = service("message-links");
 
@@ -53,9 +56,19 @@ export function installPermalinkHandler(
 
     const channelId = parseSlackChannelLink(anchor.href);
     if (channelId) {
+      if (!conversationAccess(channelId).openable) {
+        feedback.flash("navigation", "That channel is unavailable.", "error");
+        return true;
+      }
       feedback.clear("navigation");
-      if (event.shiftKey) openConversationInSplit(channelId);
+      if (opensBeside(event)) openConversationInSplit(channelId);
       else openConversation(channelId);
+      return true;
+    }
+
+    const userId = parseUserProfileLink(anchor.href);
+    if (userId) {
+      users.openUserProfile(userId);
       return true;
     }
 
@@ -63,7 +76,7 @@ export function installPermalinkHandler(
     if (!target) return false;
 
     feedback.clear("navigation");
-    void permalinkOpener.open(target, { split: event.shiftKey });
+    void permalinkOpener.open(target, { split: opensBeside(event) });
     return true;
   };
 

@@ -56,6 +56,10 @@ button.user-profile-avatar.is-editable:focus-visible {
   --focus-offset: 3px;
 }
 
+.user-profile-avatar.drag-over {
+  opacity: 0.5;
+}
+
 button.user-profile-avatar:disabled {
   cursor: wait;
 }
@@ -225,8 +229,8 @@ button.user-profile-presence.away {
 textarea.user-profile-title-input {
   display: block;
   width: 100%;
-  min-height: calc(14px * 1.35 + 6px);
   overflow: hidden;
+  field-sizing: content;
   line-height: 1.35;
   resize: none;
 }

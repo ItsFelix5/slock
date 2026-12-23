@@ -1,10 +1,28 @@
-import { findGroup, leadOf } from "./feedDom";
+import { defined } from "@slock/core";
+import { isTs } from "@slock/slack";
+import type { Ts } from "@slock/types";
+import { firstIndexWhere } from "../../../lib/scrollMath";
+import { findGroup, groupRow, leadOf } from "./feedDom";
 
 export const maxScrollTop = (scroller: HTMLElement) =>
   Math.max(0, scroller.scrollHeight - scroller.clientHeight);
 
 export const bottomInset = (scroller: HTMLElement) =>
   Number.parseFloat(getComputedStyle(scroller).paddingBottom) || 0;
+
+const SEEN_SLACK_PX = 2;
+
+export function newestSeenTs(scroller: HTMLElement, groups: HTMLElement[]): Ts | undefined {
+  const rowAt = (index: number) => groupRow(defined(groups[index]));
+  const visibleBottom =
+    scroller.getBoundingClientRect().bottom - bottomInset(scroller) + SEEN_SLACK_PX;
+  const below = firstIndexWhere(
+    groups.length,
+    (i) => defined(rowAt(i)).getBoundingClientRect().bottom > visibleBottom,
+  );
+  const ts = below > 0 ? rowAt(below - 1)?.dataset.messageTs : undefined;
+  return ts !== undefined && isTs(ts) ? ts : undefined;
+}
 
 const contentTop = (scroller: HTMLElement, node: HTMLElement) =>
   scroller.scrollTop + node.getBoundingClientRect().top - scroller.getBoundingClientRect().top;

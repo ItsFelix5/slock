@@ -1,20 +1,20 @@
 import { formatSlackDateTokens } from "@slock/blockkit";
-import { formatTime } from "@slock/core";
+import { formatDayTime, formatTime } from "@slock/core";
 import { service } from "@slock/core/solid";
 import {
   openConversation,
   openConversationInSplit,
 } from "@slock/plugins/conversations/client/api/nav";
-import MessageActionsMenuItems from "@slock/plugins/messages/client/api/cards/MessageActionsMenuItems";
 import MessageReferenceSnippet from "@slock/plugins/messages/client/api/cards/MessageReferenceSnippet";
 import ResultMessageCard from "@slock/plugins/messages/client/api/cards/ResultMessageCard";
+import { MenuActions } from "@slock/plugins/messages/client/api/MessageActions";
 import {
   resolveAuthorAvatarUrl,
   resolveAuthorDisplayName,
   resolveProfileUserId,
 } from "@slock/plugins/messages/client/api/messageAuthor";
 import { SplitNavigation } from "@slock/plugins/shell/client/api/SplitNavigation";
-import type { ChannelId, Message, SavedItem, Ts } from "@slock/types";
+import type { ChannelId, Message, SavedMessage, Ts } from "@slock/types";
 import {
   ClickableInline,
   ContextMenu,
@@ -34,7 +34,7 @@ const env = service("env");
 
 export default function LaterItemCard(props: {
   failed?: boolean;
-  item: SavedItem;
+  item: SavedMessage;
   message: Message | null | undefined;
   onRetry?: () => void;
 }) {
@@ -61,7 +61,7 @@ export default function LaterItemCard(props: {
   });
   const timeTitle = createMemo(() => {
     const message = msg();
-    return message ? `${message.day} at ${message.time}` : undefined;
+    return message ? formatDayTime(message.ts, env.now()) : undefined;
   });
   const ctxMenu = useContextMenu();
   return (
@@ -70,6 +70,7 @@ export default function LaterItemCard(props: {
         avatarUser={{
           avatarColor: author()?.avatarColor ?? DEFAULT_AVATAR_COLOR,
           avatarUrl: avatarUrl(),
+          deactivated: author()?.deactivated,
           id: authorId() ?? "",
           name: authorName(),
         }}
@@ -145,7 +146,7 @@ export default function LaterItemCard(props: {
                 later.isSaveForLaterPending(props.item.channelId, props.item.ts)
               }
               icon="bookmark-filled"
-              label={
+              aria-label={
                 props.item.dateCreated
                   ? formatSlackDateTokens(
                       "Saved {date_short_pretty} at {time}",
@@ -173,10 +174,10 @@ export default function LaterItemCard(props: {
             x={ctxMenu.x()}
             y={ctxMenu.y()}
           >
-            <MessageActionsMenuItems
+            <MenuActions
               channelId={props.item.channelId}
               msg={message()}
-              onClose={ctxMenu.close}
+              close={ctxMenu.close}
               onEditRequest={() => {
                 const { threadTs } = message();
                 goTo(

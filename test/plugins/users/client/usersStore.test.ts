@@ -95,6 +95,25 @@ describe("status", () => {
   });
 });
 
+describe("profile", () => {
+  test("a saved title shows on the current user", async () => {
+    const { store } = await start();
+    await store.updateMyProfile({ title: "Engineer" });
+    flush();
+    expect(store.currentUser()?.title).toBe("Engineer");
+  });
+
+  test("a refused profile write leaves the title alone and says so", async () => {
+    const { flashes, store } = await start({
+      setProfileFields: () => Promise.reject(new Error("Slack didn't save that.")),
+    });
+    await store.updateMyProfile({ title: "Engineer" });
+    flush();
+    expect(store.currentUser()?.title).toBeUndefined();
+    expect(flashes).toEqual(["Slack didn't save that."]);
+  });
+});
+
 describe("name lookup", () => {
   test("follows renames and invalidation, and the first user with a name wins", async () => {
     const { store } = await start();
@@ -106,6 +125,29 @@ describe("name lookup", () => {
     flush();
     expect(store.userIdByName("robert")).toBe(uid("U2"));
     expect(store.userIdByName("bob")).toBeUndefined();
+  });
+
+  test("later users are indexed without disturbing earlier names", async () => {
+    const { store } = await start();
+    store.cacheUsers([user("U2", "bob"), user("U3", "dup")]);
+    flush();
+    expect(store.userIdByName("bob")).toBe(uid("U2"));
+    store.cacheUsers([user("U4", "dup"), user("U5", "eve"), user("U2", "bob", { title: "Dev" })]);
+    flush();
+    expect(store.userIdByName("dup")).toBe(uid("U3"));
+    expect(store.userIdByName("eve")).toBe(uid("U5"));
+    expect(store.userIdByName("bob")).toBe(uid("U2"));
+  });
+
+  test("a renamed first user hands the name to the next one", async () => {
+    const { store } = await start();
+    store.cacheUsers([user("U3", "dup"), user("U4", "dup")]);
+    flush();
+    expect(store.userIdByName("dup")).toBe(uid("U3"));
+    store.cacheUsers([user("U3", "solo")]);
+    flush();
+    expect(store.userIdByName("dup")).toBe(uid("U4"));
+    expect(store.userIdByName("solo")).toBe(uid("U3"));
   });
 
   test("an invalidated user stays shown until the new answer lands", async () => {
@@ -169,5 +211,34 @@ describe("search", () => {
     store.setNickname(bob.id, "Captain");
     flush();
     expect((await store.searchUsers("capt")).map((u) => u.id)).toEqual([bob.id]);
+  });
+});
+
+describe("live user changes", () => {
+  test("a change to the current user shows without a refetch", async () => {
+    const { calls, store } = await start();
+    store.applyUserChange({
+      id: ME.id,
+      profile: { display_name: "renamed", status_emoji: ":tea:", status_text: "brb" },
+    });
+    flush();
+    expect(store.currentUser()).toMatchObject({
+      name: "renamed",
+      presence: "active",
+      statusEmoji: ":tea:",
+      statusText: "brb",
+    });
+    expect(calls.fetchUser).toEqual([]);
+  });
+
+  test("a change to someone else fetches them again", async () => {
+    const bob = user("U2", "bob");
+    const { calls, store } = await start({ fetchUser: () => Promise.resolve(bob) });
+    store.userById(bob.id);
+    await settle();
+    store.applyUserChange({ id: bob.id, name: "bob" });
+    store.userById(bob.id);
+    await settle();
+    expect(calls.fetchUser).toEqual([bob.id, bob.id]);
   });
 });

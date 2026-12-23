@@ -97,3 +97,7 @@
 .menu-panel.sidebar-section-menu {
   min-width: 240px;
 }
+
+.sidebar-section-header-btn.unread {
+  color: var(--text-primary);
+}

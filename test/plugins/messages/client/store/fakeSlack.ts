@@ -133,6 +133,7 @@ export function createFakeSlack(me: UserId, env: FakeEnv) {
       return { ok: true };
     }
     const [, , rawId = "", kind, rawTs, tail] = path;
+    if (rawTs === "broadcast") return { ok: true };
     const id = ch(rawId);
     const ts = rawTs === undefined ? undefined : stamp(rawTs);
     if (kind === "threads" && method === "GET") {
@@ -161,6 +162,8 @@ export function createFakeSlack(me: UserId, env: FakeEnv) {
     if (!(target && tail === undefined)) return { error: "message_not_found", ok: false };
     if (method === "PATCH") {
       edit(id, defined(ts), typeof body?.text === "string" ? body.text : undefined);
+    } else if (body?.broadcastOnly) {
+      target.subtype = undefined;
     } else {
       posts.set(
         id,
@@ -199,6 +202,7 @@ export function createFakeSlack(me: UserId, env: FakeEnv) {
     deleted: (id: ChannelId, ts: Ts): GatewayMessageEvent => ({
       channel: id,
       deleted_ts: ts,
+      previous_message: parentOf(id, ts),
       subtype: "message_deleted",
       type: "message",
     }),

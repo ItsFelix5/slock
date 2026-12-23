@@ -5,12 +5,13 @@ import {
   slackErrorResponse,
 } from "@slock/plugins/slack/server/api/jsonResponse";
 import type { Route } from "@slock/plugins/slack/server/api/router";
-import { mutate, route, routes } from "@slock/plugins/slack/server/api/router";
+import { route, routes } from "@slock/plugins/slack/server/api/router";
 import { callSlack, callSlackMultipart } from "@slock/plugins/slack/server/api/slackClient";
 import { trimProfile } from "@slock/plugins/slack/server/api/trim/slackEntities";
 import type { RawUserProfile } from "@slock/types";
 import { appProfileRoutes } from "./appProfile";
 import { fieldRoutes } from "./fields";
+import { teamNameRoutes } from "./teamName";
 
 const list: Route[] = [
   route("GET", "users/:id/profile", async (ctx) => {
@@ -28,7 +29,13 @@ const list: Route[] = [
       profile?: Record<string, unknown>;
     }>();
     if (!profile) return errorResponse("invalid_profile", 400);
-    return mutate("users.profile.set", { profile: JSON.stringify(profile) }, ctx);
+    const data = await callSlack<SetProfileReply>(
+      "users.profile.set",
+      { profile: JSON.stringify(profile) },
+      ctx.creds,
+    );
+    if (!data.ok) return slackErrorResponse(data, "users.profile.set");
+    return jsonResponse({ ok: true, profile: data.profile && trimProfile(data.profile) });
   }),
 
   route("POST", "profile/photo", async (ctx) => {
@@ -51,11 +58,13 @@ const list: Route[] = [
 ];
 
 const setup: Setup = (ctx) => {
-  ctx.add("http", routes([...list, ...fieldRoutes, ...appProfileRoutes]));
+  ctx.add("http", routes([...list, ...fieldRoutes, ...appProfileRoutes, ...teamNameRoutes]));
 };
 
 export default setup;
 
 type UserProfileReply = { profile: RawUserProfile };
+
+type SetProfileReply = { profile?: RawUserProfile };
 
 type SetPhotoReply = { profile?: RawUserProfile; user?: { profile?: RawUserProfile } };

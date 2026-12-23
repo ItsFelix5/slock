@@ -1,12 +1,18 @@
 import type { Setup } from "@slock/core";
 import { lazyChunk, service } from "@slock/core/solid";
-import { liveOnly } from "@slock/plugins/messages/client/api/deletedMessages";
 import { fetchMessagesByIds } from "@slock/plugins/slack/client/api";
 import { isChannelId, isTs } from "@slock/slack";
 import { Icon, useShortcut } from "@slock/ui";
-import { fetchSaved, saveWithReminder, toggleSaved, updateSaved } from "./requests";
+import {
+  completeReminder,
+  fetchSaved,
+  saveWithReminder,
+  toggleSaved,
+  updateReminder,
+  updateSaved,
+} from "./requests";
+import { saveAction } from "./saveAction";
 import { createLaterSlice } from "./store";
-import SaveButton from "./views/SaveButton";
 import SavedBadge from "./views/SavedBadge";
 
 const feedback = service("feedback");
@@ -27,7 +33,15 @@ const setup: Setup = (ctx) => {
     { order: 20 },
   );
   const store = createLaterSlice(
-    { fetchMessagesByIds, fetchSaved, saveWithReminder, toggleSaved, updateSaved },
+    {
+      completeReminder,
+      fetchMessagesByIds,
+      fetchSaved,
+      saveWithReminder,
+      toggleSaved,
+      updateReminder,
+      updateSaved,
+    },
     (...args) => feedback.flash(...args),
   );
   ctx.provide("later", store);
@@ -51,7 +65,7 @@ const setup: Setup = (ctx) => {
     scope: "messages",
   });
   ctx.add("messages.badge", SavedBadge, { order: 10 });
-  ctx.add("messages.bar", liveOnly(SaveButton), { order: 40 });
+  ctx.add("messages.action", saveAction, { order: 40 });
 };
 
 export default setup;

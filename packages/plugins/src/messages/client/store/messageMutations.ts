@@ -1,10 +1,16 @@
 import { createQueue } from "@slock/core";
 import { service } from "@slock/core/solid";
 import { defineMutation } from "@slock/plugins/query/client/api";
+import { RELAY_BOT_ID } from "@slock/slack";
 import type { Block, ChannelId, FileId, Message, Ts, User } from "@slock/types";
 import type { LocatedMessages } from "../lib/messageLocations";
-import { isMyRelayedMessage } from "../lib/relayedMessages";
-import { broadcastReply, deleteAttachment, deleteMessage, editMessage } from "../requests/send";
+import {
+  broadcastReply,
+  deleteAttachment,
+  deleteMessage,
+  editMessage,
+  removeBroadcast,
+} from "../requests/send";
 
 const feedback = service("feedback");
 
@@ -16,12 +22,13 @@ export function createMessageMutations(deps: {
   isChannelLoaded: (channelId: ChannelId) => boolean;
   markDeleted: (channelId: ChannelId, ts: Ts) => void;
   patchMessage: (channelId: ChannelId, ts: Ts, patch: Partial<Message>) => void;
+  removeBroadcastCopy: (channelId: ChannelId, ts: Ts) => void;
   insertMessageInOrder: (channelId: ChannelId, message: Message) => void;
 }) {
   const findMessage = (channelId: ChannelId, ts: Ts) =>
     deps.findAllMessageLocations(channelId, ts)[0]?.list.find((m) => m.ts === ts);
   const isRelayed = (message: Message | undefined) =>
-    !!message && isMyRelayedMessage(message, deps.currentUser());
+    message?.botId === RELAY_BOT_ID && message.userId === deps.currentUser()?.id;
 
   async function performEdit(
     channelId: ChannelId,
@@ -85,6 +92,21 @@ export function createMessageMutations(deps: {
       broadcastReply(channelId, ts, isRelayed(findMessage(channelId, ts))),
   });
 
+  const unbroadcast = defineMutation<Target, unknown>({
+    key: messageKey,
+    mode: "single",
+    onError: (error, { channelId, ts }) => {
+      console.error("Failed to remove broadcast", error);
+      feedback.error(ts, "Failed to remove from channel.");
+      deps.patchMessage(channelId, ts, { isBroadcast: true });
+      const restored = findMessage(channelId, ts);
+      if (restored && deps.isChannelLoaded(channelId))
+        deps.insertMessageInOrder(channelId, restored);
+    },
+    optimistic: ({ channelId, ts }) => deps.removeBroadcastCopy(channelId, ts),
+    run: ({ channelId, ts }) => removeBroadcast(channelId, ts),
+  });
+
   const removal = defineMutation<Target, unknown>({
     key: messageKey,
     mode: "single",
@@ -97,7 +119,9 @@ export function createMessageMutations(deps: {
   });
 
   const broadcastThreadReply = (channelId: ChannelId, ts: Ts) => broadcast.run({ channelId, ts });
+  const removeThreadReplyBroadcast = (channelId: ChannelId, ts: Ts) =>
+    unbroadcast.run({ channelId, ts });
   const deleteMessageAt = (channelId: ChannelId, ts: Ts) => removal.run({ channelId, ts });
 
-  return { broadcastThreadReply, deleteMessageAt, editMessageText };
+  return { broadcastThreadReply, deleteMessageAt, editMessageText, removeThreadReplyBroadcast };
 }

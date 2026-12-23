@@ -29,7 +29,9 @@ export default function SuggestionList<T>(props: SuggestionListProps<T>) {
               id={props.itemId?.(i())}
               onClick={() => props.onPick(i())}
               onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => props.onHover(i())}
+              onMouseMove={() => {
+                if (i() !== props.activeIndex) props.onHover(i());
+              }}
               type="button"
             >
               {props.renderItem(item)}

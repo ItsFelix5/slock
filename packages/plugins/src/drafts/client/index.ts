@@ -7,7 +7,9 @@ import { mapDraft } from "./mapDraft";
 const setup: Setup = (ctx) => {
   const store = createDraftStore();
   void store.hydrate();
-  ctx.provide("drafts", createDraftsService(store, ctx.get("env")));
+  const service = createDraftsService(store, ctx.get("env"));
+  ctx.provide("drafts", service);
+  ctx.add("realtime.reconnect", service.retryUnsynced);
   ctx.add(
     "realtime.handler",
     gatewayHandler(["draft_create", "draft_update"], (event) =>

@@ -5,11 +5,11 @@ import { narrowPaneContent, type Pane } from "@slock/ui";
 import { Show } from "solid-js";
 import type { DebugPaneContent } from "./api";
 import { entities } from "./entities";
+import { messageDebugAction } from "./messageDebugAction";
 import {
   ActivityDebugItem,
   CanvasDebugButton,
   ChannelDebugItem,
-  MessageDebugItem,
   ProfileDebugButton,
 } from "./views/debugItems";
 
@@ -49,7 +49,7 @@ const setup: Setup = (ctx) => {
   );
   ctx.add("canvas.headerAction", CanvasDebugButton, { order: 90 });
   ctx.add("profile.meta", ProfileDebugButton, { order: 90 });
-  ctx.add("messages.menu", MessageDebugItem, { order: 70 });
+  ctx.add("messages.action", messageDebugAction, { order: 120 });
   ctx.add("messages.channelMenu", ChannelDebugItem, { order: 70 });
   ctx.add("activity.menu", ActivityDebugItem, { order: 70 });
   ctx.add("settings.tab", { id: "cache", label: "Cache", view: CacheTab }, { order: 89 });

@@ -17,6 +17,7 @@ import {
   missingReplyCount,
   type ThreadPaging,
 } from "./history/threadPaging";
+import { createLatestByUser } from "./latestByUser";
 import { ensureMessageList, replaceMessageList, updateMessageList } from "./storeWrites";
 
 const KEEP_RECENT_THREADS = 8;
@@ -34,12 +35,17 @@ export function createThreadReplies(
   const inFlight = new Map<Ts, Promise<void>>();
   const queue = createQueue(THREAD_FETCH_CONCURRENCY);
   const [threadMessages, setThreadMessages] = createStore<Record<Ts, Message[]>>({});
+  const threadLatest = createLatestByUser(threadMessages);
+  function writeThreads(ts: Ts, change: (draft: Record<Ts, Message[]>) => void) {
+    setThreadMessages(change);
+    threadLatest.touch(ts);
+  }
   const editThreadList = (ts: Ts, edit: (list: Message[]) => void) =>
-    setThreadMessages((s) => edit(ensureMessageList(s, ts)));
+    writeThreads(ts, (s) => edit(ensureMessageList(s, ts)));
   const updateThreadMessages = (ts: Ts, compute: (existing: Message[]) => Message[]) =>
-    setThreadMessages((s) => updateMessageList(s, ts, compute));
+    writeThreads(ts, (s) => updateMessageList(s, ts, compute));
   const dropThreadMessages = (ts: Ts) =>
-    setThreadMessages((s) => {
+    writeThreads(ts, (s) => {
       delete s[ts];
     });
   const [paging, setPaging] = createStore<Record<Ts, ThreadPaging>>({});
@@ -86,7 +92,7 @@ export function createThreadReplies(
     const request: Promise<void> = queue
       .run(() => fetchThread(ts))
       .then((messages) => {
-        if (isCurrent()) setThreadMessages((s) => replaceMessageList(s, ts, messages));
+        if (isCurrent()) writeThreads(ts, (s) => replaceMessageList(s, ts, messages));
       })
       .catch((err: unknown) => {
         if (!isCurrent()) return;
@@ -166,7 +172,7 @@ export function createThreadReplies(
     try {
       const page = await api.fetchReplies(channelId, ts, state.after);
       if (!isRun(ts, run)) return;
-      setThreadMessages((s) =>
+      writeThreads(ts, (s) =>
         updateMessageList(s, ts, (existing) => mergeMessages(existing, page.messages)),
       );
       patchPaging(ts, { ...forwardPatch(paging[ts]?.after, page), loading: false });
@@ -185,7 +191,7 @@ export function createThreadReplies(
     try {
       const page = await api.fetchRepliesBefore(channelId, ts, state.before, state.span);
       if (!isRun(ts, run)) return;
-      setThreadMessages((s) =>
+      writeThreads(ts, (s) =>
         updateMessageList(s, ts, (existing) => mergeMessages(existing, page.messages)),
       );
       patchPaging(ts, {
@@ -253,6 +259,7 @@ export function createThreadReplies(
     missingReplies: settledMissing,
     dropThreadMessages,
     editThreadList,
+    latestThreadMsByUser: threadLatest.latestMsByUser,
     refreshThreadReplies: refreshThread,
     resyncThreads,
     threadMessages,

@@ -2,6 +2,5 @@
   "id": "message-shortcuts",
   "category": "Write",
   "name": "Message shortcuts",
-  "requires": ["query", "shell"],
-  "boot": true
+  "requires": ["query", "shell"]
 }

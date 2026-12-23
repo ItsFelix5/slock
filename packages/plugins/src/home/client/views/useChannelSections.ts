@@ -6,18 +6,19 @@ import type { ChannelId } from "@slock/types";
 import { type Accessor, createMemo, createSignal } from "solid-js";
 import { buildCategories, type Category } from "./categories";
 import { useChannelRows } from "./channelRows";
+import { sortRows } from "./lib/sortRows";
 import { useChannelDrop } from "./useChannelDrop";
-
 import { useDmSections } from "./useDmSections";
 import { useOpenViews } from "./useOpenViews";
 
-export function useChannelSections(unreadsOnly: Accessor<boolean>) {
+export function useChannelSections(unreadsOnly: Accessor<boolean>, hideMuted: Accessor<boolean>) {
   const channels = service("channels");
   const unread = service("unread");
   const channelRows = useChannelRows();
   const isOpen = useOpenViews();
   const prefs = service("prefs");
   const dms = service("dms");
+  const titles = service("titles");
   const dmSections = useDmSections(unreadsOnly);
   const [sectionMenuOpen, setSectionMenuOpen] = createSignal<string | null>(null);
   const [renamingId, setRenamingId] = createSignal<string | null>(null);
@@ -26,15 +27,19 @@ export function useChannelSections(unreadsOnly: Accessor<boolean>) {
   const [dropTarget, setDropTarget] = createSignal<{ id: string; before: boolean } | null>(null);
   let sectionListEl: HTMLDivElement | undefined;
 
+  const isPinged = (id: ChannelId) =>
+    ((channels.channelById(id) ?? dms.dmById(id))?.mentions ?? 0) > 0;
+
   const categories = createMemo<Category[]>(() =>
     buildCategories({
       allChannels: channels.channels(),
       allDmIds: dms.directMessages().map((dm) => dm.id),
       hasDms: dmSections.hasDms,
-      isChannelLeft: channels.isChannelLeft,
+      hideMuted,
       isChannelMuted: prefs.isChannelMuted,
       isChannelOpen: (id) =>
         isOpen(id, "channel") || isOpen(id, "dm") || channels.isChannelJustPlaced(id),
+      isChannelPinged: isPinged,
       isChannelStarred: channels.isChannelStarred,
       isChannelUnread: (id) => unread.isChannelUnread(id) || channelRows.hasRows(id),
       sections: channels.sections,
@@ -51,16 +56,28 @@ export function useChannelSections(unreadsOnly: Accessor<boolean>) {
     !channels.collapsedIds().has(catId) ||
     isOpen(channel.id, "channel") ||
     channels.isChannelJustPlaced(channel.id) ||
-    ((channel.mentions ?? 0) > 0 && !prefs.isChannelMuted(channel.id)) ||
+    isPinged(channel.id) ||
     channelRows.hasRows(channel.id);
-  const isDmShown = (catId: string, dm: { id: ChannelId; mentions?: number }) =>
+  const isDmShown = (catId: string, dm: { id: ChannelId }) =>
     !channels.collapsedIds().has(catId) ||
-    (dm.mentions ?? 0) > 0 ||
+    isPinged(dm.id) ||
+    dmSections.isDmUnread(dm.id) ||
     channels.isChannelJustPlaced(dm.id);
-  const categoryDms = (cat: Category) => {
-    if (cat.dm) return dmSections.dmsFor(cat.dm);
-    return (cat.dmIds ?? []).map((id) => dms.dmById(id)).filter((dm) => dm !== undefined);
-  };
+  const hasHiddenUnread = (cat: Category) =>
+    cat.channels.some(
+      (channel) =>
+        !isChannelShown(cat.id, channel) &&
+        unread.isChannelUnread(channel.id) &&
+        !prefs.isChannelMuted(channel.id),
+    );
+  const categoryDms = (cat: Category) =>
+    sortRows(
+      cat.dm
+        ? dmSections.dmsFor(cat.dm)
+        : cat.dmIds.map((id) => dms.dmById(id)).filter((dm) => dm !== undefined),
+      cat.sort,
+      { activity: (dm) => dm.lastActivity, name: (dm) => titles.title(dm.id) },
+    );
   const cycleTargets = createMemo(() =>
     categories().flatMap((cat) => [
       ...cat.channels
@@ -97,7 +114,7 @@ export function useChannelSections(unreadsOnly: Accessor<boolean>) {
       return;
     }
     setDraggingSectionId(id);
-    e.dataTransfer?.setData("text/plain", id);
+    e.dataTransfer?.setData("application/x-slock-section", id);
     if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
   };
   const handleSectionsDragOver = (e: DragEvent) => {
@@ -190,6 +207,7 @@ export function useChannelSections(unreadsOnly: Accessor<boolean>) {
     handleSectionDrop,
     handleSectionsDragLeave,
     handleSectionsDragOver,
+    hasHiddenUnread,
     isChannelShown,
     isDmShown,
     moveSection,
@@ -203,6 +221,7 @@ export function useChannelSections(unreadsOnly: Accessor<boolean>) {
       sectionListEl = el;
     },
     setSectionMenuOpen,
+    setSectionSort: channels.setChannelSectionSort,
     startRename,
     toggleCategory: (id: string) => void channels.toggleCategoryCollapsed(id),
     toggleSectionFilter: (id: string) => channels.toggleSectionFilter(id),

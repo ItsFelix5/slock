@@ -1,4 +1,6 @@
 .sidebar-unread-edge {
+  --edge-bg: var(--palette-charcoal-700);
+
   position: absolute;
   left: 50%;
   z-index: 2;
@@ -8,21 +10,35 @@
   width: 26px;
   height: 18px;
   color: var(--text-primary);
-  background: var(--palette-charcoal-700);
+  background: var(--edge-bg);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-control);
   transform: translateX(-50%);
 }
 
+.sidebar-unread-edge:has(.avatar-stack) {
+  gap: var(--space-sm);
+  width: auto;
+  min-width: 32px;
+  height: 28px;
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-pill);
+}
+
 .sidebar-unread-edge.mention {
   color: var(--text-on-danger);
-  background: var(--badge-bg);
+  --edge-bg: var(--badge-bg);
+
   border-color: var(--sidebar-bg);
 }
 
 .sidebar-unread-edge:hover {
-  filter: brightness(1.15);
+  background: color-mix(in oklch, var(--edge-bg), white 12%);
+}
+
+.sidebar-unread-edge .avatar-stack-item:not(:first-child) {
+  margin-left: 2px;
 }
 
 .sidebar-unread-edge-top {
@@ -31,4 +47,12 @@
 
 .sidebar-unread-edge-bottom {
   bottom: 4px;
+}
+
+.sidebar-unread-edge-top:has(.avatar-stack) {
+  top: var(--space-sm);
+}
+
+.sidebar-unread-edge-bottom:has(.avatar-stack) {
+  bottom: var(--space-sm);
 }

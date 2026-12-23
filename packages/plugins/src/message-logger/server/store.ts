@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Env } from "@slock/core";
-import { parseTs } from "@slock/slack";
+import { isBroadcastReply, parseTs } from "@slock/slack";
 import type { ChannelId, RawMessage, Ts } from "@slock/types";
 
 const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -58,8 +58,14 @@ export function createLogStore(file: string, env: Env) {
   );
   const selectThread = db.prepare<MessageRow, Record<string, string>>(
     `select message from deleted
-     where workspace = $workspace and channel = $channel and thread_ts = $threadTs
+     where workspace = $workspace and channel = $channel and (thread_ts = $threadTs or ts = $threadTs)
        and ts >= $min and ts <= $max
+     order by ts`,
+  );
+  const selectReplies = db.prepare<MessageRow & { thread_ts: string }, Record<string, string>>(
+    `select thread_ts, message from deleted
+     where workspace = $workspace and channel = $channel and ts <> thread_ts
+       and thread_ts in (select value from json_each($roots))
      order by ts`,
   );
   const deleteOldMessages = db.prepare("delete from deleted where deleted_at < $cutoff");
@@ -79,12 +85,18 @@ export function createLogStore(file: string, env: Env) {
       deleteOldMessages.run({ cutoff });
       deleteOldBlobs.run({ cutoff });
     },
+    repliesByRoot(workspace: string, channel: ChannelId, roots: string[]) {
+      const byRoot = new Map<string, RawMessage[]>();
+      const rows = selectReplies.all({ channel, roots: JSON.stringify(roots), workspace });
+      for (const { message, thread_ts } of rows)
+        byRoot.set(thread_ts, [...(byRoot.get(thread_ts) ?? []), JSON.parse(message)]);
+      return byRoot;
+    },
     saveBlob: (owner: string, url: string, type: string, bytes: Uint8Array) =>
       insertBlob.run({ bytes, now: env.now(), owner, type, url }),
     saveMessage(workspace: string, channel: ChannelId, message: RawMessage) {
       const threadTs = message.thread_ts;
-      const topLevel =
-        !threadTs || threadTs === message.ts || message.subtype === "thread_broadcast";
+      const topLevel = !threadTs || threadTs === message.ts || isBroadcastReply(message);
       const { changes } = insertMessage.run({
         channel,
         message: JSON.stringify({ ...message, deleted: true }),

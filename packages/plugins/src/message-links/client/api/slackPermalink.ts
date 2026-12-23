@@ -4,7 +4,7 @@ import type { ChannelId, Ts } from "@slock/types";
 
 const SLACK_HOST_RE: RegExp = /(^|\.)slack\.com$/i;
 const ARCHIVE_PATH_RE = /^\/archives\/([A-Z0-9]+)\/p(\d+)\/?$/;
-const CLIENT_CHANNEL_PATH_RE = /^\/client\/([A-Z0-9]+)\/([A-Z0-9]+)\/?$/;
+const CHANNEL_PATH_RE = /^\/(?:client\/[A-Z0-9]+|archives)\/([A-Z0-9]+)\/?$/;
 const SLACK_TS_RE = /^\d+\.\d+$/;
 
 export interface SlackPermalinkTarget {
@@ -87,7 +87,7 @@ function slackUrl(href: string): URL | null {
 
 export function parseSlackChannelLink(href: string): ChannelId | null {
   const url = slackUrl(href);
-  const channelId = url && CLIENT_CHANNEL_PATH_RE.exec(url.pathname)?.[2];
+  const channelId = url && CHANNEL_PATH_RE.exec(url.pathname)?.[1];
   return channelId && isChannelId(channelId) ? channelId : null;
 }
 

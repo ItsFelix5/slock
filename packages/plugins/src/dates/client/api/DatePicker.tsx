@@ -140,7 +140,7 @@ export default function DatePicker(props: {
                     class="compose-date-relative-option"
                     icon="history"
                     iconSize={14}
-                    label="Use yesterday/today/tomorrow when applicable"
+                    aria-label="Use yesterday/today/tomorrow when applicable"
                     onClick={() => selectDateFormat(pair.relative)}
                   />
                 </div>

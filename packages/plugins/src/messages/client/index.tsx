@@ -8,7 +8,8 @@ import { isChannelId } from "@slock/slack";
 import type { ChannelId, Ts } from "@slock/types";
 import { narrowPaneContent, type Pane } from "@slock/ui";
 import { createSignal, Show } from "solid-js";
-import { liveOnly } from "./api/deletedMessages";
+import { isShown } from "./api/deletedMessages";
+import { defaultMessageLayout } from "./api/MessageActions";
 import { createMessageFocusRegistry } from "./api/messageFocus";
 import { PREVIOUS_MATCH_SHORTCUT } from "./api/pane/InPaneSearchBar";
 import { createScrollAnchors } from "./api/pane/scroll/rememberedAnchors";
@@ -18,11 +19,10 @@ import { createEntitySource } from "./entitySource";
 import { createMessagesStore } from "./store";
 import { createMessageEvents } from "./store/events";
 import { useMessageShortcuts } from "./useMessageShortcuts";
+import { copyTextAction, deleteAction, editAction, markUnreadAction } from "./views/builtInActions";
 import ConversationPane from "./views/ConversationPane";
-import EditButton from "./views/EditButton";
 import FeedbackBody from "./views/FeedbackBody";
 import MarkReadItem from "./views/MarkReadItem";
-import { CopyTextItem, DeleteItem, EditItem, MarkUnreadItem } from "./views/messageMenuItems";
 import MessageLinkHoverCard, {
   attachmentToHoverPreview,
   messageToHoverPreview,
@@ -70,6 +70,7 @@ const setup: Setup = (ctx) => {
       channels.seedChannel(view.channel);
       channels.patchChannel(view.channel.id, view.channel);
       users.cacheUsers(view.users);
+      if (view.lastRead) unread.seedLastRead(view.channel.id, view.lastRead);
     },
     onHistoryLoaded: (channelId, pinCount) => {
       for (const hook of loadedHooks()) hook(channelId, pinCount);
@@ -82,6 +83,7 @@ const setup: Setup = (ctx) => {
     setLastReadByChannel: unread.setLastReadByChannel,
     setThreadRead: unread.setThreadRead,
     threadReadTsFor: unread.threadReadTsFor,
+    setThreadReadTs: unread.setThreadReadTs,
     setUnreadChannelIds: unread.setUnreadChannelIds,
     setUnreadDividerTs: unread.setUnreadDividerTs,
     syncChannelRead: unread.syncChannelRead,
@@ -108,11 +110,14 @@ const setup: Setup = (ctx) => {
   const tabLabel = (content: PaneContent) =>
     content.kind === "channel" || content.kind === "dm" ? titles.label(content.id) : "…";
 
+  const conversationIdentity = (content: PaneContent) =>
+    content.kind === "channel" || content.kind === "dm" ? content.id : content;
   ctx.add(
     "shell.pane",
     {
       primary: true,
       kind: "channel",
+      identity: conversationIdentity,
       size: 0.5,
       singleton: false,
       tabLabel,
@@ -129,6 +134,7 @@ const setup: Setup = (ctx) => {
     {
       primary: true,
       kind: "dm",
+      identity: conversationIdentity,
       size: 0.5,
       singleton: false,
       tabLabel,
@@ -139,10 +145,14 @@ const setup: Setup = (ctx) => {
   );
   const loadedMessage = (channelId: ChannelId, ts: Ts) =>
     messages.findAllMessageLocations(channelId, ts)[0]?.list.find((m) => m.ts === ts);
+  const shownMessage = (channelId: ChannelId, ts: Ts) => {
+    const msg = loadedMessage(channelId, ts);
+    return !!msg && isShown(msg);
+  };
   ctx.add(
     "message-links.load",
     async (channelId, ts, threadTs) =>
-      !!loadedMessage(channelId, ts) ||
+      shownMessage(channelId, ts) ||
       (threadTs === ts && (await messages.ensureChannelMessage(channelId, ts))),
   );
   const blockKitResolver = createBlockKitResolver(ctx.use("messages.blockKit"));
@@ -176,12 +186,12 @@ const setup: Setup = (ctx) => {
   ctx.add("conversations.opened", (view) => setLastOpened(view.id));
   ctx.add("blockkit.entitySource", createEntitySource(lastOpened));
   ctx.add("messages.channelMenu", MarkReadItem, { order: 0 });
-  ctx.add("messages.bar", liveOnly(EditButton), { order: 0 });
   ctx.add("messages.body", FeedbackBody, { order: 30 });
-  ctx.add("messages.menu", liveOnly(EditItem), { order: 0 });
-  ctx.add("messages.menu", liveOnly(MarkUnreadItem), { order: 50 });
-  ctx.add("messages.menu", CopyTextItem, { order: 60 });
-  ctx.add("messages.menu", DeleteItem, { order: 100 });
+  ctx.add("messages.layout", defaultMessageLayout, { id: "messages.layout" });
+  ctx.add("messages.action", editAction, { order: 0 });
+  ctx.add("messages.action", markUnreadAction, { order: 90 });
+  ctx.add("messages.action", copyTextAction, { order: 110 });
+  ctx.add("messages.action", deleteAction, { order: 140 });
 };
 
 export default setup;

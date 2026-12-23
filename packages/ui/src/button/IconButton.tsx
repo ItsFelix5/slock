@@ -1,7 +1,8 @@
 import "./IconButton.css";
 import type { JSX } from "@solidjs/web";
-import { omit } from "solid-js";
+import { omit, Show } from "solid-js";
 import Icon, { type IconName } from "../media/Icon";
+import Tooltip from "../overlay/Tooltip";
 
 interface IconButtonProps extends JSX.ButtonHTMLAttributes<HTMLButtonElement> {
   active?: boolean;
@@ -26,7 +27,7 @@ export default function IconButton(props: IconButtonProps) {
     "tone",
   );
 
-  return (
+  const button = (
     <button
       aria-label={props.label}
       class={[
@@ -41,5 +42,11 @@ export default function IconButton(props: IconButtonProps) {
     >
       <Icon name={props.icon} size={props.iconSize ?? 16} />
     </button>
+  );
+
+  return (
+    <Show fallback={button} when={props.label}>
+      <Tooltip content={props.label}>{button}</Tooltip>
+    </Show>
   );
 }

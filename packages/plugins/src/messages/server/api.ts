@@ -7,7 +7,7 @@ export function historyParams(
   base: Record<string, string>,
   searchParams: URLSearchParams,
 ): Record<string, string> {
-  const params = { ...base };
+  const params: Record<string, string> = { ...base, include_all_metadata: "true" };
   for (const key of HISTORY_PARAM_KEYS) {
     const value = searchParams.get(key);
     if (value) params[key] = value;

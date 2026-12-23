@@ -1,167 +1,24 @@
-import type { ChartAxisConfig, ChartSeries, DataVisualizationBlock } from "@slock/types";
-import { For, Match, Show, Switch } from "solid-js";
+import type { DataVisualizationBlock } from "@slock/types";
+import { Match, Show, Switch } from "solid-js";
 import Unsupported from "../Unsupported";
+import { CartesianChart } from "./CartesianChart";
+import { ChartLegend, seriesColorVar } from "./ChartLegend";
+import { formatFull } from "./chartScale";
 import "./DataVisualization.css";
 
-const CHART_W = 300;
-const CHART_H = 140;
-const CHART_PAD = 10;
-
-function seriesColorVar(index: number) {
-  return `var(--bk-chart-series-${(index % 4) + 1})`;
-}
-
-function seriesValues(series: ChartSeries[], categories: string[]) {
-  return series.map((s) =>
-    categories.map((c, i) => s.data.find((p) => p.label === c) ?? s.data[i]),
-  );
-}
-
-function Legend(props: { items: { label: string; color: string }[] }) {
-  return (
-    <div class="bk-chart-legend">
-      <For each={props.items}>
-        {(item) => (
-          <div class="bk-chart-legend-item flex-align-center">
-            <i style={{ background: item.color }} />
-            <span>{item.label}</span>
-          </div>
-        )}
-      </For>
-    </div>
-  );
-}
-
-function AxisCaption(props: { axisConfig?: ChartAxisConfig }) {
-  return (
-    <Show when={props.axisConfig?.x_label || props.axisConfig?.y_label}>
-      <div class="bk-chart-axis-labels">
-        <Show when={props.axisConfig?.y_label}>
-          <span class="bk-chart-axis-label-y">{props.axisConfig?.y_label}</span>
-        </Show>
-        <Show when={props.axisConfig?.x_label}>
-          <span class="bk-chart-axis-label-x">{props.axisConfig?.x_label}</span>
-        </Show>
-      </div>
-    </Show>
-  );
-}
-
-function BarChart(props: { series: ChartSeries[]; categories: string[] }) {
-  const rows = () => seriesValues(props.series, props.categories);
-  const innerW = CHART_W - CHART_PAD * 2;
-  const innerH = CHART_H - CHART_PAD * 2;
-  const bounds = () => {
-    const values = rows().flatMap((r) => r.map((p) => p?.value ?? 0));
-    const max = Math.max(0, ...values);
-    const min = Math.min(0, ...values);
-    return { max: max === min ? max + 1 : max, min };
-  };
-  const toY = (value: number) => {
-    const { max, min } = bounds();
-    return CHART_PAD + innerH - ((value - min) / (max - min)) * innerH;
-  };
-  const zeroY = () => toY(0);
-  const groupW = () => innerW / Math.max(1, props.categories.length);
-  const barW = () => groupW() / Math.max(1, props.series.length) - 4;
-
-  return (
-    <svg class="bk-chart-svg" viewBox={`0 0 ${CHART_W} ${CHART_H}`}>
-      <line
-        stroke="var(--border-strong)"
-        x1={CHART_PAD}
-        x2={CHART_W - CHART_PAD}
-        y1={zeroY()}
-        y2={zeroY()}
-      />
-      <For each={props.categories}>
-        {(_category, ci) => (
-          <For each={rows()}>
-            {(row, si) => {
-              const value = row[ci()]?.value ?? 0;
-              const x = CHART_PAD + ci() * groupW() + si() * (barW() + 4) + 2;
-              const top = Math.min(toY(value), zeroY());
-              const height = Math.max(Math.abs(toY(value) - zeroY()), 1);
-              return (
-                <rect
-                  fill={seriesColorVar(si())}
-                  height={height}
-                  rx={2}
-                  width={Math.max(barW(), 1)}
-                  x={x}
-                  y={top}
-                />
-              );
-            }}
-          </For>
-        )}
-      </For>
-    </svg>
-  );
-}
-
-function LineChart(props: { series: ChartSeries[]; categories: string[]; filled?: boolean }) {
-  const rows = () => seriesValues(props.series, props.categories);
-  const innerW = CHART_W - CHART_PAD * 2;
-  const innerH = CHART_H - CHART_PAD * 2;
-  const bounds = () => {
-    const values = rows().flatMap((r) => r.map((p) => p?.value ?? 0));
-    const max = Math.max(0, ...values);
-    const min = Math.min(0, ...values);
-    return { max: max === min ? max + 1 : max, min };
-  };
-  const toX = (index: number) => {
-    const count = props.categories.length;
-    return CHART_PAD + (count <= 1 ? innerW / 2 : (index / (count - 1)) * innerW);
-  };
-  const toY = (value: number) => {
-    const { max, min } = bounds();
-    return CHART_PAD + innerH - ((value - min) / (max - min)) * innerH;
-  };
-  const zeroY = () => toY(0);
-
-  return (
-    <svg class="bk-chart-svg" viewBox={`0 0 ${CHART_W} ${CHART_H}`}>
-      <line
-        stroke="var(--border-strong)"
-        x1={CHART_PAD}
-        x2={CHART_W - CHART_PAD}
-        y1={zeroY()}
-        y2={zeroY()}
-      />
-      <For each={rows()}>
-        {(row, si) => {
-          const points = row.map((p, i) => ({
-            x: toX(i),
-            y: toY(p?.value ?? 0),
-          }));
-          const linePath = points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
-          const areaPath = `${linePath} L${points.at(-1)?.x},${zeroY()} L${points[0]?.x},${zeroY()} Z`;
-          return (
-            <>
-              <Show when={props.filled}>
-                <path d={areaPath} fill={seriesColorVar(si())} fill-opacity={0.18} stroke="none" />
-              </Show>
-              <path d={linePath} fill="none" stroke={seriesColorVar(si())} stroke-width={2} />
-              <For each={points}>
-                {(p) => <circle cx={p.x} cy={p.y} fill={seriesColorVar(si())} r={2.5} />}
-              </For>
-            </>
-          );
-        }}
-      </For>
-    </svg>
-  );
-}
+const PERCENT_FORMAT = new Intl.NumberFormat(undefined, {
+  maximumFractionDigits: 1,
+  style: "percent",
+});
 
 function PieChart(props: { segments: { label: string; value: number }[] }) {
-  const total = () => props.segments.reduce((sum, s) => sum + (s.value ?? 0), 0) || 1;
+  const total = () => props.segments.reduce((sum, s) => sum + s.value, 0) || 1;
   const gradient = () => {
     let acc = 0;
     return props.segments
       .map((s, i) => {
         const start = (acc / total()) * 360;
-        acc += s.value ?? 0;
+        acc += s.value;
         return `${seriesColorVar(i)} ${start}deg ${(acc / total()) * 360}deg`;
       })
       .join(", ");
@@ -169,18 +26,14 @@ function PieChart(props: { segments: { label: string; value: number }[] }) {
   return (
     <div class="bk-chart-pie-wrap flex-align-center">
       <div class="bk-chart-pie" style={{ background: `conic-gradient(${gradient()})` }} />
-      <Legend
-        items={props.segments.map((s, i) => ({
-          color: seriesColorVar(i),
-          label: `${s.label} (${s.value})`,
+      <ChartLegend
+        items={props.segments.map((s) => ({
+          label: s.label,
+          value: `${formatFull(s.value)} · ${PERCENT_FORMAT.format(s.value / total())}`,
         }))}
       />
     </div>
   );
-}
-
-function seriesLegend(series: ChartSeries[]) {
-  return series.map((s, i) => ({ color: seriesColorVar(i), label: s.name }));
 }
 
 export function DataVisualization(props: { block: DataVisualizationBlock }) {
@@ -191,32 +44,22 @@ export function DataVisualization(props: { block: DataVisualizationBlock }) {
         <Match keyed when={props.block.chart.type === "pie" ? props.block.chart : undefined}>
           {(c) => <PieChart segments={c.segments} />}
         </Match>
-        <Match keyed when={props.block.chart.type === "bar" ? props.block.chart : undefined}>
-          {(c) => (
-            <>
-              <BarChart categories={c.axis_config.categories} series={c.series} />
-              <Legend items={seriesLegend(c.series)} />
-              <AxisCaption axisConfig={c.axis_config} />
-            </>
-          )}
-        </Match>
         <Match
           keyed
           when={
-            props.block.chart.type === "line" || props.block.chart.type === "area"
+            props.block.chart.type === "bar" ||
+            props.block.chart.type === "line" ||
+            props.block.chart.type === "area"
               ? props.block.chart
               : undefined
           }
         >
           {(c) => (
             <>
-              <LineChart
-                categories={c.axis_config.categories}
-                filled={c.type === "area"}
-                series={c.series}
-              />
-              <Legend items={seriesLegend(c.series)} />
-              <AxisCaption axisConfig={c.axis_config} />
+              <CartesianChart axisConfig={c.axis_config} kind={c.type} series={c.series} />
+              <Show when={c.series.length > 1}>
+                <ChartLegend items={c.series.map((s) => ({ label: s.name }))} />
+              </Show>
             </>
           )}
         </Match>

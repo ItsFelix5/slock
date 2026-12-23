@@ -8,6 +8,7 @@ type RequestBody = {
   channelId?: string;
   clientMsgId?: string;
   draftId?: string;
+  unfurl?: string[];
   lastUpdatedTs?: string;
   threadTs?: string;
 };
@@ -52,9 +53,11 @@ export async function fakeDraftServer(initial: DraftEntry[] = [], hostEnv?: Fake
         blocks: body.blocks ?? [],
         channelId: ch(String(body.channelId)),
         clientMsgId: String(body.clientMsgId),
+        files: [],
         id,
         lastUpdatedTs,
         threadTs: body.threadTs ? stamp(body.threadTs) : undefined,
+        unfurl: body.unfurl ?? [],
       };
       state.drafts = [...state.drafts.filter((d) => d.id !== id), entry];
       return reply({ id, lastUpdatedTs });

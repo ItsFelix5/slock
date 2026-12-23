@@ -1,8 +1,8 @@
 import type { Services } from "@slock/core/types";
 import { appProfile } from "@slock/plugins/slack/client/api/apps";
 import { createLocalPref } from "@slock/plugins/slack/client/api/localPref";
-import { mapUser, SLACK_USER_ID } from "@slock/slack";
-import type { User, UserId } from "@slock/types";
+import { isUserId, mapUser, SLACK_USER_ID } from "@slock/slack";
+import type { RawUser, User, UserId } from "@slock/types";
 import { createMemo } from "solid-js";
 import { createDerivedUsers } from "./derivedUsers";
 import { createPresence, type Presence } from "./presence";
@@ -16,6 +16,7 @@ export function createUsersStore(
     currentUserBase: () => User | undefined;
     isSelfOnline: () => boolean;
     panes: Pick<Services["shell.panes"], "closePane" | "openInNewPane" | "panes">;
+    updateCurrentUser: (changes: Partial<User>) => void;
   },
   api: UsersApi = DEFAULT_USERS_API,
 ) {
@@ -23,11 +24,12 @@ export function createUsersStore(
   const presence = createPresence(api.fetchUserPresence);
   const profiles = createUserProfiles(api.fetchUserProfile);
   const currentUserId = createMemo(() => deps.currentUserBase()?.id);
-  const { overrides, ...selfWrites } = createSelfWrites({
+  const selfWrites = createSelfWrites({
     api,
     mergeCustomFields: profiles.mergeCustomFields,
     presence,
     selfId: currentUserId,
+    updateSelf: deps.updateCurrentUser,
   });
 
   const [nicknames, persistNicknames] = createLocalPref<Record<UserId, string>>("nicknames", {});
@@ -98,10 +100,15 @@ export function createUsersStore(
       if (!base) return base;
 
       const shown = presence.known(base.id) ?? (deps.isSelfOnline() ? "active" : "away");
-      return withNickname({ ...base, presence: shown, ...overrides() });
+      return withNickname({ ...base, presence: shown });
     },
     { equals: sameUser },
   );
+
+  function applyUserChange(raw: RawUser): void {
+    if (raw.id === currentUserId()) deps.updateCurrentUser(mapUser(raw));
+    else if (isUserId(raw.id)) records.invalidate(raw.id);
+  }
 
   function nicknameFor(id: UserId): string | undefined {
     return nicknames()[id];
@@ -131,6 +138,7 @@ export function createUsersStore(
 
   return {
     ...selfWrites,
+    applyUserChange,
     botBio,
     cacheUsers,
     closeUserProfile,
@@ -145,7 +153,7 @@ export function createUsersStore(
     nicknameFor,
     openUserProfile,
     presenceFor,
-    profileStartDateFor: profiles.profileStartDateFor,
+    profileFor: profiles.profileFor,
     searchUsers,
     setNickname,
     setPresenceOverrides: presence.record,

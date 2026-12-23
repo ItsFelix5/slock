@@ -2,6 +2,7 @@ account
 activity
 appearance
 app-home
+app-senders
 attachments
 bootstrap
 canvas
@@ -24,9 +25,11 @@ files-panel
 gifs
 home
 http
+huddles
 keybinds
 later
 layout-tabs-split
+message-actions
 message-links
 message-media
 messages

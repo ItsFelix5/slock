@@ -175,6 +175,18 @@ describe("buildRichTextBlocks", () => {
     });
   });
 
+  test("bullet items do not advance the numbering of a list that follows them", () => {
+    const ops: DeltaOp[] = [
+      { insert: "a" },
+      block({ list: "bullet" }),
+      { insert: "b" },
+      block({ list: "ordered" }),
+    ];
+    const [, ordered] = richText(buildRichTextBlocks(ops)).elements;
+    expect(ordered).toMatchObject({ style: "ordered", type: "rich_text_list" });
+    expect(ordered).not.toHaveProperty("offset");
+  });
+
   test("quote lines merge and an empty quote keeps an empty text element", () => {
     const quote = { blockquote: true };
     expect(

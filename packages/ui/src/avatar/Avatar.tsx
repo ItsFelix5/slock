@@ -1,5 +1,5 @@
 import { createSignal, Show } from "solid-js";
-import { imageSrc } from "../media/mediaSrc";
+import { avatarSrc } from "../media/mediaSrc";
 import "./Avatar.css";
 
 export const DEFAULT_AVATAR_COLOR = "#616061";
@@ -7,6 +7,7 @@ export const DEFAULT_AVATAR_COLOR = "#616061";
 export interface AvatarUser {
   avatarColor: string;
   avatarUrl?: string;
+  deactivated?: boolean;
   id: string;
   isBot?: boolean;
   name: string;
@@ -19,7 +20,11 @@ interface AvatarProps {
   user: AvatarUser;
 }
 
-export function AvatarImage(props: { alt?: string; avatarUrl: string | undefined }) {
+export function AvatarImage(props: {
+  alt?: string;
+  avatarUrl: string | undefined;
+  full?: boolean;
+}) {
   const [imageFailed, setImageFailed] = createSignal(false);
 
   return (
@@ -38,7 +43,7 @@ export function AvatarImage(props: { alt?: string; avatarUrl: string | undefined
           fetchpriority="low"
           loading="lazy"
           onError={() => setImageFailed(true)}
-          src={imageSrc(props.avatarUrl)}
+          src={avatarSrc(props.avatarUrl, !!props.full)}
         />
       </Show>
     </>
@@ -50,8 +55,13 @@ export default function Avatar(props: AvatarProps) {
   const presenceClass = () => (props.user.presence === "away" ? "away" : "");
 
   return (
-    <span class={`avatar ${sizeClass()}`} style={{ background: props.user.avatarColor }}>
-      <AvatarImage avatarUrl={props.user.avatarUrl} />
+    <span class={`avatar ${sizeClass()}`}>
+      <span
+        class={["avatar-face fill", { "avatar-deactivated": props.user.deactivated }]}
+        style={{ background: props.user.avatarColor }}
+      >
+        <AvatarImage avatarUrl={props.user.avatarUrl} />
+      </span>
       <Show when={props.showPresence && !props.user.isBot && props.user.presence}>
         <span class={`avatar-presence-dot ${presenceClass()}`} />
       </Show>

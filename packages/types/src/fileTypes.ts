@@ -89,7 +89,9 @@ export interface Attachment {
   callbackId?: string;
 
   channelId?: ChannelId;
+  children?: Attachment[];
   color?: string;
+  embedHeight?: number;
   embedUrl?: string;
 
   fallback?: string;
@@ -102,12 +104,11 @@ export interface Attachment {
   fromUrl?: string;
   id?: number;
   imageHeight?: number;
+  imageIsThumb?: boolean;
   imageUrl?: string;
   imageWidth?: number;
 
   isMessageUnfurl?: boolean;
-
-  postedAt?: string;
 
   pretext?: string;
   serviceIcon?: string;

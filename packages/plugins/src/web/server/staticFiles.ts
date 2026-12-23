@@ -1,5 +1,9 @@
 import { isCompressible } from "@slock/installer/compressible";
-import { acceptsEncoding, headersWithVary } from "@slock/plugins/http/server/api/compression";
+import {
+  acceptsEncoding,
+  encodeBlob,
+  headersWithVary,
+} from "@slock/plugins/http/server/api/compression";
 
 const ENCODINGS = [
   { encoding: "br", extension: ".br" },
@@ -9,11 +13,27 @@ const ENCODINGS = [
 const IMMUTABLE = "public, max-age=31536000, immutable";
 const ONE_WEEK = "public, max-age=604800";
 
-export function cacheControlFor(pathname: string): string {
+function cacheControlFor(pathname: string): string {
   if (pathname.startsWith("/assets/")) return IMMUTABLE;
   if (pathname.startsWith("/public/fonts/")) return IMMUTABLE;
   if (pathname.startsWith("/public/")) return ONE_WEEK;
   return "no-cache";
+}
+
+export async function builtAssetResponse(
+  { contentType, contents }: { contentType: string; contents: Blob },
+  pathname: string,
+  requestHeaders: Headers,
+): Promise<Response> {
+  const headers = headersWithVary({
+    "cache-control": cacheControlFor(pathname),
+    "content-type": contentType,
+  });
+  const encoded = isCompressible(contentType)
+    ? await encodeBlob(contents, requestHeaders.get("accept-encoding"))
+    : undefined;
+  if (encoded) headers.set("content-encoding", encoded.encoding);
+  return new Response(encoded?.bytes ?? contents, { headers });
 }
 
 export async function serveFile(

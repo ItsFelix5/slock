@@ -14,7 +14,7 @@ const ENTRY_WAIT_MS = 2000;
 export type PaneEntry = "composer";
 
 function focusEntryTarget(el: HTMLElement) {
-  el.focus({ preventScroll: !!el.closest(".message-list") });
+  el.focus({ preventScroll: el.matches("[data-message-ts]") });
 }
 
 function paneRows(pane: Element): HTMLElement[] {

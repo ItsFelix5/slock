@@ -36,24 +36,21 @@ export type SuggestionOptions = {
   channelId?: () => ChannelId | undefined;
 };
 
+const USER_LIMIT = 50;
+
 const SPECIAL_MENTIONS: Omit<SpecialMentionSuggestItem, "kind">[] = [
   { description: "Notify everyone in this channel", id: "channel", name: "channel" },
   { description: "Notify online people in this channel", id: "here", name: "here" },
 ];
 
-function specialMentionItems(
-  triggerKind: "user" | "userlink",
-  query: string,
-  canBroadcast: boolean,
-): SpecialMentionSuggestItem[] {
-  if (triggerKind !== "user" || !canBroadcast) return [];
+function specialMentionItems(query: string, canBroadcast: boolean): SpecialMentionSuggestItem[] {
+  if (!canBroadcast) return [];
   return SPECIAL_MENTIONS.filter((m) => m.id.startsWith(query)).map(
     (m): SpecialMentionSuggestItem => ({ ...m, kind: "special" }),
   );
 }
 
-function usergroupItems(triggerKind: "user" | "userlink", query: string): UsergroupSuggestItem[] {
-  if (triggerKind !== "user") return [];
+function usergroupItems(query: string): UsergroupSuggestItem[] {
   return fuzzySearch(usergroups.mentionableUsergroups(), {
     query,
     text: (g) => stripLeadingAt(g.name),
@@ -89,11 +86,15 @@ export function createStaticSuggestion(
     const items = lineCommands ? ranked : ranked.slice(0, 8);
     return items.length > 0 ? { active: 0, items, kind, start } : null;
   }
-  const entries = emojiIndex.allEmojiEntries();
-  const ranked = query ? emojiIndex.searchEmoji(entries, query) : emojiIndex.frequentEmoji();
-  const items: EmojiSuggestItem[] = ranked
-    .slice(0, 50)
-    .map((e) => ({ kind: "emoji", name: e.name, unicode: e.unicode }));
+  const ranked = query
+    ? emojiIndex.searchEmoji(query)
+    : emojiIndex.frequentEmoji().map((entry) => ({ entry, matched: entry.name }));
+  const items: EmojiSuggestItem[] = ranked.slice(0, 50).map(({ entry, matched }) => ({
+    alias: matched === entry.name ? undefined : matched,
+    kind: "emoji",
+    name: entry.name,
+    unicode: entry.unicode,
+  }));
   return items.length > 0 ? { active: 0, items, kind, start } : null;
 }
 
@@ -114,90 +115,57 @@ export function updateUserSuggestions(
   requestId: number,
   currentRequestId: () => number,
 ) {
-  const me = usersStore.currentUserId();
   const channelId = trigger.kind === "user" ? opts.channelId?.() : undefined;
-  const roster = channelId ? channelsStore.channelRosterIds(channelId) : undefined;
-  const managerIds = channelId ? channelsStore.channelManagerIds(channelId) : undefined;
-  const canBroadcast = (id: ChannelId | undefined) =>
-    opts.includeBroadcastMentions !== false && isChannelBroadcastManager(id);
-  const specials = specialMentionItems(trigger.kind, query, canBroadcast(channelId));
-  const groups = usergroupItems(trigger.kind, query);
-  const toItems = (
-    users: User[],
-  ): (UserSuggestItem | SpecialMentionSuggestItem | UsergroupSuggestItem)[] => [
-    ...specials,
-    ...groups,
-    ...fuzzySearch(users, {
+  const me = usersStore.currentUser();
+  const pool = new Map<string, User>(usersStore.knownUsers().map((u) => [u.id, u]));
+  if (me) pool.set(me.id, me);
+  const userItems = (): UserSuggestItem[] => {
+    const roster = channelId ? channelsStore.channelRosterIds(channelId) : undefined;
+    return fuzzySearch([...pool.values()], {
+      altText: (u) => [u.realName, u.originalName].filter(Boolean).join(" "),
       frequency: (u) => prefsStore.frecencyScore(u.id),
+      looseTiers: true,
+      priority: (u) => Number(roster?.has(u.id) ?? false),
       query,
       text: (u) => u.name,
     })
-      .slice(0, 8)
-      .map(
-        (u): UserSuggestItem => ({
-          id: u.id,
-          kind: "user",
-          name: u.name,
-          notInChannel: roster ? !roster.has(u.id) : false,
-          user: u,
-        }),
-      ),
-  ];
-  const localUsers = usersStore.knownUsers().filter((u) => u.id !== me);
-  const buildState = (
-    items: (UserSuggestItem | SpecialMentionSuggestItem | UsergroupSuggestItem)[],
-  ): SuggestState =>
-    trigger.kind === "user"
-      ? { active: 0, items, kind: "user", start: trigger.start }
-      : {
-          active: 0,
-          items: items.filter((item): item is UserSuggestItem => item.kind === "user"),
-          kind: "userlink",
-          start: trigger.start,
-        };
-  opts.setSuggest(buildState(toItems(localUsers)));
-  if (channelId && !roster) {
-    channelsStore.ensureChannelRoster(channelId).then((resolved) => {
-      if (requestId !== currentRequestId() || !resolved) return;
-      const flag = (item: UserSuggestItem): UserSuggestItem => ({
-        ...item,
-        notInChannel: !resolved.has(item.id),
-      });
-      opts.setSuggest((prev) => {
-        if (prev?.kind === "userlink" && trigger.kind === "userlink")
-          return { ...prev, items: prev.items.map(flag) };
-        if (prev?.kind === "user" && trigger.kind === "user")
-          return {
-            ...prev,
-            items: prev.items.map((item) => (item.kind === "user" ? flag(item) : item)),
-          };
-        return prev;
-      });
-    });
-  }
-  if (channelId && !managerIds && trigger.kind === "user") {
-    channelsStore.ensureChannelManagers(channelId).then(() => {
-      if (requestId !== currentRequestId()) return;
-      opts.setSuggest((prev) => {
-        if (prev?.kind !== "user") return prev;
-        const items = prev.items.filter((item) => item.kind !== "special");
-        return {
-          ...prev,
-          items: [...specialMentionItems("user", query, canBroadcast(channelId)), ...items],
-        };
-      });
-    });
-  }
+      .slice(0, USER_LIMIT)
+      .map((u) => ({
+        id: u.id,
+        kind: "user",
+        name: u.name,
+        notInChannel: roster ? !roster.has(u.id) : false,
+        user: u,
+        you: u.id === me?.id,
+      }));
+  };
+  const buildState = (): SuggestState => {
+    if (trigger.kind === "userlink")
+      return { active: 0, items: userItems(), kind: "userlink", start: trigger.start };
+    const canBroadcast =
+      opts.includeBroadcastMentions !== false && isChannelBroadcastManager(channelId);
+    const items = [
+      ...specialMentionItems(query, canBroadcast),
+      ...usergroupItems(query),
+      ...userItems(),
+    ];
+    return { active: 0, items, kind: "user", start: trigger.start };
+  };
+  const refresh = () => {
+    if (requestId !== currentRequestId()) return;
+    opts.setSuggest((prev) => (prev?.kind === trigger.kind ? buildState() : prev));
+  };
+  opts.setSuggest(buildState());
+  if (channelId && !channelsStore.channelRosterIds(channelId))
+    channelsStore.ensureChannelRoster(channelId).then(refresh);
+  if (channelId && !channelsStore.channelManagerIds(channelId))
+    channelsStore.ensureChannelManagers(channelId).then(refresh);
   if (!query) return;
   usersStore
-    .searchUsers(query, me)
+    .searchUsers(query)
     .then((found) => {
-      if (requestId !== currentRequestId()) return;
-      const merged = new Map<string, User>(localUsers.map((u) => [u.id, u]));
-      for (const user of found) merged.set(user.id, user);
-      opts.setSuggest((prev) =>
-        prev?.kind === trigger.kind ? buildState(toItems([...merged.values()])) : prev,
-      );
+      for (const user of found) pool.set(user.id, user);
+      refresh();
     })
     .catch(() => {});
 }

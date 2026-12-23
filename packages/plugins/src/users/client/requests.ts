@@ -37,6 +37,7 @@ export async function fetchUserProfile(id: string, signal?: AbortSignal): Promis
   if (!data.ok) throw replyError(data, "users.profile.get failed");
   return {
     customFields: mapCustomFields(data.profile),
+    email: data.profile.email || undefined,
     startDate: mapStartDate(data.profile),
   };
 }
@@ -52,13 +53,29 @@ export async function setStatus(text: string, emoji: string, expiration: number)
   if (!data.ok) throw replyError(data, "users.profile.set failed");
 }
 
-export async function setProfileFields(fields: {
+type ProfileFields = {
   displayName?: string;
   fullName?: string;
   title?: string;
   pronouns?: string;
   customFields?: Record<string, string>;
-}): Promise<void> {
+};
+
+function holdsSent(saved: RawUserProfile, sent: ProfileFields): boolean {
+  const same = (held: string | undefined, wanted: string | undefined) =>
+    wanted === undefined || (held ?? "").trim() === wanted.trim();
+  return (
+    same(saved.display_name, sent.displayName) &&
+    same(saved.real_name, sent.fullName) &&
+    same(saved.title, sent.title) &&
+    same(saved.pronouns, sent.pronouns) &&
+    Object.entries(sent.customFields ?? {}).every(([id, value]) =>
+      same(saved.fields?.[id]?.value, value),
+    )
+  );
+}
+
+export async function setProfileFields(fields: ProfileFields): Promise<void> {
   const profile: Record<string, unknown> = {};
   if (fields.displayName !== undefined) profile.display_name = fields.displayName;
   if (fields.fullName !== undefined) profile.real_name = fields.fullName;
@@ -69,8 +86,9 @@ export async function setProfileFields(fields: {
       Object.entries(fields.customFields).map(([id, value]) => [id, { alt: "", value }]),
     );
   }
-  const data = await apiPut("/api/profile", { profile });
+  const data = await apiPut<{ profile?: RawUserProfile }>("/api/profile", { profile });
   if (!data.ok) throw replyError(data, "users.profile.set failed");
+  if (data.profile && !holdsSent(data.profile, fields)) throw new Error("Slack didn't save that.");
 }
 
 export async function uploadProfilePhoto(file: File): Promise<string | undefined> {

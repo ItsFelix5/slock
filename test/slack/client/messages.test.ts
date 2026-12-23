@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import type { RawMessage } from "@slock/types";
-import { isMyRelayedMessage } from "../../../packages/plugins/src/messages/client/lib/relayedMessages";
 import {
   mapMessage,
   mapVisibleMessage,
@@ -30,6 +29,17 @@ describe("mapMessage", () => {
       ts: TS,
       userId: uid("U1"),
     });
+  });
+
+  test("huddle threads are system rows that carry their room", () => {
+    const message = mapMessage({
+      room: { channels: ["C1"], id: "R1", participants: ["U1"] },
+      subtype: "huddle_thread",
+      ts: TS,
+      user: "USLACKBOT",
+    });
+    expect(message).toMatchObject({ kind: "system", subtype: "huddle_thread" });
+    expect(message.huddle?.id).toBe("R1");
   });
 
   test("bot messages fall back to the bot id as author", () => {
@@ -73,6 +83,14 @@ describe("mapMessage", () => {
     expect(
       mapMessage({ subtype: "channel_join", text: "<@U1> joined", ts: TS, user: "U1" }).text,
     ).toBe("<@U1> joined");
+    expect(
+      mapMessage({
+        subtype: "channel_posting_permissions",
+        text: "changed channel posting permissions.",
+        ts: TS,
+        user: "U1",
+      }),
+    ).toMatchObject({ kind: "system", text: "<@U1> changed channel posting permissions." });
   });
 
   test("threadTs is dropped for the root of a thread", () => {
@@ -84,12 +102,15 @@ describe("mapMessage", () => {
 
   test("tombstones and thread_hidden are deleted", () => {
     expect(mapMessage({ subtype: "tombstone", ts: TS }).deleted).toBe(true);
+    expect(mapMessage({ subtype: "tombstone", ts: TS, user: "USLACKBOT" }).userId).toBeUndefined();
     expect(mapMessage({ subtype: "thread_hidden", ts: TS }).deleted).toBe(true);
     expect(mapMessage({ ts: TS }).deleted).toBeUndefined();
   });
 
   test("thread_broadcast marks a broadcast", () => {
     expect(mapMessage({ subtype: "thread_broadcast", ts: TS }).isBroadcast).toBe(true);
+    const botFileReply = { root: { ts: "1.1" }, subtype: "bot_message", ts: TS };
+    expect(mapMessage(botFileReply).isBroadcast).toBe(true);
   });
 
   test("maps the thread root recursively", () => {
@@ -177,12 +198,17 @@ describe("helpers", () => {
     expect(isRawMessage({})).toBe(false);
   });
 
-  test("isMyRelayedMessage matches the relay bot by original name", () => {
-    const relayed = { botId: RELAY_BOT_ID, botName: "felix" };
-    expect(isMyRelayedMessage(relayed, { name: "nick", originalName: "felix" })).toBe(true);
-    expect(isMyRelayedMessage(relayed, { name: "felix" })).toBe(true);
-    expect(isMyRelayedMessage(relayed, { name: "other" })).toBe(false);
-    expect(isMyRelayedMessage({ botId: "B2", botName: "felix" }, { name: "felix" })).toBe(false);
-    expect(isMyRelayedMessage(relayed, undefined)).toBe(false);
+  test("the relay sender comes from metadata, only for the relay bot", () => {
+    const metadata = { event_payload: { user: "U9" }, event_type: "slock_relay" };
+    expect(mapMessage({ bot_id: RELAY_BOT_ID, metadata, ts: TS })).toMatchObject({
+      botId: RELAY_BOT_ID,
+      userId: uid("U9"),
+    });
+    expect(mapMessage({ bot_id: "B2", metadata, ts: TS }).userId).toBe(uid("B2"));
+    expect(mapMessage({ bot_id: RELAY_BOT_ID, ts: TS }).userId).toBe(uid(RELAY_BOT_ID));
+  });
+
+  test("app_id maps to appId", () => {
+    expect(mapMessage({ app_id: "A1", ts: TS, user: "U1" }).appId).toBe("A1");
   });
 });

@@ -1,10 +1,11 @@
 import { service } from "@slock/core/solid";
 import { createMemo, createSignal, onSettled } from "solid-js";
 import { bindLinePrefix, type LinePrefixFormat } from "./blockShortcuts";
+import ColumnBreakBlot from "./ColumnBreakBlot";
+import ContainerBlot from "./ContainerBlot";
 import ContextBlot from "./ContextBlot";
 import DividerBlot from "./DividerBlot";
 import { useEditorShortcuts } from "./editorShortcuts";
-import { wireEmbedCaretEscape } from "./embedCaret";
 import FormatBubble from "./format/FormatBubble";
 import LinkEditPopover from "./format/LinkEditPopover";
 import { createLinkEditController } from "./format/linkEdit";
@@ -13,7 +14,7 @@ import { wireListOffsetCleanup } from "./listOffset";
 import { wireArrowDownExit, wireMarkdownAutoformat } from "./markdownAutoformat";
 import Quill from "./quill";
 import { BASE_FORMATS, EXTENDED_FORMATS, quillKeyboardBindings } from "./quillKeyboard";
-import { pasteCaptureHandler, stripPastedHeader } from "./quillPaste";
+import { stripPastedHeader, wirePasteCapture } from "./quillPaste";
 import "./editor.css";
 import "../tag/tag.css";
 import "./editorLists.css";
@@ -26,6 +27,8 @@ interface QuillEditorProps {
   formats?: string[];
   id?: string;
   keepPastedHeaders?: boolean;
+  linkButtons?: boolean;
+  lineFormats?: string[];
   linePrefixes?: LinePrefixFormat[];
   ariaLabel?: string;
   ariaMultiline?: boolean;
@@ -48,14 +51,24 @@ export default function QuillEditor(props: QuillEditorProps) {
   let container: HTMLDivElement | undefined;
   let quill: Quill | undefined;
   const [mounted, setMounted] = createSignal<Quill>();
+  const lineFormats = () => props.lineFormats ?? [];
   const formats = createMemo(
     () =>
       props.formats ??
-      ((props.extendedFormats ?? true) ? [...BASE_FORMATS, ...EXTENDED_FORMATS] : BASE_FORMATS),
+      ((props.extendedFormats ?? true)
+        ? [
+            ...BASE_FORMATS,
+            ...EXTENDED_FORMATS,
+            ...lineFormats(),
+            ...(props.linkButtons ? ["link_button"] : []),
+          ]
+        : BASE_FORMATS),
   );
   const linkEdit = createLinkEditController(() => quill);
   useEditorShortcuts(() => quill, {
     extendedFormats: props.formats?.includes("code-block") ?? props.extendedFormats ?? true,
+    lineFormats,
+    linkButtons: () => props.linkButtons ?? false,
     onSubmit: () => props.onSubmit,
   });
 
@@ -67,7 +80,12 @@ export default function QuillEditor(props: QuillEditorProps) {
       formats: activeFormats,
       modules: {
         keyboard: {
-          bindings: quillKeyboardBindings(() => editor, activeFormats, props.checklists ?? false),
+          bindings: quillKeyboardBindings(
+            () => editor,
+            activeFormats,
+            props.checklists ?? false,
+            lineFormats(),
+          ),
         },
         history: true,
         clipboard: {
@@ -87,15 +105,16 @@ export default function QuillEditor(props: QuillEditorProps) {
 
     if (has("divider")) DividerBlot.bindShortcut(editor);
     if (has("context")) ContextBlot.bindShortcut(editor);
+    if (has("container")) ContainerBlot.bindShortcut(editor);
+    if (has("columnBreak")) ColumnBreakBlot.bindShortcut(editor);
     for (const lineFormat of [...LINE_PREFIX_FORMATS, ...(props.linePrefixes ?? [])]) {
       if (has(lineFormat.format)) bindLinePrefix(editor, lineFormat);
     }
 
     wireMarkdownAutoformat(editor, has("code-block"));
-    wireArrowDownExit(editor);
+    wireArrowDownExit(editor, lineFormats());
     if (has("listOffset")) wireListOffsetCleanup(editor);
     wireLinkAutoconvert(editor);
-    const unwireEmbedCaretEscape = wireEmbedCaretEscape(editor);
     editor.on("text-change", linkEdit.revalidate);
     editor.root.addEventListener("click", linkEdit.handleClick);
     editor.root.addEventListener("dblclick", linkEdit.handleDoubleClick);
@@ -108,29 +127,30 @@ export default function QuillEditor(props: QuillEditorProps) {
         event.stopPropagation();
       }
     };
-    const handlePasteCapture = pasteCaptureHandler(editor, {
+    const unwirePaste = wirePasteCapture(container, editor, {
+      keepPastedHeaders: props.keepPastedHeaders,
       onPasteFiles: props.onPasteFiles,
       onPasteText: props.onPasteText,
     });
     container.addEventListener("keydown", handleKeyDownCapture, true);
-    container.addEventListener("paste", handlePasteCapture, true);
 
     return () => {
-      unwireEmbedCaretEscape();
       editor.root.removeEventListener("click", linkEdit.handleClick);
       editor.root.removeEventListener("dblclick", linkEdit.handleDoubleClick);
       container?.removeEventListener("keydown", handleKeyDownCapture, true);
-      container?.removeEventListener("paste", handlePasteCapture, true);
+      unwirePaste();
     };
   });
 
   return (
     <>
       <div class="ql-editor-root" ref={container} />
-      <FormatBubble formats={formats()} quill={mounted()} />
+      <FormatBubble checklists={props.checklists} formats={formats()} quill={mounted()} />
       <LinkEditPopover
         anchor={() => linkEdit.state()?.anchorEl}
+        button={linkEdit.state()?.button ?? false}
         onClose={linkEdit.close}
+        onToggleButton={props.linkButtons ? linkEdit.toggleButton : undefined}
         onUpdate={linkEdit.update}
         open={!!linkEdit.state()}
         text={linkEdit.state()?.text ?? ""}

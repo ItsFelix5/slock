@@ -1,10 +1,10 @@
 import { service } from "@slock/core/solid";
-import type { Channel, ChannelId } from "@slock/types";
+import type { ChannelId } from "@slock/types";
 
 const env = service("env");
 
 export function createChannelActivityBatcher(
-  patchChannel: (id: ChannelId, patch: Partial<Channel>) => void,
+  patchChannel: (id: ChannelId, patch: { lastActivity: number }) => void,
 ) {
   const pending = new Set<ChannelId>();
   const flush = () => {

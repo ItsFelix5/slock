@@ -1,0 +1,6 @@
+.huddle-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: var(--space-md);
+}

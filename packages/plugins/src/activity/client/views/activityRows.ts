@@ -9,7 +9,7 @@ export function createActivityRows() {
   let rowsCache = new Map<string, ActivityRowData>();
   const rows = createMemo<ActivityRowData[]>(() => {
     const buckets = new Map<string, ActivityRowData["items"]>();
-    const items = [...activityStore.activityItems].sort((a, b) => b.time - a.time);
+    const items = [...activityStore.visibleActivityItems()].sort((a, b) => b.time - a.time);
     for (const item of items) {
       const threadTs = item.kind === "thread_reply" ? (item.threadTs ?? item.ts) : undefined;
       const key = threadTs

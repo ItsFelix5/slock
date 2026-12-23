@@ -48,32 +48,41 @@ interface FuzzySearchOptions<T> {
 
   frequency?: (item: T) => number;
 
+  looseTiers?: boolean;
+
   priority?: (item: T) => number;
   query: string;
   text: (item: T) => string;
 }
 
 const ALT_TIER_OFFSET = 10;
+const WORD_START_TIER = 2;
+
+function bestMatch<T>(item: T, query: string, opts: FuzzySearchOptions<T>): FuzzyMatch | null {
+  const direct = fuzzyMatch(opts.text(item), query);
+  const strong = direct && (!opts.looseTiers || direct.tier <= WORD_START_TIER);
+  if (strong || !opts.altText) return direct;
+  const alt = fuzzyMatch(opts.altText(item), query);
+  if (!alt || (direct && alt.tier > WORD_START_TIER)) return direct;
+  return { score: alt.score, tier: alt.tier + ALT_TIER_OFFSET };
+}
 
 export function fuzzySearch<T>(items: readonly T[], opts: FuzzySearchOptions<T>): T[] {
   const q = opts.query.trim().toLowerCase();
-  if (!q) return [...items];
-
   const scored: {
     item: T;
+    band: number;
     tier: number;
     score: number;
     pri: number;
     freq: number;
   }[] = [];
   for (const item of items) {
-    let m = fuzzyMatch(opts.text(item), q);
-    if (!m && opts.altText) {
-      const alt = fuzzyMatch(opts.altText(item), q);
-      if (alt) m = { score: alt.score, tier: alt.tier + ALT_TIER_OFFSET };
-    }
+    const m = bestMatch(item, q, opts);
     if (!m) continue;
+    const strong = m.tier % ALT_TIER_OFFSET <= WORD_START_TIER;
     scored.push({
+      band: opts.looseTiers && strong ? 0 : m.tier,
       freq: opts.frequency?.(item) ?? 0,
       item,
       pri: opts.priority?.(item) ?? 0,
@@ -82,6 +91,9 @@ export function fuzzySearch<T>(items: readonly T[], opts: FuzzySearchOptions<T>)
     });
   }
 
-  scored.sort((a, b) => a.tier - b.tier || b.pri - a.pri || b.freq - a.freq || b.score - a.score);
+  scored.sort(
+    (a, b) =>
+      a.band - b.band || b.pri - a.pri || b.freq - a.freq || a.tier - b.tier || b.score - a.score,
+  );
   return scored.map((s) => s.item);
 }

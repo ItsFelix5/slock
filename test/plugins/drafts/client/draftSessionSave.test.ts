@@ -2,24 +2,24 @@ import { describe, expect, test } from "bun:test";
 import { initialSession } from "../../../../packages/plugins/src/drafts/client/draftSession";
 import { ch } from "../../../support/slack";
 import { blocks } from "./composerHarness";
-import { entry, kinds, sync } from "./draftSessionFacts";
+import { bodyOf, entry, kinds, sync } from "./draftSessionFacts";
 
 const typed = blocks("hello");
-const loaded = () => sync(initialSession, { blocks: typed, empty: false }).state;
+const loaded = () => sync(initialSession, { body: bodyOf(typed), empty: false }).state;
 
 describe("saving", () => {
   test("the first sync after a load only flushes", () => {
-    const step = sync(initialSession, { blocks: typed, empty: false });
+    const step = sync(initialSession, { body: bodyOf(typed), empty: false });
     expect(kinds(step.effects)).toContain("flushPendingSave");
     expect(kinds(step.effects)).not.toContain("scheduleSave");
   });
 
   test("an edit schedules a save and keeps its client message id", () => {
     const edited = blocks("hello world");
-    const step = sync(loaded(), { blocks: edited, empty: false });
+    const step = sync(loaded(), { body: bodyOf(edited), empty: false });
     expect(step.effects).toEqual([
       {
-        blocks: edited,
+        body: bodyOf(edited),
         channelId: ch("C1"),
         clientMsgId: "minted",
         generation: 0,
@@ -28,7 +28,11 @@ describe("saving", () => {
         threadTs: undefined,
       },
     ]);
-    const next = sync(step.state, { blocks: blocks("more"), empty: false, mintedId: "other" });
+    const next = sync(step.state, {
+      body: bodyOf(blocks("more")),
+      empty: false,
+      mintedId: "other",
+    });
     expect(next.effects).toContainEqual(expect.objectContaining({ clientMsgId: "minted" }));
   });
 
@@ -37,7 +41,7 @@ describe("saving", () => {
     const first = sync(initialSession, { activeDraftId: "D1", entries });
     const edited = sync(first.state, {
       activeDraftId: "D1",
-      blocks: blocks("more"),
+      body: bodyOf(blocks("more")),
       empty: false,
       entries,
     });
@@ -52,7 +56,7 @@ describe("saving", () => {
     const first = sync(initialSession, { activeDraftId: "D1", entries });
     const cleared = sync(first.state, {
       activeDraftId: "D1",
-      blocks: blocks(" "),
+      body: bodyOf(blocks(" ")),
       empty: true,
       entries,
     });
@@ -61,7 +65,7 @@ describe("saving", () => {
   });
 
   test("an empty editor with no draft only schedules", () => {
-    const step = sync(loaded(), { blocks: [], empty: true });
+    const step = sync(loaded(), { body: bodyOf([]), empty: true });
     expect(kinds(step.effects)).toEqual(["scheduleSave"]);
   });
 
@@ -71,7 +75,7 @@ describe("saving", () => {
       { storeReady: false },
       { channelId: undefined, draftKey: undefined },
     ]) {
-      const step = sync(loaded(), { ...over, blocks: blocks("changed"), empty: false });
+      const step = sync(loaded(), { ...over, body: bodyOf(blocks("changed")), empty: false });
       expect(kinds(step.effects)).not.toContain("scheduleSave");
       expect(kinds(step.effects)).not.toContain("upsertDraft");
     }
@@ -80,23 +84,27 @@ describe("saving", () => {
 
 describe("duplicate inputs", () => {
   const edited = blocks("hi!");
-  const first = () => sync(loaded(), { blocks: edited, empty: false });
+  const first = () => sync(loaded(), { body: bodyOf(edited), empty: false });
 
   test("the same facts are not saved twice", () => {
     const step = first();
-    const again = sync(step.state, { blocks: edited, empty: false, mintedId: "m2" });
+    const again = sync(step.state, { body: bodyOf(edited), empty: false, mintedId: "m2" });
     expect(again.effects).toEqual([]);
     expect(again.state).toEqual(step.state);
   });
 
   test("a list change alone neither reloads nor reschedules", () => {
-    const again = sync(first().state, { blocks: edited, empty: false, entries: [entry("D9")] });
+    const again = sync(first().state, {
+      body: bodyOf(edited),
+      empty: false,
+      entries: [entry("D9")],
+    });
     expect(again.effects).toEqual([]);
   });
 
   test("losing and regaining readiness runs the persist step again", () => {
-    const away = sync(first().state, { blocks: edited, empty: false, storeReady: false });
-    const back = sync(away.state, { blocks: edited, empty: false });
+    const away = sync(first().state, { body: bodyOf(edited), empty: false, storeReady: false });
+    const back = sync(away.state, { body: bodyOf(edited), empty: false });
     expect(kinds(back.effects)).toContain("scheduleSave");
   });
 });

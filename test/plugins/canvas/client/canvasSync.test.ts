@@ -28,6 +28,24 @@ describe("saving typed edits", () => {
     expect(h.sent[0]?.upserts).toHaveLength(1);
   });
 
+  test("a comment anchor without a record gets one on the next save", async () => {
+    h = createSyncHarness(['<annotation id="c1">one</annotation>', "two"]);
+    const [first, second] = h.serverIds();
+    const show = (text: string) => {
+      h.editor.getOps = () => [
+        { attributes: { annotation: "c1" }, insert: "one" },
+        { attributes: { sid: first }, insert: "\n" },
+        { insert: text },
+        { attributes: { sid: second }, insert: "\n" },
+      ];
+      h.sync.markDirty();
+      return h.quiesce();
+    };
+    await show("two");
+    await show("two!");
+    expect(h.sent[0]?.controls).toEqual([{ id: "c1", kind: "annotation" }]);
+  });
+
   test("pressing enter in the middle of a line keeps the id on one half", async () => {
     h = createSyncHarness(["hello world"]);
     const [line] = h.lines();
@@ -205,5 +223,24 @@ describe("closing the editor", () => {
     release();
     await closing;
     expect(h.serverTexts()).toEqual(["one AB"]);
+  });
+});
+
+describe("someone else edits the line I am typing in", () => {
+  test("both edits survive in the editor and on the server", async () => {
+    h = createSyncHarness(["one", "two"]);
+    const [first, second] = h.serverIds();
+    const [node] = h.server.nodes();
+    if (!(node && "html" in node)) throw new Error("first node is not text");
+    h.server.apply(editOf({ upserts: [{ after: null, node: { ...node, html: "B one" } }] }));
+    h.setLines([
+      { sid: first ?? null, text: "one A" },
+      { sid: second ?? null, text: "two" },
+    ]);
+    await h.quiesce();
+    h.sync.receive(h.copy());
+    await h.quiesce();
+    expect(h.serverTexts()).toEqual(["B one A", "two"]);
+    expect(h.lines().map((line) => line.text)).toEqual(["B one A", "two"]);
   });
 });

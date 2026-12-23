@@ -32,6 +32,7 @@
 }
 
 .video-player-wrap {
+  container-type: size;
   position: relative;
   display: block;
   max-width: 100%;
@@ -41,11 +42,9 @@
 }
 
 .video-player-wrap:fullscreen {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   width: 100%;
   height: 100%;
+  max-width: none;
 }
 
 .video-player-wrap video {
@@ -223,4 +222,35 @@
 
 .video-player-controls .volume-control-toggle:hover {
   background: rgba(255, 255, 255, 0.18);
+}
+
+@container (max-height: 120px) {
+  .video-player-wrap .video-player-controls {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .video-player-wrap .video-player-controls-row {
+    display: contents;
+  }
+
+  .video-player-wrap .video-player-row-spacer {
+    display: none;
+  }
+
+  .video-player-wrap .video-player-seek {
+    flex: 1 1 0;
+    order: 1;
+    min-width: 0;
+  }
+
+  .video-player-wrap .video-player-meta-group {
+    order: 2;
+  }
+}
+
+@container (max-height: 96px) {
+  .video-player-wrap .video-player-corner {
+    display: none;
+  }
 }

@@ -23,7 +23,10 @@ export const settle = async () => {
   for (let i = 0; i < 200; i++) await Promise.resolve();
 };
 
-export async function createStoreHarness(env: FakeEnv = createFakeEnv()) {
+export async function createStoreHarness(
+  env: FakeEnv = createFakeEnv(),
+  retainsDeleted: () => boolean = () => false,
+) {
   const slack = createFakeSlack(ME, env);
   const host = createHost({ env, reactive: solidReactive });
   setHost(host);
@@ -39,6 +42,7 @@ export async function createStoreHarness(env: FakeEnv = createFakeEnv()) {
       s[id] = flag;
     });
   const patchedChannels: ChannelId[] = [];
+  const dmMentions: Record<ChannelId, number> = {};
   const deleted: string[] = [];
   const threadReadTs: Record<string, Ts | undefined> = {};
   const closedDms: Record<ChannelId, boolean> = {};
@@ -57,7 +61,7 @@ export async function createStoreHarness(env: FakeEnv = createFakeEnv()) {
       lastReadFor: () => undefined,
       onHistoryLoaded: () => {},
       onMessageDeleted: (channel, ts) => deleted.push(`${channel}:${ts}`),
-      retainsDeleted: () => false,
+      retainsDeleted,
       setChannelRead: () => Promise.resolve(true),
       setLastReadByChannel: () => {},
       setThreadRead: () => Promise.resolve(true),
@@ -65,6 +69,7 @@ export async function createStoreHarness(env: FakeEnv = createFakeEnv()) {
       setUnreadDividerTs: () => {},
       syncChannelRead: () => Promise.resolve(true),
       threadReadTsFor: () => undefined,
+      setThreadReadTs: () => {},
       unreadDividerTsFor: () => undefined,
       visibleMessageTargets: () => [],
       visibleThreads: threads,
@@ -80,12 +85,16 @@ export async function createStoreHarness(env: FakeEnv = createFakeEnv()) {
       conversations: { mountedViews: views },
       dms: {
         closedDmIds: closedDms,
-        dmById: () => undefined,
+        dmById: (id) =>
+          id in dmMentions ? { id, mentions: dmMentions[id], unread: true } : undefined,
         ensureDm: () => {},
+        patchDm: (id, patch) => {
+          dmMentions[id] = patch.mentions;
+        },
         setClosedDmIds: () => {},
       },
       unread: {
-        isViewed: (id) => views().some((view) => view.id === id),
+        readsOnView: (id) => views().some((view) => view.id === id),
         setThreadReadTs: (threadTs, ts) => {
           threadReadTs[threadTs] = ts;
         },
@@ -104,6 +113,7 @@ export async function createStoreHarness(env: FakeEnv = createFakeEnv()) {
 
   return {
     deleted,
+    dmMentions,
     deliver,
     handlers: events.handlers,
     threadReadTs,

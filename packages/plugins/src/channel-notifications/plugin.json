@@ -1,7 +1,6 @@
 {
   "id": "channel-notifications",
-  "category": "Notifications",
+  "category": "Core",
   "name": "Channel notifications",
-  "requires": ["prefs"],
-  "boot": true
+  "requires": ["dms", "prefs", "shell"]
 }

@@ -1,30 +1,17 @@
-import { EmojiText } from "@slock/blockkit";
+import { EmojiPreview, EmojiText } from "@slock/blockkit";
 import { lazyChunk, service } from "@slock/core/solid";
-import { formatInteractorNames } from "@slock/plugins/users/client/api";
-import type { Reaction, UserId } from "@slock/types";
-import {
-  AvatarStack,
-  ContextMenu,
-  DEFAULT_AVATAR_COLOR,
-  Icon,
-  MenuItem,
-  Tooltip,
-  useContextMenu,
-} from "@slock/ui";
+import type { Reaction } from "@slock/types";
+import { AvatarStack, Icon, Tooltip, useContextMenu } from "@slock/ui";
 import { createMemo, createSignal, For, Show } from "solid-js";
+import ReactorMenu from "../views/ReactorMenu";
+import { reactorNames, reactorUser } from "./reactors";
 import "./ReactionRow.css";
-
-const feedback = service("feedback");
 
 const usersStore = service("users");
 
 const FloatingEmojiPicker = lazyChunk(
   () => import("@slock/plugins/emoji/client/api/FloatingEmojiPicker"),
 );
-
-function reactorNames(users: UserId[]) {
-  return formatInteractorNames(users, usersStore.currentUserId(), usersStore.userById);
-}
 
 export default function ReactionRow(props: {
   feedbackKey?: string;
@@ -54,23 +41,16 @@ export default function ReactionRow(props: {
           });
           const ctxMenu = useContextMenu();
 
-          const copyReactors = async () => {
-            ctxMenu.close();
-            try {
-              await navigator.clipboard.writeText(
-                r()
-                  .users.map((id) => `<@${id}>`)
-                  .join(" "),
-              );
-            } catch {
-              if (props.feedbackKey)
-                feedback.flash(props.feedbackKey, "Couldn't copy the reactors.", "error");
-            }
-          };
-
           return (
             <>
-              <Tooltip content={`${reactorNames(r().users)} reacted with :${r().name}:`}>
+              <Tooltip
+                content={
+                  <EmojiPreview
+                    caption={`${reactorNames(r().users)} reacted with :${r().name}:`}
+                    name={r().name}
+                  />
+                }
+              >
                 <button
                   class={["reaction-pill btn-reset flex-align-center", { mine: mine() }]}
                   disabled={props.readOnly}
@@ -81,32 +61,12 @@ export default function ReactionRow(props: {
                   onContextMenu={(e) => ctxMenu.open(e)}
                   type="button"
                 >
-                  <EmojiText text={`:${r().name}:`} />
+                  <EmojiText noPreview text={`:${r().name}:`} />
                   <span class="reaction-count">{r().count}</span>
-                  <AvatarStack
-                    users={r()
-                      .users.slice(0, 3)
-                      .map(
-                        (id) =>
-                          usersStore.userById(id) ?? {
-                            avatarColor: DEFAULT_AVATAR_COLOR,
-                            id,
-                            name: "",
-                          },
-                      )}
-                  />
+                  <AvatarStack users={r().users.slice(0, 3).map(reactorUser)} />
                 </button>
               </Tooltip>
-              <ContextMenu
-                onClose={ctxMenu.close}
-                open={ctxMenu.isOpen()}
-                x={ctxMenu.x()}
-                y={ctxMenu.y()}
-              >
-                <MenuItem icon="user-groups" onClick={copyReactors}>
-                  Copy reactors
-                </MenuItem>
-              </ContextMenu>
+              <ReactorMenu feedbackKey={props.feedbackKey} menu={ctxMenu} reaction={r()} />
             </>
           );
         }}
@@ -126,10 +86,7 @@ export default function ReactionRow(props: {
             anchor={() => addButtonRef}
             existingReactions={existingReactions()}
             onClose={() => setPickerOpen(false)}
-            onSelect={(name) => {
-              props.onToggle(name);
-              setPickerOpen(false);
-            }}
+            onSelect={props.onToggle}
             open
           />
         </Show>

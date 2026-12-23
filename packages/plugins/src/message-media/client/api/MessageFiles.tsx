@@ -2,17 +2,12 @@ import { safeMediaUrl } from "@slock/blockkit";
 import { service } from "@slock/core/solid";
 import { fileSummaryLabel, isCanvasFile } from "@slock/plugins/files/client/api/fileSummary";
 import type { SlackFile } from "@slock/types";
-import {
-  ConstrainedImage,
-  constrainMediaDimensions,
-  MediaFrame,
-  VideoPlayer,
-  type ZoomableImageItem,
-} from "@slock/ui";
+import { ConstrainedImage, MediaFrame, VideoPlayer, type ZoomableImageItem } from "@slock/ui";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import AudioFile from "./AudioFile";
 import FileCardInfo from "./FileCardInfo";
 import FileViewerTrigger from "./FileViewer";
+import { type MediaTile, mediaRows, rowStyle } from "./mediaRows";
 import "./MessageFiles.css";
 import { defined } from "@slock/core";
 import TranscriptPopover from "./TranscriptPopover";
@@ -47,28 +42,8 @@ function isInlineMedia(file: SlackFile) {
   );
 }
 
-const GALLERY_MAX_WIDTH = 360;
-
-function mediaTileSize(file: SlackFile, mediaCount: number) {
-  if (mediaCount > 1) return { height: GALLERY_MAX_WIDTH, width: GALLERY_MAX_WIDTH };
-  return constrainMediaDimensions(
-    file.width,
-    file.height,
-    GALLERY_MAX_WIDTH,
-    320,
-    GALLERY_MAX_WIDTH,
-    180,
-  );
-}
-
-function InlineMedia(props: {
-  file: SlackFile;
-  files: SlackFile[];
-  gallery: ZoomableImageItem[];
-  mediaCount: number;
-}) {
-  const { file } = props;
-  const dimensions = () => mediaTileSize(file, props.mediaCount);
+function InlineMedia(props: { tile: MediaTile; files: SlackFile[]; gallery: ZoomableImageItem[] }) {
+  const { file } = props.tile;
   return (
     <Switch>
       <Match when={file.isImage ? safeMediaUrl(file.thumbUrl) : undefined}>
@@ -80,14 +55,14 @@ function InlineMedia(props: {
             fullSrc={safeMediaUrl(file.urlPrivate)}
             gallery={props.gallery}
             galleryIndex={imageGalleryIndex(props.files, file)}
-            height={dimensions().height}
+            height={props.tile.height}
             src={thumb()}
-            width={dimensions().width}
+            width={props.tile.width}
           />
         )}
       </Match>
       <Match when={file.isVideo}>
-        <VideoFile dimensions={dimensions()} file={file} />
+        <VideoFile dimensions={props.tile} file={file} />
       </Match>
     </Switch>
   );
@@ -179,15 +154,14 @@ export default function MessageFiles(props: { files: SlackFile[] }) {
     <div class="message-files flex-col">
       <Show when={mediaFiles().length}>
         <MediaFrame title={mediaTitle()} titleUrl={mediaTitleUrl()}>
-          <div class={["message-file-gallery", { single: mediaFiles().length === 1 }]}>
-            <For each={mediaFiles()}>
-              {(file) => (
-                <InlineMedia
-                  file={file}
-                  files={props.files}
-                  gallery={gallery()}
-                  mediaCount={mediaFiles().length}
-                />
+          <div class={["message-file-gallery flex-col", { single: mediaFiles().length === 1 }]}>
+            <For each={mediaRows(mediaFiles())}>
+              {(row) => (
+                <div class="message-file-gallery-row" style={rowStyle(row)}>
+                  <For each={row}>
+                    {(tile) => <InlineMedia files={props.files} gallery={gallery()} tile={tile} />}
+                  </For>
+                </div>
               )}
             </For>
           </div>

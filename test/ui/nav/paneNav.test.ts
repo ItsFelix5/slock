@@ -78,4 +78,22 @@ describe("entering a message feed", () => {
     createPaneNav(createFakeEnv()).focusById("feed");
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });
+
+  test("a thread feed row is focused without scrolling too", () => {
+    document.body.innerHTML = `<div data-pane="thread"><div class="thread-panel-messages"><div data-message-ts="2.2" tabindex="0"></div></div></div>`;
+    const row = document.querySelector<HTMLElement>("[data-message-ts]");
+    if (!row) throw new Error("row missing");
+    const focus = spyOn(row, "focus");
+    createPaneNav(createFakeEnv()).focusById("thread");
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  test("a plain button scrolls into view when focused", () => {
+    document.body.innerHTML = `<div data-pane="side"><button data-nav-row>x</button></div>`;
+    const button = document.querySelector<HTMLElement>("button");
+    if (!button) throw new Error("button missing");
+    const focus = spyOn(button, "focus");
+    createPaneNav(createFakeEnv()).focusById("side");
+    expect(focus).toHaveBeenCalledWith({ preventScroll: false });
+  });
 });

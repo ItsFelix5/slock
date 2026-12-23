@@ -9,6 +9,7 @@ import {
 import type { AccountSummary, RawUserProfile, SessionInfo } from "@slock/types";
 import { imageUrl } from "./assets.ts";
 import { type Credentials, jsonHeaders, parseCredentials, teamIdFromRoute } from "./auth.ts";
+import { errorResponse } from "./jsonResponse.ts";
 import { callSlack } from "./slackClient.ts";
 
 type Account = Credentials & { id: string };
@@ -81,9 +82,8 @@ function sessionResponse(previous: Session, next: Session): Response {
   return new Response("{}", { headers });
 }
 
-async function fetchProfile(creds: Credentials) {
-  const reply = await callSlack<{ profile: RawUserProfile }>("users.profile.get", {}, creds);
-  return reply.ok ? reply.profile : undefined;
+function fetchProfile(creds: Credentials) {
+  return callSlack<{ profile: RawUserProfile }>("users.profile.get", {}, creds);
 }
 
 export async function accountAvatarResponse(
@@ -91,7 +91,8 @@ export async function accountAvatarResponse(
   id: string,
 ): Promise<Response> {
   const creds = readSession(cookieHeader).accounts.find((account) => account.id === id);
-  const profile = creds && (await fetchProfile(creds));
+  const reply = creds && (await fetchProfile(creds));
+  const profile = reply?.ok ? reply.profile : undefined;
   const url = profile?.image_192 || profile?.image_72 || profile?.image_48;
   if (!(creds && url)) return new Response(null, { status: 404 });
   return new Response(null, {
@@ -104,12 +105,14 @@ export async function connectAccount(
   cookieHeader: string | null,
   creds: Credentials,
 ): Promise<Response> {
+  const reply = await fetchProfile(creds);
+  if (!reply.ok) return errorResponse(`Slack login failed: ${reply.error}`, 400);
   const session = readSession(cookieHeader);
   const existing = session.accounts.find((account) => account.token === creds.token);
   const id = existing?.id ?? crypto.randomUUID();
   const routeTeamId = teamIdFromRoute(creds.route);
   const summary: AccountSummary = {
-    name: profileName(await fetchProfile(creds)),
+    name: profileName(reply.profile),
     domain: creds.domain,
     id,
     teamId: isTeamId(routeTeamId) ? routeTeamId : null,

@@ -1,6 +1,7 @@
 import type { View } from "@slock/plugins/conversations/client/api/types";
 import type { ThreadRef } from "@slock/plugins/messages/client/api";
 import { isPendingMessage } from "@slock/plugins/messages/client/api/messageMerge";
+import { newestPosted } from "@slock/plugins/messages/client/api/messageOrder";
 import type { ChannelId, Message, Ts } from "@slock/types";
 import { createEffect, untrack } from "solid-js";
 import {
@@ -26,6 +27,8 @@ type ReadTrackingDeps = {
   isViewed: (id: ChannelId | Ts) => boolean;
   lastReadByChannel: Record<string, number | undefined>;
   lastReadSeeded: () => boolean;
+  readsOnView: (id: ChannelId) => boolean;
+  seenOnView: (id: ChannelId) => Ts | undefined;
   setLastReadByChannel: (channelId: ChannelId, ms: number) => void;
   setThreadReadTs: (threadTs: Ts, ts: Ts | undefined) => void;
   setUnreadDividerTs: (channelId: ChannelId, anchor: number | undefined) => void;
@@ -36,7 +39,7 @@ type ReadTrackingDeps = {
 };
 
 function latestOf(list: Message[] | undefined, skipDeleted: boolean): LatestMessage | undefined {
-  const message = skipDeleted ? list?.findLast((m) => !m.deleted) : list?.at(-1);
+  const message = newestPosted(skipDeleted ? list?.filter((m) => !m.deleted) : list);
   return message && { pending: isPendingMessage(message), ts: message.ts };
 }
 
@@ -50,14 +53,14 @@ export function wireReadTracking(deps: ReadTrackingDeps, input: ReadTrackingInpu
       return dividerStep(
         prev?.tracker,
         new Set(views.map((v) => v.id)),
-        deps.lastReadSeeded()
-          ? views.map(({ id }) => ({
-              hasNewer: input.hasNewerHistory(id),
-              id,
-              lastRead: deps.lastReadByChannel[id] ?? 0,
-              latest: latestOf(input.messagesByChannel[id], false),
-            }))
-          : [],
+        views
+          .filter(({ id }) => deps.lastReadSeeded() || deps.lastReadByChannel[id] !== undefined)
+          .map(({ id }) => ({
+            hasNewer: input.hasNewerHistory(id),
+            id,
+            lastRead: deps.lastReadByChannel[id] ?? 0,
+            latest: latestOf(input.messagesByChannel[id], false),
+          })),
       );
     },
     ({ anchors, dropped }) => {
@@ -75,8 +78,9 @@ export function wireReadTracking(deps: ReadTrackingDeps, input: ReadTrackingInpu
         id,
         lastRead: deps.lastReadByChannel[id],
         latest: latestOf(input.messagesByChannel[id], false),
+        seen: deps.seenOnView(id),
         unread: !!deps.unreadChannelIds[id],
-        viewed: deps.isViewed(id),
+        viewed: deps.readsOnView(id),
       })),
     (snapshots) =>
       void untrack(() => {

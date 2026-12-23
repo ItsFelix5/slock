@@ -11,8 +11,8 @@ export interface FeedLoadInput {
   direction: ScrollDirection | undefined;
   lastLoad: ScrollDirection | undefined;
   metrics: ScrollMetrics;
-  size: number;
-  sizeAtLayoutLoad: number | undefined;
+  extent: string;
+  extentAtLayoutLoad: string | undefined;
 }
 
 const BOTTOM_PX = 2;
@@ -33,6 +33,6 @@ export function nextFeedLoad(input: FeedLoadInput): ScrollDirection | undefined 
       direction: input.direction,
       metrics: input.metrics,
     });
-  if (input.size === input.sizeAtLayoutLoad) return;
+  if (input.extent === input.extentAtLayoutLoad) return;
   return layoutLoad(input);
 }

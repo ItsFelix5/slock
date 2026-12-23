@@ -158,9 +158,11 @@ export type {
 export interface TaskCardBlock {
   block_id?: string;
   details?: RichTextBlock;
+  hide_title?: boolean;
+  icon?: SlackIconObject;
   output?: RichTextBlock;
   sources?: { text: string; type: "url"; url: string }[];
-  status?: "pending" | "in_progress" | "complete" | "error";
+  status: "in_progress" | "complete" | "error";
   task_id: string;
   title: string;
   type: "task_card";
@@ -169,17 +171,15 @@ export interface TaskCardBlock {
 export interface PlanBlock {
   block_id?: string;
   tasks?: TaskCardBlock[];
-  title: TextObject | string;
+  title: string;
   type: "plan";
 }
 
 export interface AlertBlock {
   block_id?: string;
   level?: "default" | "info" | "warning" | "error" | "success";
-  text?: TextObject;
-  title?: TextObject;
+  text: TextObject;
   type: "alert";
-  [key: string]: unknown;
 }
 
 export type {

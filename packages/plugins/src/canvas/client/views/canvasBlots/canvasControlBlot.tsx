@@ -1,6 +1,6 @@
 import { EmojiText, safeUrl } from "@slock/blockkit";
 import { Providers } from "@slock/plugins/shell/client/api/Providers";
-import { mentionText } from "@slock/plugins/users/client/api";
+import { plainTitle } from "@slock/plugins/users/client/api";
 import { isFileId } from "@slock/slack";
 import type { FileId } from "@slock/types";
 import { Icon } from "@slock/ui";
@@ -23,7 +23,7 @@ function CanvasControlLabel(props: CanvasControlValue) {
     <Switch fallback={props.label}>
       <Match when={props.fileId}>
         <Icon name="canvas-content" size={12} />
-        <EmojiText text={mentionText(canvasFileTitle(file().data) ?? props.label)} />
+        <EmojiText text={plainTitle(canvasFileTitle(file().data) ?? props.label)} />
       </Match>
       <Match when={safeUrl(props.url ?? "")}>
         {(url) => (

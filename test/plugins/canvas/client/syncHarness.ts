@@ -6,10 +6,8 @@ import { canvasToOps } from "../../../../packages/plugins/src/canvas/client/lib/
 import type { CanvasNames } from "../../../../packages/plugins/src/canvas/client/lib/canvasEmbeds";
 import type { IdFix } from "../../../../packages/plugins/src/canvas/client/lib/canvasLineIds";
 import type { LoadedCanvas } from "../../../../packages/plugins/src/canvas/client/lib/canvasRequests";
-import {
-  CanvasEditError,
-  createCanvasSync,
-} from "../../../../packages/plugins/src/canvas/client/lib/canvasSync";
+import { CanvasEditError } from "../../../../packages/plugins/src/canvas/client/lib/canvasSaveError";
+import { createCanvasSync } from "../../../../packages/plugins/src/canvas/client/lib/canvasSync";
 import { createFakeEnv } from "../../../support/core";
 import { editOf, meta, Server, sectionId } from "../protocol/canvasSimulator";
 

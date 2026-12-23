@@ -6,13 +6,17 @@ export function isGifUrl(url: string | undefined): boolean {
   return !!url && GIF_PATH_RE.test(url);
 }
 
+const SLACK_FILE_CACHE_LIMIT = 1000;
+const slackFileByUrl = new Map<string, boolean>();
+
 function isSlackFile(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "https:" && SLACK_HOST_RE.test(parsed.hostname);
-  } catch {
-    return false;
-  }
+  const known = slackFileByUrl.get(url);
+  if (known !== undefined) return known;
+  const parsed = URL.parse(url);
+  const result = !!parsed && parsed.protocol === "https:" && SLACK_HOST_RE.test(parsed.hostname);
+  if (slackFileByUrl.size >= SLACK_FILE_CACHE_LIMIT) slackFileByUrl.clear();
+  slackFileByUrl.set(url, result);
+  return result;
 }
 
 export function isThirdParty(url: string | undefined): boolean {
@@ -33,4 +37,10 @@ export function imageSrc(url: string | undefined): string | undefined {
   return HTTP_RE.test(url)
     ? `https://slack-imgs.com/?c=1&o1=ro&url=${encodeURIComponent(url)}`
     : url;
+}
+
+const FULL_AVATAR_RE = /^(https:\/\/ca\.slack-edge\.com\/[^?#]*-)192(?=$|[?#])/;
+
+export function avatarSrc(url: string | undefined, full: boolean): string | undefined {
+  return imageSrc(full ? url : url?.replace(FULL_AVATAR_RE, "$172"));
 }

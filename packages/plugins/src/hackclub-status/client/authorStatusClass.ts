@@ -17,6 +17,7 @@ const hackclubStatus = defineQuery<UserId, string>({
   maxAgeMs: STALE_MS,
   name: "hackclubStatus",
   retry: { retries: 0 },
+  revalidates: false,
 });
 
 export const authorStatusClass: MessageAuthorClass = ({ user, userId, visible }) => {

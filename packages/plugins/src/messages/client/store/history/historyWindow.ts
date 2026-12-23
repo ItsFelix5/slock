@@ -1,3 +1,4 @@
+import { HISTORY_PAGE_SIZE } from "@slock/slack";
 import type { Message } from "@slock/types";
 import { mergeMessages } from "../../api/messageMerge";
 
@@ -15,7 +16,7 @@ export function mergeNewerWindow(existing: Message[], newer: Message[]): WindowM
   return { cut: merged.length > MAX_LOADED_MESSAGES, list: merged.slice(-MAX_LOADED_MESSAGES) };
 }
 
-const HINT_WANTED_MESSAGES = 30;
+const HINT_WANTED_MESSAGES = Number(HISTORY_PAGE_SIZE);
 const HINT_MIN_SECONDS = 60;
 const HINT_MAX_SECONDS = 7 * 86_400;
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { defined } from "@slock/core";
-import type { ChannelId } from "@slock/types";
+import type { ChannelId, Ts } from "@slock/types";
 import { ch, stamp } from "../../../../support/slack";
 import { createStoreHarness, ME, OTHER, type StoreHarness, settle } from "./storeHarness";
 
@@ -59,6 +59,11 @@ describe("sending while the realtime echo races the HTTP reply", () => {
     error.mockRestore();
   });
 
+  test("an @channel send succeeds and leaves only the relayed echo to appear", async () => {
+    await h.store.sendMessage(C1, "<!channel> hi", []);
+    expect(texts(C1)).toEqual([]);
+  });
+
   test("two sends in the same millisecond each get their own confirmation", async () => {
     const release = h.slack.holdPosts();
     const first = h.store.sendMessage(C1, "lol", []);
@@ -81,6 +86,45 @@ describe("sending while the realtime echo races the HTTP reply", () => {
     await h.store.sendMessage(C1, "answer", [], ts);
     expect(texts(C1)).toEqual(["question"]);
     expect(h.thread(ts).map((m) => m.text)).toEqual(["question", "answer"]);
+  });
+});
+
+describe("an ephemeral answer stamped with only its whole second", () => {
+  const SECOND = Math.ceil(Date.now() / 1000) + 1;
+  const answer = (threadTs?: Ts) =>
+    h.slack.echo(C1, {
+      is_ephemeral: true,
+      text: "only you",
+      thread_ts: threadTs,
+      ts: stamp(`${SECOND}.000300`),
+      type: "message",
+      user: OTHER,
+    });
+
+  test("lands below the channel message that triggered it", () => {
+    h.deliver(h.slack.echo(C1, h.slack.say(C1, ME, "trigger", { at: SECOND + 0.216629 })));
+    h.deliver(answer());
+    expect(texts(C1)).toEqual(["trigger", "only you"]);
+    h.deliver(h.slack.echo(C1, h.slack.say(C1, OTHER, "later", { at: SECOND + 1.1 })));
+    expect(texts(C1)).toEqual(["trigger", "only you", "later"]);
+  });
+
+  test("still lands below when it beats the trigger's echo", () => {
+    h.deliver(answer());
+    h.deliver(h.slack.echo(C1, h.slack.say(C1, ME, "trigger", { at: SECOND + 0.216629 })));
+    expect(texts(C1)).toEqual(["trigger", "only you"]);
+  });
+
+  test("lands below the thread reply that triggered it", async () => {
+    const parent = h.slack.say(C1, OTHER, "question");
+    const ts = stamp(parent.ts);
+    h.deliver(h.slack.echo(C1, parent));
+    h.openThreads({ channelId: C1, ts });
+    await settle();
+    const trigger = h.slack.say(C1, ME, "trigger", { at: SECOND + 0.216629, threadTs: ts });
+    h.deliver(h.slack.echo(C1, trigger));
+    h.deliver(answer(ts));
+    expect(h.thread(ts).map((m) => m.text)).toEqual(["question", "trigger", "only you"]);
   });
 });
 

@@ -1,9 +1,17 @@
 import { assertNever } from "@slock/core";
-import type { Block, ChannelId, DraftEntry, Ts } from "@slock/types";
-import { isNewerDraft } from "./draftStore";
+import type { ChannelId, DraftBody, DraftEntry, Ts } from "@slock/types";
+import {
+  bodyOf,
+  emptyBody,
+  isLocalDraft,
+  isNewerDraft,
+  isUntouchedFailure,
+  localDraftId,
+  type StoredDraft,
+} from "./draftStore";
 
 type PersistFacts = {
-  blocks: Block[];
+  body: DraftBody;
   channelId: ChannelId | undefined;
   draftKey: string | undefined;
   empty: boolean;
@@ -26,16 +34,16 @@ export type SessionState = {
 
 export type SyncFacts = {
   activeDraftId: string | undefined;
-  blocks: Block[];
+  body: DraftBody;
   channelId: ChannelId | undefined;
   draftKey: string | undefined;
   editorReady: boolean;
   empty: boolean;
-  entries: DraftEntry[];
+  entries: StoredDraft[];
   mintedId: string;
   storeReady: boolean;
   threadTs: Ts | undefined;
-  unsaved: Block[] | undefined;
+  unsaved: DraftBody | undefined;
 };
 
 export type SessionInput =
@@ -64,14 +72,14 @@ export type SessionInput =
   | { kind: "switch"; clientMsgId: string; id: string };
 
 export type SessionEffect =
-  | { kind: "loadIntoEditor"; blocks: Block[] }
+  | { kind: "loadIntoEditor"; body: DraftBody }
   | { kind: "setActiveDraftId"; id: string | undefined }
   | { kind: "flushPendingSave" }
   | { kind: "upsertDraft"; entry: DraftEntry }
   | { kind: "removeDraft"; draftKey: string; id: string }
   | {
       kind: "scheduleSave";
-      blocks: Block[];
+      body: DraftBody;
       channelId: ChannelId;
       clientMsgId: string;
       generation: number;
@@ -106,16 +114,19 @@ function keepTypedText(
   return { ...state, loadedFor: token, persistedFor: token };
 }
 
-function newest(entries: DraftEntry[]): DraftEntry | undefined {
-  return entries.reduce<DraftEntry | undefined>(
+function newest(entries: StoredDraft[]): StoredDraft | undefined {
+  return entries.reduce<StoredDraft | undefined>(
     (best, entry) => (best && !isNewerDraft(entry, best) ? best : entry),
     undefined,
   );
 }
 
+const defaultDraft = (entries: StoredDraft[]) =>
+  newest(entries.filter((entry) => !entry.failed)) ?? newest(entries);
+
 function samePersistFacts(a: PersistFacts, b: PersistFacts): boolean {
   return (
-    a.blocks === b.blocks &&
+    a.body === b.body &&
     a.channelId === b.channelId &&
     a.draftKey === b.draftKey &&
     a.empty === b.empty &&
@@ -131,12 +142,22 @@ function sync(initial: SessionState, facts: SyncFacts): SessionStep {
   let state = initial;
 
   if (storeReady && draftKey !== state.defaultForKey) {
-    const top = newest(entries);
+    const top = defaultDraft(entries);
     state = { ...state, clientMsgId: top?.clientMsgId, defaultForKey: draftKey };
     effects.push(setActive(top?.id));
   }
 
   if (storeReady && draftKey && id && !entries.some((entry) => entry.id === id)) {
+    const saved = isLocalDraft(id)
+      ? entries.find((entry) => localDraftId(entry.clientMsgId) === id)
+      : undefined;
+    if (saved) {
+      const adopted = tokenOf(draftKey, saved.id);
+      return {
+        effects: [setActive(saved.id)],
+        state: { ...state, loadedFor: adopted, persistedFor: adopted },
+      };
+    }
     state = keepTypedText(
       { ...state, clientMsgId: undefined, generation: state.generation + 1 },
       draftKey,
@@ -157,11 +178,14 @@ function sync(initial: SessionState, facts: SyncFacts): SessionStep {
   if (loadChanged && ready && token !== state.loadedFor) {
     const entry = draftKey && id ? entries.find((e) => e.id === id) : undefined;
     state = { ...state, loadedFor: token };
-    effects.push({ blocks: entry?.blocks ?? facts.unsaved ?? [], kind: "loadIntoEditor" });
+    effects.push({
+      body: entry ? bodyOf(entry) : (facts.unsaved ?? emptyBody),
+      kind: "loadIntoEditor",
+    });
   }
 
   const persist: PersistFacts = {
-    blocks: facts.blocks,
+    body: facts.body,
     channelId: facts.channelId,
     draftKey,
     empty: facts.empty,
@@ -181,11 +205,13 @@ function sync(initial: SessionState, facts: SyncFacts): SessionStep {
     effects.push({ kind: "flushPendingSave" });
     return { effects, state };
   }
+  const active = entries.find((entry) => entry.id === id);
+  if (isUntouchedFailure(active, facts.body)) return { effects, state };
 
   if (id && !facts.empty) {
     effects.push({
       entry: {
-        blocks: facts.blocks,
+        ...facts.body,
         channelId,
         clientMsgId: state.clientMsgId ?? "",
         id,
@@ -195,12 +221,13 @@ function sync(initial: SessionState, facts: SyncFacts): SessionStep {
     });
   } else if (id) {
     effects.push({ draftKey, id, kind: "removeDraft" });
+    state = { ...state, loadedFor: tokenOf(draftKey, undefined) };
   }
 
   const clientMsgId = state.clientMsgId ?? facts.mintedId;
   state = { ...state, clientMsgId };
   effects.push({
-    blocks: facts.blocks,
+    body: facts.body,
     channelId,
     clientMsgId,
     generation: state.generation,

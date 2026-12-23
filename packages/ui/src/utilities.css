@@ -187,7 +187,8 @@ label:has(> .sr-input:focus-visible) {
   padding-left: var(--space-md);
 }
 .quote-bar::before,
-.ql-editor blockquote::before {
+.ql-editor blockquote::before,
+.ql-editor li.ql-quoted::before {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
@@ -268,4 +269,7 @@ label:has(> .sr-input:focus-visible) {
   flex-shrink: 0;
   padding: 2px var(--space-xs);
   margin: 0 var(--composer-frame-inline) var(--composer-frame-block-end);
+}
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }

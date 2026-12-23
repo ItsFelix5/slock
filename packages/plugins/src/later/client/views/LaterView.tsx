@@ -1,7 +1,9 @@
 import { service } from "@slock/core/solid";
 import { Button, initRovingTabIndexDefault } from "@slock/ui";
 import { For, Match, onSettled, Switch } from "solid-js";
+import { isSavedMessage } from "../savedItems";
 import LaterItem from "./LaterItem";
+import LaterReminder from "./LaterReminder";
 import "./LaterView.css";
 
 const later = service("later");
@@ -28,7 +30,11 @@ export default function LaterView() {
           </div>
         </Match>
         <Match when={later.laterItems().length > 0}>
-          <For each={later.laterItems()}>{(item) => <LaterItem item={item} />}</For>
+          <For each={later.laterItems()}>
+            {(item) =>
+              isSavedMessage(item) ? <LaterItem item={item} /> : <LaterReminder reminder={item} />
+            }
+          </For>
         </Match>
         <Match when>
           <div class="later-empty empty-state">Nothing saved for later.</div>

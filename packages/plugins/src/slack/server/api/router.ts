@@ -55,6 +55,7 @@ export type RouteCtx<Path extends string = string> = {
   creds: Credentials | null;
   cookie: string | null;
   acceptEncoding: string | null;
+  ifNoneMatch: string | null;
   body: BodyReader;
   range: string | null;
 };
@@ -131,6 +132,7 @@ export function routes(list: Route[]): HttpHandler {
         json: async () => JSON.parse(await c.req.text()),
       },
       cookie: c.req.headers.get("cookie"),
+      ifNoneMatch: c.req.headers.get("if-none-match"),
       creds: c.creds ?? null,
       params: matched.params,
       range: c.req.headers.get("range"),

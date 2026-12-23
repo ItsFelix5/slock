@@ -71,8 +71,8 @@ export const savingPermissions = defineMutation<{
   mode: "single",
   onError: (error, { channelId }) =>
     feedback.caught(channelId, error, "Failed to update member permissions."),
-  onSuccess: (_, { channelId, patch }) =>
-    memberPermissions.modify(channelId, (current) => ({
+  optimistic: ({ channelId, patch }, transaction) =>
+    transaction.apply(memberPermissions, channelId, (current) => ({
       invite: patch.invite ?? current.invite,
       setPurpose: patch.setPurpose ?? current.setPurpose,
       setTopic: patch.setTopic ?? current.setTopic,

@@ -25,6 +25,7 @@ export function createScrollFeed(rowHeights: number[], viewportHeight: number) {
   let scrolled = 0;
   let nextId = 0;
   let writes = 0;
+  let absoluteWrites = 0;
 
   const contentHeight = () => rows.reduce((sum, row) => sum + (heights.get(row) ?? 0), 0);
   const maxScroll = () => Math.max(0, contentHeight() - viewport);
@@ -39,11 +40,17 @@ export function createScrollFeed(rowHeights: number[], viewportHeight: number) {
       get: () => scrolled,
       set: (value: number) => {
         writes += 1;
+        absoluteWrites += 1;
         scrolled = value;
         clampScroll();
       },
     },
   });
+  container.scrollBy = (options?: ScrollToOptions | number) => {
+    writes += 1;
+    scrolled += typeof options === "object" ? (options.top ?? 0) : 0;
+    clampScroll();
+  };
   container.getBoundingClientRect = () => rect(CONTAINER_TOP, viewport);
 
   function makeRow(height: number) {
@@ -73,6 +80,7 @@ export function createScrollFeed(rowHeights: number[], viewportHeight: number) {
     container,
     contentHeight,
     writes: () => writes,
+    absoluteWrites: () => absoluteWrites,
     offsetOf: (row: HTMLElement) => row.getBoundingClientRect().top - CONTAINER_TOP,
     prepend(newHeights: number[]) {
       const added = newHeights.map(makeRow);

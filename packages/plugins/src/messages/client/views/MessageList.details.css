@@ -10,6 +10,10 @@
   overflow: hidden;
   white-space: nowrap;
 }
+.message-meta .pronouns::before {
+  margin-right: var(--message-meta-gap);
+  content: "•";
+}
 .message-author {
   font-family: inherit;
   font-size: var(--font-size-body);
@@ -37,48 +41,34 @@
 button.message-bot-badge {
   cursor: pointer;
 }
-.message-deleted-text {
-  color: var(--danger);
-  text-decoration: line-through;
-  opacity: 0.7;
+.message-deleted-toggle {
+  gap: var(--space-xs);
 }
-.message-row-group.deleted {
-  background: var(--danger-subtle);
-  box-shadow: inset 2px 0 0 var(--danger);
+.message-deleted-toggle:hover,
+.message-deleted-toggle:focus-visible {
+  color: var(--text-primary);
 }
-.message-row-group.deleted .message-body {
-  opacity: 0.7;
+.message-deleted-content {
+  color: var(--text-secondary);
 }
-.message-row-group.deleted.collapsed {
-  background: none;
-  box-shadow: none;
+.message-deleted-stack {
+  flex: 1;
+  min-width: 0;
 }
-.message-row-group.collapsed .message-row {
-  padding-top: 0;
-  padding-bottom: 0;
-}
-.message-deleted-clue {
+.message-deleted-header,
+.message-deleted-original {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--message-avatar-size);
-  height: var(--space-lg);
-  color: var(--text-dim);
-  opacity: 0.5;
-}
-.message-deleted-clue:hover,
-.message-deleted-clue:focus-visible {
-  opacity: 1;
+  gap: var(--message-row-avatar-gap);
 }
 .message-row-group.saved {
   box-shadow: inset 2px 0 0 var(--accent-border);
 }
 .message-row-group.ephemeral {
-  background: var(--warning-subtle);
+  background-color: var(--warning-subtle);
   box-shadow: inset 2px 0 0 var(--warning-emphasis);
 }
 .message-row-group.ephemeral:hover {
-  background: var(--warning-muted);
+  background-color: var(--warning-muted);
 }
 .message-saved-badge,
 .message-pinned-badge,
@@ -167,6 +157,9 @@ button.message-bot-badge {
 .message-row-group.system .message-row {
   align-items: center;
   padding-block: var(--space-xs);
+}
+.message-row-group.system.deleted .message-row {
+  align-items: flex-start;
 }
 .message-system-icon {
   flex-shrink: 0;

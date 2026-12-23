@@ -72,6 +72,28 @@ describe("channel history", () => {
     expect(await tsList(res)).toEqual(["1700000002.000100"]);
   });
 
+  test("puts the kept original over a tombstone and keeps its reply count", async () => {
+    store.saveMessage("T1", ch("C1"), message("1700000002.000100"));
+    const res = await request("/api/channels/C1/messages", credsFor("T1"), () =>
+      slackPage([message("1700000002.000100", { reply_count: 2, subtype: "tombstone" })]),
+    );
+    const body = (await res?.json()) as { messages: RawMessage[] };
+    expect(body.messages).toMatchObject([
+      { deleted: true, reply_count: 2, text: "text 1700000002.000100" },
+    ]);
+  });
+
+  test("a root deleted with its whole thread has no live replies, only kept ones", async () => {
+    const root = "1700000002.000100";
+    store.saveMessage("T1", ch("C1"), message(root, { reply_count: 2, thread_ts: root }));
+    store.saveMessage("T1", ch("C1"), message("1700000003.000100", { thread_ts: root }));
+    const res = await request("/api/channels/C1/messages", credsFor("T1"), () => slackPage([]));
+    const body = (await res?.json()) as { messages: RawMessage[] };
+    expect(body.messages).toHaveLength(1);
+    expect(body.messages[0]).toMatchObject({ deleted: true, reply_count: 0 });
+    expect(body.messages[0]?.deleted_replies?.map((m) => m.ts)).toEqual(["1700000003.000100"]);
+  });
+
   test("restored messages carry the deleted flag", async () => {
     store.saveMessage("T1", ch("C1"), message("1700000002.000100"));
     const res = await request("/api/channels/C1/messages", credsFor("T1"), () => slackPage([]));
@@ -110,6 +132,32 @@ describe("threads", () => {
       ]),
     );
     expect(await tsList(res)).toEqual([root, "1700000003.000100", "1700000004.000100"]);
+  });
+});
+
+describe("a thread Slack no longer has", () => {
+  const root = "1700000001.000100";
+  const path = `/api/channels/C1/threads/${root}/messages`;
+  const refused = (error: string) => () => new Response(JSON.stringify({ error }), { status: 502 });
+
+  test("is served from the kept originals, root first", async () => {
+    store.saveMessage("T1", ch("C1"), message("1700000002.000100", { thread_ts: root }));
+    store.saveMessage("T1", ch("C1"), message(root));
+    const res = await request(path, credsFor("T1"), refused("thread_not_found"));
+    expect(res?.status).toBe(200);
+    expect(await tsList(res)).toEqual([root, "1700000002.000100"]);
+  });
+
+  test("stays an error when nothing was kept", async () => {
+    const res = await request(path, credsFor("T1"), refused("thread_not_found"));
+    expect(res?.status).toBe(502);
+  });
+
+  test("other errors are never replaced with kept messages", async () => {
+    store.saveMessage("T1", ch("C1"), message(root));
+    const res = await request(path, credsFor("T1"), refused("channel_not_found"));
+    expect(res?.status).toBe(502);
+    expect(await res?.json()).toEqual({ error: "channel_not_found" });
   });
 });
 

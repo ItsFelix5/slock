@@ -36,6 +36,7 @@ export default function ActivityAvatar(props: {
               user={{
                 avatarColor: props.display.user()?.avatarColor ?? DEFAULT_AVATAR_COLOR,
                 avatarUrl: props.display.avatarUrl(),
+                deactivated: props.display.user()?.deactivated,
                 id: props.latest.userId,
                 name: props.display.displayName(),
                 presence: props.display.user()?.presence,

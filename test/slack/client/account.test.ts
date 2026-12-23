@@ -142,6 +142,15 @@ describe("forceReauth", () => {
     expect(settled).toBe(false);
   });
 
+  test("parallel failures sign out once", async () => {
+    signIn("a");
+    forceReauth();
+    forceReauth();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(deleted).toEqual(["DELETE /api/session/a"]);
+    expect(events).toEqual([REAUTH_EVENT]);
+  });
+
   test("still signals when nobody is signed in", async () => {
     forceReauth();
     await new Promise((resolve) => setTimeout(resolve, 5));

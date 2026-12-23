@@ -5,6 +5,7 @@ import type { CanvasAccess } from "@slock/types";
 import Quill, { type Op } from "@slock/ui/editor/quill";
 import { render } from "@solidjs/web";
 import { createContext, useContext } from "solid-js";
+import { createEditorPort } from "../../../../packages/plugins/src/canvas/client/lib/canvasEditorPort";
 import {
   COLUMNS_EMBED,
   TABLE_EMBED,
@@ -128,6 +129,24 @@ test("a surface mounts the embeds its document already has", async () => {
   const { host } = await mountColumns();
   const columns = [...host.querySelectorAll(".canvas-column .ql-editor")];
   expect(columns.map((column) => column.textContent)).toEqual(["left", "right"]);
+});
+
+test("a change inside a column is part of the canvas at once", async () => {
+  const { host } = await mountColumns();
+  const root = quillOf(host.querySelector(".ql-container"));
+  const port = createEditorPort({
+    active: () => root,
+    find: () => root,
+    onApply: () => {},
+    root: () => root,
+    title: () => "",
+    writeTitle: () => {},
+  });
+  const column = quillOf(host.querySelector(".canvas-column .ql-container"));
+
+  column.formatText(0, 4, "annotation", "temp:C:new", "user");
+
+  expect(JSON.stringify(port.getOps())).toContain("temp:C:new");
 });
 
 test("unmounting a surface also unmounts the editors inside its embeds", async () => {

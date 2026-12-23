@@ -48,6 +48,7 @@ const ENV_EXEMPT = [
 ];
 const MODULE_STATE_EXEMPT = [
   "packages/core/src/services.ts",
+  "packages/core/src/util/time.ts",
   "packages/slack/src/client/account.ts",
 ];
 const OWNED_RUN_EXEMPT = ["packages/plugins/src/shell/client/store/viewState.ts"];

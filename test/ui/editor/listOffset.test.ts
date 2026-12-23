@@ -58,3 +58,41 @@ test("typing drops list offsets left on plain lines, next to block embeds too", 
     { insert: "stale\n" },
   ]);
 });
+
+test("a new item continues the numbering instead of repeating the start number", () => {
+  const quill = mount(["list", "listOffset"]);
+  wireListOffsetCleanup(quill);
+  quill.setContents([
+    { insert: "a" },
+    { attributes: { list: "ordered", listOffset: 1 }, insert: "\n" },
+  ]);
+  quill.setSelection(1, 0);
+
+  quill.root.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Enter" }));
+
+  expect(quill.getContents().ops).toEqual([
+    { insert: "a" },
+    { attributes: { list: "ordered", listOffset: "1" }, insert: "\n" },
+    { attributes: { list: "ordered" }, insert: "\n" },
+  ]);
+});
+
+test("a start number after a bullet is kept", () => {
+  const quill = mount(["list", "listOffset"]);
+  wireListOffsetCleanup(quill);
+  quill.setContents([
+    { insert: "a" },
+    { attributes: { list: "ordered" }, insert: "\n" },
+    { insert: "e" },
+    { attributes: { list: "bullet" }, insert: "\n" },
+    { insert: "2." },
+  ]);
+  quill.setSelection(6, 0);
+
+  quill.root.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: " " }));
+
+  expect(quill.getContents().ops.at(-1)).toEqual({
+    attributes: { list: "ordered", listOffset: "1" },
+    insert: "\n",
+  });
+});

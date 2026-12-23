@@ -3,9 +3,16 @@ import { createSignal, onCleanup, onSettled } from "solid-js";
 import { type ScrollDirection, scrollDirection } from "../../../lib/scrollMath";
 import { observeComposerOverlay } from "../composerOverlay";
 import { anchorDrift, captureAnchors, type FeedAnchor, shiftAnchors } from "./feedAnchors";
-import { findGroup, flashGroup, groupTs } from "./feedDom";
+import { feedGroups, findGroup, flashGroup, groupTs } from "./feedDom";
 import { observeFeed } from "./feedObserver";
-import { alignedTop, bottomInset, maxScrollTop, offsetTop, revealTop } from "./feedPosition";
+import {
+  alignedTop,
+  bottomInset,
+  maxScrollTop,
+  newestSeenTs,
+  offsetTop,
+  revealTop,
+} from "./feedPosition";
 
 export type LandTarget =
   | { at: "bottom" }
@@ -31,11 +38,13 @@ function targetTop(scroller: HTMLElement, target: LandTarget) {
 export function createFeedScroll(options: {
   isLive: () => boolean;
   onMove?: (direction: ScrollDirection | undefined) => void;
+  onJump?: () => void;
 }) {
   const [ready, setReady] = createSignal(false);
   const [atBottom, setAtBottom] = createSignal(true);
   const [atTop, setAtTop] = createSignal(true);
   const [topTs, setTopTs] = createSignal<Ts>();
+  const [seenTs, setSeenTs] = createSignal<Ts>();
 
   // `scroller` is the synchronous truth; the signal publishes it to effects once flushed.
   let scroller: HTMLElement | undefined;
@@ -51,8 +60,11 @@ export function createFeedScroll(options: {
   let hidden = false;
   let landRun = 0;
 
+  // Relative on purpose: Firefox applies scrollBy on top of a running async scroll, while a
+  // scrollTop write overrides it and cancels the momentum.
   function write(el: HTMLElement, top: number) {
-    if (Math.abs(top - el.scrollTop) >= SUBPIXEL_PX) el.scrollTop = top;
+    const delta = top - el.scrollTop;
+    if (Math.abs(delta) >= SUBPIXEL_PX) el.scrollBy({ behavior: "instant", top: delta });
     lastTop = el.scrollTop;
   }
 
@@ -88,15 +100,19 @@ export function createFeedScroll(options: {
     if (!el) return;
     if (el.clientHeight === 0) {
       hidden = true;
+      setAtBottom(false);
+      setSeenTs(undefined);
       return;
     }
     const onlyUserMoved = !hidden && absorb(el);
     hidden = false;
     apply(el, onlyUserMoved);
     lastTop = el.scrollTop;
-    anchors = captureAnchors(el);
+    const groups = feedGroups(el);
+    anchors = captureAnchors(el, groups);
     seenMaxTop = maxScrollTop(el);
     setAtBottom(nearBottom(el));
+    setSeenTs(newestSeenTs(el, groups));
     setAtTop(el.scrollTop <= el.clientHeight / 2);
     setTopTs(anchors[0] && groupTs(anchors[0].group));
     const direction = scrollDirection(pendingMove);
@@ -140,6 +156,7 @@ export function createFeedScroll(options: {
     queueMicrotask(() => {
       const el = scroller;
       if (!el || run !== landRun) return;
+      options.onJump?.();
       target = next;
       following = false;
       lastTop = el.scrollTop;
@@ -155,6 +172,7 @@ export function createFeedScroll(options: {
   function moveTo(next: LandTarget) {
     const el = scroller;
     if (!el) return;
+    options.onJump?.();
     target = next;
     following = false;
     lastTop = el.scrollTop;
@@ -181,6 +199,7 @@ export function createFeedScroll(options: {
     reveal: (ts: Ts) => moveTo({ at: "reveal", ts }),
     scrollEdge: (edge: "start" | "end") =>
       moveTo(edge === "start" ? { at: "top" } : { at: "bottom" }),
+    seenTs,
     settle,
     topAnchor: () => {
       const [first] = anchors;

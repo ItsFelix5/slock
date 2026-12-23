@@ -1,10 +1,10 @@
 import { service } from "@slock/core/solid";
-import type { SavedItem } from "@slock/types";
+import type { SavedMessage } from "@slock/types";
 import LaterItemCard from "./LaterItemCard";
 
 const later = service("later");
 
-export default function LaterItem(props: { item: SavedItem }) {
+export default function LaterItem(props: { item: SavedMessage }) {
   const message = later.createLaterMessage(() => props.item);
   return (
     <LaterItemCard

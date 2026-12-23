@@ -1,6 +1,6 @@
 import type { CanvasNode } from "@slock/types";
-import { Delta, type Op } from "@slock/ui/editor/quill";
-import { longestIncreasing, sameNode } from "../../protocol/api";
+import type { Op } from "@slock/ui/editor/quill";
+import { sameNode } from "../../protocol/api";
 import {
   COLUMNS_EMBED,
   type ColumnsEmbedValue,
@@ -9,25 +9,21 @@ import {
   isColumnsValue,
   isTableValue,
   TABLE_EMBED,
-  type TableEmbedValue,
 } from "./canvasEmbedValues";
 import type { LineEntry } from "./canvasLineIds";
+import { mergeTable } from "./canvasTableMerge";
+import { mapSides, mergedOrder, rebase, type Sides } from "./canvasThreeWay";
 
 interface MergeSide {
   entries: LineEntry[];
   ops: Op[];
 }
 
-interface Sides<Value> {
-  base: Value;
-  local: Value;
-  remote: Value;
-}
-
 type Groups = Map<string, CanvasNode[]>;
 
-function mapSides<From, To>(sides: Sides<From>, map: (value: From) => To): Sides<To> {
-  return { base: map(sides.base), local: map(sides.local), remote: map(sides.remote) };
+interface MergeContext {
+  groups: Sides<Groups>;
+  newId: () => string;
 }
 
 function groupNodes(entries: LineEntry[]): Groups {
@@ -85,14 +81,7 @@ function withoutIds(ops: Op[]): Op[] {
   });
 }
 
-function rebase({ base, local, remote }: Sides<Op[]>): Op[] {
-  const origin = new Delta(base);
-  const mine = origin.diff(new Delta(local));
-  const theirs = origin.diff(new Delta(remote));
-  return new Delta(local).compose(mine.transform(theirs, true)).ops;
-}
-
-function mergeColumns(values: Sides<ColumnsEmbedValue>, groups: Sides<Groups>) {
+function mergeColumns(values: Sides<ColumnsEmbedValue>, context: MergeContext) {
   const { base, local, remote } = values;
   const source = local.columns.length === base.columns.length ? remote : local;
   const resized =
@@ -101,7 +90,7 @@ function mergeColumns(values: Sides<ColumnsEmbedValue>, groups: Sides<Groups>) {
     columns: source.columns.map((ops, index) => {
       const [before, mine, theirs] = [base, local, remote].map((value) => value.columns[index]);
       return before && mine && theirs
-        ? mergeOps({ base: before, local: mine, remote: theirs }, groups)
+        ? mergeOps({ base: before, local: mine, remote: theirs }, context)
         : ops;
     }),
     id: source.id,
@@ -109,45 +98,7 @@ function mergeColumns(values: Sides<ColumnsEmbedValue>, groups: Sides<Groups>) {
   };
 }
 
-function shape(table: TableEmbedValue): string {
-  return JSON.stringify([table.columns.map(({ id }) => id), table.rows.map(({ id }) => id)]);
-}
-
-function mergeTable(values: Sides<TableEmbedValue>): TableEmbedValue {
-  const { base, local } = values;
-  const source = shape(local) === shape(base) ? values.remote : local;
-  const cells = mapSides(
-    values,
-    (table) =>
-      new Map(table.rows.flatMap((row) => row.cells.map((cell) => [cell.contentId, cell.ops]))),
-  );
-  const width = (table: TableEmbedValue, id: string) =>
-    table.columns.find((column) => column.id === id)?.width;
-  return {
-    columns: source.columns.map((column) => {
-      const mine = width(local, column.id);
-      return mine !== undefined && mine !== width(base, column.id)
-        ? { ...column, width: mine }
-        : column;
-    }),
-    id: source.id,
-    rows: source.rows.map((row) => ({
-      cells: row.cells.map(({ contentId, ops }) => {
-        const before = cells.base.get(contentId);
-        const mine = cells.local.get(contentId);
-        const theirs = cells.remote.get(contentId);
-        const merged =
-          before && mine && theirs
-            ? rebase({ base: before, local: mine, remote: theirs })
-            : (mine ?? theirs ?? ops);
-        return { contentId, ops: merged };
-      }),
-      id: row.id,
-    })),
-  };
-}
-
-function mergeBlock(sides: Sides<Op[]>, groups: Sides<Groups>): Op[] {
+function mergeBlock(id: string, sides: Sides<Op[]>, context: MergeContext): Op[] {
   const [first] = sides.local;
   const embed = first && typeof first.insert !== "string" ? first.insert : undefined;
   if (!(embed && isBlockEmbed(embed))) return rebase(sides);
@@ -155,47 +106,19 @@ function mergeBlock(sides: Sides<Op[]>, groups: Sides<Groups>): Op[] {
   const { base, local, remote } = columns;
   if (isColumnsValue(base) && isColumnsValue(local) && isColumnsValue(remote))
     return [
-      {
-        ...first,
-        insert: { [COLUMNS_EMBED]: mergeColumns({ base, local, remote }, groups) },
-      },
+      { ...first, insert: { [COLUMNS_EMBED]: mergeColumns({ base, local, remote }, context) } },
     ];
   const tables = mapSides(sides, (ops) => embedValue(ops[0]?.insert, TABLE_EMBED));
-  if (isTableValue(tables.base) && isTableValue(tables.local) && isTableValue(tables.remote))
-    return [
-      {
-        ...first,
-        insert: {
-          [TABLE_EMBED]: mergeTable({
-            base: tables.base,
-            local: tables.local,
-            remote: tables.remote,
-          }),
-        },
-      },
-    ];
+  if (isTableValue(tables.base) && isTableValue(tables.local) && isTableValue(tables.remote)) {
+    const values = { base: tables.base, local: tables.local, remote: tables.remote };
+    const nodes = mapSides(context.groups, (groups) => groups.get(id));
+    return [{ ...first, insert: { [TABLE_EMBED]: mergeTable(values, nodes, context.newId) } }];
+  }
   return sides.local;
 }
 
-function mergedOrder(ids: Sides<string[]>, kept: Map<string, Op[]>): string[] {
-  const rank = new Map(ids.base.map((id, index) => [id, index]));
-  const stayed = longestIncreasing(
-    ids.local.map((id) => rank.get(id) ?? null),
-    (a, b) => a < b,
-  );
-  const order = ids.remote.filter((id) => kept.has(id));
-  const placed = new Set(order);
-  ids.local.forEach((id, index) => {
-    if (!kept.has(id) || (placed.has(id) && stayed.has(index))) return;
-    if (placed.has(id)) order.splice(order.indexOf(id), 1);
-    const previous = ids.local.slice(0, index).findLast((candidate) => placed.has(candidate));
-    order.splice(previous === undefined ? 0 : order.indexOf(previous) + 1, 0, id);
-    placed.add(id);
-  });
-  return order;
-}
-
-function mergeOps(ops: Sides<Op[]>, groups: Sides<Groups>): Op[] {
+function mergeOps(ops: Sides<Op[]>, context: MergeContext): Op[] {
+  const { groups } = context;
   const { base, local, remote } = mapSides(ops, blocksById);
   const untouched = (side: "local" | "remote", id: string) =>
     sameNodes(groups.base.get(id), groups[side].get(id));
@@ -209,7 +132,7 @@ function mergeOps(ops: Sides<Op[]>, groups: Sides<Groups>): Op[] {
     } else if (untouched("remote", id) || sameNodes(groups.local.get(id), groups.remote.get(id)))
       kept.set(id, mine);
     else if (before && !untouched("local", id))
-      kept.set(id, mergeBlock({ base: before, local: mine, remote: theirs }, groups));
+      kept.set(id, mergeBlock(id, { base: before, local: mine, remote: theirs }, context));
     else kept.set(id, theirs);
   }
   for (const [id, theirs] of remote)
@@ -222,9 +145,9 @@ export function blockChanged(before: LineEntry[], after: LineEntry[], id: string
   return !sameNodes(groupNodes(before).get(id), groupNodes(after).get(id));
 }
 
-export function mergeCanvasOps(sides: Sides<MergeSide>): Op[] {
+export function mergeCanvasOps(sides: Sides<MergeSide>, newId: () => string): Op[] {
   return mergeOps(
     mapSides(sides, (side) => side.ops),
-    mapSides(sides, (side) => groupNodes(side.entries)),
+    { groups: mapSides(sides, (side) => groupNodes(side.entries)), newId },
   );
 }

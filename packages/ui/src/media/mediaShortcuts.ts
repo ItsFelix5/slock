@@ -5,7 +5,7 @@ const video = { scope: "general", group: "Media" } as const;
 export const VIDEO_SHORTCUTS = {
   playPause: {
     ...video,
-    combo: { key: [" ", "k"] },
+    combo: { key: " " },
     id: "video.playPause",
     label: "Play or pause the video",
   },

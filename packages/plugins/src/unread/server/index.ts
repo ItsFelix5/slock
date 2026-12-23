@@ -1,5 +1,4 @@
 import type { Setup } from "@slock/core";
-import { slackPart } from "@slock/plugins/bootstrap/server/api";
 import {
   errorResponse,
   jsonResponse,
@@ -37,10 +36,6 @@ const list: Route[] = [
 
 const setup: Setup = (ctx) => {
   ctx.add("http", routes(list));
-  ctx.add(
-    "bootstrap.part",
-    slackPart<CountsReply>("counts", "client.counts", trimCounts, { optional: true }),
-  );
 };
 
 export default setup;

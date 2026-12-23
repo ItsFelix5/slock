@@ -1,12 +1,11 @@
-import { formatDay, formatTime, logUnknown } from "@slock/core";
-import { service } from "@slock/core/services";
+import { logUnknown } from "@slock/core";
 import type { Attachment, RawAttachment, RawFile, SlackFile } from "@slock/types";
 import { ifPresent, isUserId, parseChannelId, parseFileId, parseTs } from "../ids";
 import { decodeTextEntities } from "../richText/entities";
 
-const env = service("env");
-
 const IFRAME_SRC_RE = /<iframe\b[^>]*?\ssrc="([^"]+)"/i;
+
+const iframeSrc = (html: string | undefined) => IFRAME_SRC_RE.exec(html ?? "")?.[1];
 
 const EXTENSION_MIMETYPES = new Map(
   Object.entries({
@@ -37,14 +36,37 @@ function extensionOf(name: string | undefined): string | undefined {
   return name && dot >= 0 ? name.slice(dot + 1).toLowerCase() : undefined;
 }
 
-export function mapFile(f: RawFile): SlackFile {
+export function fileTypeOf(f: Pick<RawFile, "filetype" | "mimetype" | "name">) {
   const filetype = f.filetype || extensionOf(f.name);
   const mimetype = f.mimetype || (filetype ? EXTENSION_MIMETYPES.get(filetype) : undefined);
+  return {
+    filetype,
+    isAudio: !!mimetype?.startsWith("audio/"),
+    isImage: !!mimetype?.startsWith("image/"),
+    isMail: mimetype === "message/rfc822" || filetype === "eml" || filetype === "email",
+    isPdf: mimetype === "application/pdf" || filetype === "pdf",
+    isVideo: !!mimetype?.startsWith("video/"),
+    mimetype,
+  };
+}
 
+export function mapFile(f: RawFile): SlackFile {
+  const type = fileTypeOf(f);
+  const { mimetype } = type;
   const hasWaveform = Array.isArray(f.audio_wave_samples);
-  const isAudio = hasWaveform || !!mimetype?.startsWith("audio/");
+
+  // Slack's plain thumbnails of a GIF are PNG stills
+  const gif =
+    mimetype === "image/gif"
+      ? {
+          h: f.original_h,
+          url: f.thumb_480_gif ?? f.thumb_360_gif ?? f.url_private,
+          w: f.original_w,
+        }
+      : undefined;
 
   const thumb =
+    gif ??
     (f.thumb_800 && f.thumb_800_w && f.thumb_800_h
       ? { h: f.thumb_800_h, url: f.thumb_800, w: f.thumb_800_w }
       : undefined) ??
@@ -60,19 +82,15 @@ export function mapFile(f: RawFile): SlackFile {
     (f.thumb_160 ? { h: f.original_h, url: f.thumb_160, w: f.original_w } : undefined) ??
     (f.thumb_video ? { h: f.thumb_video_h, url: f.thumb_video, w: f.thumb_video_w } : undefined);
   return {
+    ...type,
     created: f.created,
 
     duration: f.duration ?? (typeof f.duration_ms === "number" ? f.duration_ms / 1000 : undefined),
-    filetype,
     height: thumb?.h ?? f.original_h,
     id: parseFileId(f.id),
-    isAudio,
+    isAudio: hasWaveform || type.isAudio,
     isDeleted: f.mode === "tombstone" || !f.created,
-    isImage: !!mimetype?.startsWith("image/"),
-    isMail: mimetype === "message/rfc822" || filetype === "eml" || filetype === "email",
-    isPdf: mimetype === "application/pdf" || filetype === "pdf",
-    isVideo: !isAudio && !!mimetype?.startsWith("video/"),
-    mimetype,
+    isVideo: !hasWaveform && type.isVideo,
     name: f.name ?? "file",
     permalink: f.permalink,
     size: f.size,
@@ -101,7 +119,8 @@ export function mapFile(f: RawFile): SlackFile {
 }
 
 export function mapAttachment(a: RawAttachment): Attachment {
-  const embedSrc = IFRAME_SRC_RE.exec(a.video_html ?? "")?.[1];
+  const videoEmbedSrc = iframeSrc(a.video_html);
+  const embedSrc = videoEmbedSrc ?? iframeSrc(a.audio_html);
   const image = a.image_url
     ? { height: a.image_height, url: a.image_url, width: a.image_width }
     : { height: a.thumb_height, url: a.thumb_url || undefined, width: a.thumb_width };
@@ -115,12 +134,14 @@ export function mapAttachment(a: RawAttachment): Attachment {
     authorLink: a.author_link,
     authorName: a.author_name,
     authorSubname: a.author_subname,
-    blocks: a.blocks,
+    blocks: a.blocks ?? a.message_blocks?.[0]?.message?.blocks,
     botId: a.bot_id,
     botTeamId: a.bot_team_id,
     callbackId: a.callback_id,
     channelId: ifPresent(parseChannelId, a.channel_id),
+    children: a.children?.map(mapAttachment),
     color: a.color,
+    embedHeight: videoEmbedSrc ? undefined : a.audio_html_height,
     embedUrl: ifPresent(decodeTextEntities, embedSrc),
     fallback: a.fallback,
     fields: a.fields,
@@ -130,10 +151,10 @@ export function mapAttachment(a: RawAttachment): Attachment {
     fromUrl: a.from_url,
     id: a.id,
     imageHeight: image.height,
+    imageIsThumb: !a.image_url && !!a.thumb_url,
     imageUrl: image.url,
     imageWidth: image.width,
     isMessageUnfurl: !!(a.is_reply_unfurl || a.is_msg_unfurl),
-    postedAt: a.ts ? `${formatDay(a.ts, env.now())} at ${formatTime(a.ts)}` : undefined,
     pretext: a.pretext,
     serviceIcon: a.service_icon,
     serviceName: a.service_name,

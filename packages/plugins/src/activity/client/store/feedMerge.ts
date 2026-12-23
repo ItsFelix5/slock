@@ -18,8 +18,29 @@ export function staleEntries(
   entries: readonly FeedEntry[],
   items: readonly ActivityItem[],
 ): FeedEntry[] {
-  const knownTimes = new Map(items.map((item) => [item.id, item.time]));
-  return entries.filter((entry) => entry.time > (knownTimes.get(entry.id) ?? Infinity));
+  const known = new Map(items.map((item) => [item.id, item]));
+  return entries.filter((entry) => {
+    const item = known.get(entry.id);
+    return (
+      !!item &&
+      (entry.time > item.time ||
+        (!!entry.text && !item.text) ||
+        (!!entry.reminderNote && !item.reminderNote))
+    );
+  });
+}
+
+const FEED_LAG_MS = 60_000;
+
+export function goneFrom(
+  page: { entries: readonly FeedEntry[]; nextCursor?: string },
+  now: number,
+): (item: ActivityItem) => boolean {
+  const ids = new Set(page.entries.map((entry) => entry.id));
+  const oldest = page.nextCursor
+    ? Math.min(...page.entries.map((entry) => entry.time))
+    : Number.NEGATIVE_INFINITY;
+  return (item) => item.time > oldest && item.time < now - FEED_LAG_MS && !ids.has(item.id);
 }
 
 export function applyStaleEntries(

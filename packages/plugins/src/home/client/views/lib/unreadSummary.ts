@@ -17,7 +17,7 @@ export function unreadSummary(opts: {
   const { lastRead } = opts;
   if (opts.loadedMessages && lastRead != null) {
     const count = opts.loadedMessages.filter(
-      (m) => parseFloat(m.ts) * 1000 > lastRead && m.userId !== opts.currentUserId,
+      (m) => !m.deleted && parseFloat(m.ts) * 1000 > lastRead && m.userId !== opts.currentUserId,
     ).length;
     if (count) parts.push(`${count} unread message${count === 1 ? "" : "s"}`);
   }

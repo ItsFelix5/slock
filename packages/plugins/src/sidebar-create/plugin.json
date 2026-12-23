@@ -1,6 +1,6 @@
 {
   "id": "sidebar-create",
-  "category": "Looks and layout",
+  "category": "Core",
   "name": "Add in sidebar",
   "requires": ["channels", "conversations", "dms", "home", "query", "usergroup-details", "users"],
   "boot": true

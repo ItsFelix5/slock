@@ -1,6 +1,6 @@
 {
   "id": "presence",
-  "category": "People and channels",
+  "category": "Core",
   "name": "Online status",
   "requires": ["dms", "realtime", "users"],
   "boot": true

@@ -41,7 +41,7 @@ export { retryPolicy } from "../retryPolicy";
 export { createTypeahead, type Typeahead } from "./createTypeahead";
 export { defineMutation } from "./defineMutation";
 export { definePagedQuery, type PagedQuery } from "./definePagedQuery";
-export { defineQuery, type Query } from "./defineQuery";
+export { defineQuery, isNullArg, type Query } from "./defineQuery";
 
 declare module "@slock/core/types" {
   interface Services {

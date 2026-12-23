@@ -8,12 +8,12 @@ function decayScore(count: number, lastTs: number, now: number): number {
 }
 
 export function frecencyScore(prefs: UserPrefs | undefined, id: string, now: number): number {
-  const entry = prefs && isChannelId(id) ? prefs.channelFrecency[id] : undefined;
+  const entry = prefs?.frecency[id];
   return entry ? decayScore(entry.count, entry.lastVisit, now) : 0;
 }
 
 export function recentIds(prefs: UserPrefs | undefined): ChannelId[] {
-  return Object.entries(prefs?.channelFrecency ?? {})
+  return Object.entries(prefs?.frecency ?? {})
     .sort(([, a], [, b]) => b.lastVisit - a.lastVisit)
     .flatMap(([id]) => (isChannelId(id) ? [id] : []));
 }

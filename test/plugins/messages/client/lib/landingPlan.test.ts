@@ -18,6 +18,7 @@ function input(patch: Partial<LandingInput> = {}): LandingInput {
     hasElement: true,
     hasMessages: true,
     hasNewer: false,
+    provisional: false,
     target: null,
     targetLoaded: false,
     viewId: A,
@@ -54,10 +55,17 @@ describe("planLanding", () => {
     expect(plan.state.positionedViewId).toBeUndefined();
   });
 
-  test("without an unread anchor or newer history the landing waits for the divider", () => {
+  test("without an unread anchor or newer history the landing is provisional", () => {
     const plan = planLanding(initialLandingState, input());
-    expect(plan.step).toEqual({ kind: "wait-divider" });
-    expect(plan.state.positionedViewId).toBeUndefined();
+    expect(plan.step).toEqual({ kind: "land-provisional" });
+    expect(plan.state.positionedViewId).toBe(A);
+  });
+
+  test("a late anchor corrects a provisional landing once", () => {
+    const provisional = planLanding(initialLandingState, input());
+    const corrected = planLanding(provisional.state, input({ anchor: 5, provisional: true }));
+    expect(corrected.step).toEqual({ anchor: 5, kind: "land-initial" });
+    expect(planLanding(corrected.state, input({ anchor: 5 })).step).toEqual({ kind: "idle" });
   });
 
   test("newer history lands immediately without an anchor", () => {

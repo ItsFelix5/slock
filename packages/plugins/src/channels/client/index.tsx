@@ -1,7 +1,7 @@
 import type { Setup } from "@slock/core";
 import { service } from "@slock/core/solid";
 import { gatewayHandler } from "@slock/plugins/realtime/client/api";
-import { ifPresent, parseChannelId } from "@slock/slack";
+import { ifPresent, mapPostingPermissions, parseChannelId } from "@slock/slack";
 import { channelDisplayName } from "./api";
 import { createMembershipHandler, MEMBERSHIP_EVENTS } from "./membershipEvents";
 import { createChannelsStore } from "./store";
@@ -59,6 +59,7 @@ const setup: Setup = (ctx) => {
       for (const id of event.channels)
         store.patchChannel(parseChannelId(id), {
           archived: event.updates.archived,
+          posting: event.updates.permissions && mapPostingPermissions(event.updates.permissions),
           topic: event.updates.topic,
         });
     }),

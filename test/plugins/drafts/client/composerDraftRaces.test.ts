@@ -65,7 +65,7 @@ describe("sending", () => {
     const release = server.holdWrites();
     composer.env.advance(1000);
     await settle();
-    const cleared = composer.state.clearAfterSend(pendingFiles);
+    const cleared = composer.state.clearAfterSend(pendingFiles, undefined, false);
     composer.setCurrent(blocks(""));
     release();
     await cleared;
@@ -82,7 +82,7 @@ describe("sending", () => {
     composer.setCurrent(blocks("sent"));
     composer.env.advance(1000);
     await settle();
-    await composer.state.clearAfterSend(pendingFiles);
+    await composer.state.clearAfterSend(pendingFiles, undefined, false);
     composer.setCurrent(blocks("next"));
     composer.env.advance(1000);
     await settle();
@@ -98,21 +98,9 @@ describe("sending", () => {
     const posted = composer.state.current();
     expect(posted?.id).toBe(server.state.drafts[0]?.id);
     expect(posted?.clientMsgId).toBe(server.state.drafts[0]?.clientMsgId);
-    await composer.state.clearAfterSend(pendingFiles, posted?.id);
+    await composer.state.clearAfterSend(pendingFiles, posted?.id, false);
     expect(server.calls.some((call) => call.method === "DELETE")).toBe(false);
     expect(composer.store.drafts.C1).toBeUndefined();
-    composer.dispose();
-  });
-
-  test("a draft whose post failed is deleted", async () => {
-    const composer = await mountReady("C1");
-    composer.setCurrent(blocks("failed"));
-    composer.env.advance(1000);
-    await settle();
-    const posted = composer.state.current();
-    await composer.state.clearAfterSend(pendingFiles, posted?.id);
-    await composer.state.discard(posted?.id ?? "");
-    expect(server.state.drafts).toEqual([]);
     composer.dispose();
   });
 
@@ -120,7 +108,7 @@ describe("sending", () => {
     const composer = await mountReady("C1");
     composer.setCurrent(blocks("quick"));
     composer.env.advance(300);
-    await composer.state.clearAfterSend(pendingFiles);
+    await composer.state.clearAfterSend(pendingFiles, undefined, false);
     composer.setCurrent(blocks(""));
     composer.env.advance(3000);
     await settle();

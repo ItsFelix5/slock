@@ -1,19 +1,24 @@
-import { type BlockActionContext, safeColor, safeMediaUrl, safeUrl } from "@slock/blockkit";
+import type { BlockActionContext } from "@slock/blockkit";
+import { formatDayTime } from "@slock/core";
+import { service } from "@slock/core/solid";
 import { channelIconName } from "@slock/plugins/channels/client/api";
 import {
+  openConversation,
   openConversationInSplit,
-  viewForConversation,
 } from "@slock/plugins/conversations/client/api/nav";
+import { conversationAccess } from "@slock/plugins/dms/client/api/conversationAccess";
+import { parseSlackPermalink } from "@slock/plugins/message-links/client/api/slackPermalink";
 import { MessageAuthorButton } from "@slock/plugins/messages/client/api/cards/MessageAuthorButton";
-import { fetchMessagesByIds } from "@slock/plugins/slack/client/api";
-import { decodeTextEntities } from "@slock/slack";
-import type { Attachment, ChannelId, Message, Ts } from "@slock/types";
-import { HideBrokenImage, Icon } from "@slock/ui";
-import { Show } from "solid-js";
-import "./AttachmentCard.css";
-import { service } from "@slock/core/solid";
+import { resolveAttachmentAuthor } from "@slock/plugins/messages/client/api/messageAuthor";
 import { defineQuery } from "@slock/plugins/query/client/api";
+import { fetchMessagesByIds } from "@slock/plugins/slack/client/api";
+import type { Attachment, ChannelId, Message, Ts } from "@slock/types";
+import { Avatar, Icon } from "@slock/ui";
+import { For, Show } from "solid-js";
+import { attachmentUrl } from "../api/attachmentSource";
 import AttachmentContent from "./AttachmentContent";
+import AttachmentLink from "./AttachmentLink";
+import "./AttachmentCard.css";
 
 interface OriginalRef {
   channelId: ChannelId;
@@ -27,13 +32,9 @@ const originalMessage = defineQuery<OriginalRef, Message | null>({
   load: async (ref) => (await lookupOriginal(ref)) ?? null,
   name: "originalMessage",
 });
-const viewStore = service("conversations");
-const dmsStore = service("dms");
-const channelsStore = service("channels");
 const usersStore = service("users");
 const titles = service("titles");
-
-import { resolveAttachmentAuthorName } from "@slock/plugins/messages/client/api/messageAuthor";
+const env = service("env");
 
 const hasInteractiveBlocks = (blocks: Attachment["blocks"]) =>
   !!blocks?.some(
@@ -42,21 +43,17 @@ const hasInteractiveBlocks = (blocks: Attachment["blocks"]) =>
 
 export default function MessageUnfurl(props: { attachment: Attachment }) {
   const a = props.attachment;
-  const authorName = () => resolveAttachmentAuthorName(a, usersStore.userById);
-  const dm = () => (a.channelId ? dmsStore.dmById(a.channelId) : undefined);
-  const channel = () => (a.channelId && !dm() ? channelsStore.channelById(a.channelId) : undefined);
-  const canViewMessage = () => {
-    if (!a.channelId) return false;
-    if (dmsStore.conversationKind(a.channelId) === "dm") return !!dm();
-    const c = channel();
-    return !c?.private || channelsStore.isChannelMember(c.id);
-  };
+  const author = () => resolveAttachmentAuthor(a, usersStore.userById);
+  const permalink = attachmentUrl(a.fromUrl);
+  const target = permalink ? parseSlackPermalink(permalink) : null;
+  const isReply = !!target && target.threadTs !== target.messageTs;
+  const canViewMessage = () => !a.channelId || conversationAccess(a.channelId).openable;
   const location = () => (a.channelId ? titles.label(a.channelId) : "");
   const locationLabel = () => {
     const label = location();
     return label.startsWith("#") ? label.slice(1) : label;
   };
-  const openConversation = (event: MouseEvent) => {
+  const onChannelLinkClick = (event: MouseEvent) => {
     if (!a.channelId || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey)
       return;
     event.preventDefault();
@@ -64,7 +61,7 @@ export default function MessageUnfurl(props: { attachment: Attachment }) {
       openConversationInSplit(a.channelId);
       return;
     }
-    viewStore.setActiveView(viewForConversation(a.channelId));
+    openConversation(a.channelId);
   };
   const original = originalMessage.state(() => {
     const { channelId, ts } = a;
@@ -88,74 +85,52 @@ export default function MessageUnfurl(props: { attachment: Attachment }) {
   };
 
   return (
-    <div
-      class="attachment-message-unfurl"
-      style={{
-        "--attachment-unfurl-color": safeColor(a.color) ?? "var(--text-dim)",
-      }}
-    >
-      <Show when={authorName()}>
-        <div class="attachment-message-author flex-align-center">
-          <Show when={safeMediaUrl(a.authorIcon)}>
-            {(icon) => (
-              <HideBrokenImage
-                alt=""
-                class="attachment-message-author-icon"
-                loading="lazy"
-                src={icon()}
-              />
+    <div class="attachment-card flex-col">
+      <div class="attachment-header flex-align-center">
+        <Avatar size="small" user={author()} />
+        <MessageAuthorButton
+          disabled={!(a.channelId && a.ts)}
+          name={author().name}
+          onClick={openAuthorProfile}
+          truncate
+        />
+        <span class="attachment-header-time">{a.ts && formatDayTime(a.ts, env.now())}</span>
+      </div>
+      <AttachmentContent attachment={a} context={blockContext()} />
+      <For each={a.children}>{(child) => <MessageUnfurl attachment={child} />}</For>
+      <Show when={a.channelId || permalink}>
+        <div class="attachment-footer flex-align-center">
+          <Show when={a.channelId}>
+            {(channelId) => (
+              <Show
+                fallback={
+                  <span class="attachment-channel-link flex-align-center">
+                    <Icon name="lock" size={12} />
+                    <span class="truncate">{locationLabel()}</span>
+                  </span>
+                }
+                when={conversationAccess(channelId()).openable}
+              >
+                <a
+                  class="attachment-link attachment-channel-link flex-align-center"
+                  href={`/${encodeURIComponent(channelId())}`}
+                  onClick={onChannelLinkClick}
+                >
+                  <Icon name={channelIconName(conversationAccess(channelId()).locked)} size={12} />
+                  <span class="truncate">{locationLabel()}</span>
+                </a>
+              </Show>
             )}
           </Show>
-          <MessageAuthorButton
-            disabled={!(a.channelId && a.ts)}
-            name={authorName() ?? ""}
-            onClick={openAuthorProfile}
-            truncate
-          />
+          <Show when={canViewMessage() && permalink}>
+            <Show when={a.channelId}>
+              <span>·</span>
+            </Show>
+            <AttachmentLink class="attachment-view-message" href={permalink}>
+              {isReply ? "View reply" : "View message"}
+            </AttachmentLink>
+          </Show>
         </div>
-      </Show>
-      <AttachmentContent attachment={a} context={blockContext()} isUnfurl />
-      <Show when={a.channelId}>
-        {(channelId) => (
-          <div class="attachment-footer attachment-message-footer flex-align-center text-dim text-xs">
-            <span>Posted in</span>
-            <a
-              class="attachment-channel-link flex-align-center"
-              href={`/${encodeURIComponent(channelId())}`}
-              onClick={openConversation}
-            >
-              <Show when={channel()}>
-                {(c) => <Icon name={channelIconName(c().private)} size={11} />}
-              </Show>
-              <span class="truncate">{locationLabel()}</span>
-            </a>
-            <Show when={a.postedAt}>
-              {(postedAt) => (
-                <>
-                  <span aria-hidden="true">|</span>
-                  <span>{postedAt()}</span>
-                </>
-              )}
-            </Show>
-            <Show
-              when={canViewMessage() ? safeUrl(decodeTextEntities(a.fromUrl ?? "")) : undefined}
-            >
-              {(url) => (
-                <>
-                  <span aria-hidden="true">|</span>
-                  <a
-                    class="attachment-view-message-link"
-                    href={url()}
-                    rel="noopener noreferrer"
-                    target="_blank"
-                  >
-                    View message
-                  </a>
-                </>
-              )}
-            </Show>
-          </div>
-        )}
       </Show>
     </div>
   );

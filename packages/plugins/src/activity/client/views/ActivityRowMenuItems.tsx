@@ -3,6 +3,7 @@ import { Slot, service } from "@slock/core/solid";
 import { copyMessageLink } from "@slock/plugins/message-links/client/api/messageLinks";
 import { MenuItem } from "@slock/ui";
 import { Show } from "solid-js";
+import { hasChannel, isMarkedViaActivityApi } from "../kinds";
 import type { ActivityRow } from "./ActivityRow";
 
 const messageLinks = service("message-links");
@@ -41,8 +42,10 @@ export default function ActivityRowMenuItems(props: ActivityRowMenuItemsProps) {
 
   const markRead = () => props.onSeen(props.row.items);
   const markUnread = () => {
-    messagesStore.markMessageUnread(latest().channelId, latest().ts, latest().threadTs);
-    activityStore.markActivityItemUnread(latest());
+    const item = latest();
+    if (hasChannel(item) && !isMarkedViaActivityApi(item))
+      messagesStore.markMessageUnread(item.channelId, item.ts, item.threadTs);
+    activityStore.markActivityItemUnread(item);
   };
 
   const unsubscribe = () => {
@@ -54,12 +57,14 @@ export default function ActivityRowMenuItems(props: ActivityRowMenuItemsProps) {
 
   return (
     <>
-      <MenuItem icon="link" onClick={() => run(copyLink)}>
-        Copy link
-      </MenuItem>
-      <MenuItem icon="move-to-split-view" onClick={() => run(openInSplit)}>
-        Open in split view
-      </MenuItem>
+      <Show when={hasChannel(latest())}>
+        <MenuItem icon="link" onClick={() => run(copyLink)}>
+          Copy link
+        </MenuItem>
+        <MenuItem icon="move-to-split-view" onClick={() => run(openInSplit)}>
+          Open in split view
+        </MenuItem>
+      </Show>
       <Show
         fallback={
           <MenuItem icon="mark-as-unread" onClick={() => run(markUnread)}>

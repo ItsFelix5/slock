@@ -1,3 +1,4 @@
+import { includesTs } from "@slock/plugins/messages/client/api/groupedMessages";
 import type { Message, Ts } from "@slock/types";
 
 export interface ThreadFocusInput {
@@ -29,7 +30,7 @@ export function planThreadFocus(input: ThreadFocusInput): ThreadFocusStep {
   const [first] = input.messages;
   if (input.handledKey === key || !first) return SKIP;
   const { highlightTs, messages } = input;
-  const found = highlightTs !== undefined && messages.some((m) => m.ts === highlightTs);
+  const found = highlightTs !== undefined && messages.some((m) => includesTs(m, highlightTs));
   const missingHighlight = highlightTs !== undefined && !found;
   if (missingHighlight && !input.repliesExhausted)
     return input.loading ? SKIP : { kind: "load-replies" };
@@ -37,7 +38,7 @@ export function planThreadFocus(input: ThreadFocusInput): ThreadFocusStep {
   const landing: ThreadLanding =
     found && highlightTs
       ? { at: "highlight", ts: highlightTs }
-      : !highlightTs && remembered && messages.some((m) => m.ts === remembered.ts)
+      : !highlightTs && remembered && messages.some((m) => includesTs(m, remembered.ts))
         ? { at: "remembered", offset: remembered.offset, ts: remembered.ts }
         : { at: "first", ts: first.ts };
   return { kind: "land", key, landing, missingHighlight };

@@ -4,6 +4,7 @@ import { type EntryState, isWaiting } from "@slock/resource";
 import type { ChannelId, User, UserId } from "@slock/types";
 import { isNearScrollEnd } from "@slock/ui";
 import { createEffect, createMemo, createSignal, untrack } from "solid-js";
+import { createHeadcount } from "./headcount";
 import {
   adding,
   type MemberFilter,
@@ -31,40 +32,41 @@ export function createChannelMembers(deps: {
   channelName: () => string;
   groupChat: () => boolean;
   list: () => HTMLElement | undefined;
-  memberCount: () => number | undefined;
   onMembersChanged?: () => void;
 }) {
   const [query, setQuery] = createSignal("");
-  const [filter, setFilter] = createSignal<MemberFilter>("everyone");
-  const [appsOpened, setAppsOpened] = createSignal(false);
+  const [filter, setFilter] = createSignal<MemberFilter>("people");
+  const headcount = createHeadcount(() => (deps.groupChat() ? undefined : deps.channelId()));
 
   const pageArg = createMemo((): MembersArg | undefined => {
     const current = filter();
-    return current === "managers" ? undefined : { channelId: deps.channelId(), filter: current };
+    if (current !== "people" && current !== "apps") return;
+    const mixed = current === "people" && deps.groupChat();
+    return { channelId: deps.channelId(), filter: mixed ? "everyone" : current };
   });
   const page = memberPages.state(pageArg);
-  const apps = memberPages.state(() =>
-    appsOpened() ? { channelId: deps.channelId(), filter: "apps" } : undefined,
-  );
   const managers = channelsStore.channelManagersState(() =>
     deps.groupChat() ? undefined : deps.channelId(),
   );
   const isManager = (id: UserId) => !!managers().data?.has(id);
 
-  const filterCount = (f: MemberFilter): number | undefined => {
-    if (f === "everyone") return deps.memberCount();
+  const filterCount = (f: MemberFilter) => {
+    if (f === "people") return headcount.counts()?.people;
+    if (f === "online") return headcount.online();
     if (f === "managers") return managers().data?.size;
-    const loaded = apps().data;
-    return loaded && loaded.next === undefined ? loaded.items.length : undefined;
+    return headcount.counts()?.apps;
   };
 
+  const listedIds = () => {
+    if (filter() === "online") return headcount.onlineIds() ?? [];
+    return filter() === "managers" ? [...(managers().data ?? [])] : undefined;
+  };
   const visibleMembers = createMemo(() => {
-    if (filter() !== "managers") return page().data?.items ?? [];
-    return [...(managers().data ?? [])]
-      .map((id) => usersStore.userById(id))
-      .filter((u) => u !== undefined);
+    const ids = listedIds();
+    if (!ids) return page().data?.items ?? [];
+    return ids.map((id) => usersStore.userById(id)).filter((u) => u !== undefined);
   });
-  const searchActive = () => filter() === "everyone" && !!query().trim();
+  const searchActive = () => filter() === "people" && !!query().trim();
   const memberSearch = createTypeahead(memberMatches, {
     arg: (term) => ({ channelId: deps.channelId(), directory: !deps.groupChat(), term }),
     delay: MEMBER_SEARCH_DELAY_MS,
@@ -82,12 +84,15 @@ export function createChannelMembers(deps: {
 
   const isLoading = createMemo(() => {
     const arg = pageArg();
-    return arg ? awaiting(page()) || memberPages.loadingMore(arg) : awaiting(managers());
+    if (arg) return awaiting(page()) || memberPages.loadingMore(arg);
+    if (filter() === "managers") return awaiting(managers());
+    return !!headcount.onlineIds()?.length && visibleMembers().length === 0;
   });
   const loadError = createMemo(() => {
     if (searchActive()) return memberSearch.failed();
     const arg = pageArg();
-    return arg ? !!page().error || memberPages.moreFailed(arg) : !!managers().error;
+    if (arg) return !!page().error || memberPages.moreFailed(arg);
+    return filter() === "managers" && !!managers().error;
   });
   const retryLoad = () => {
     if (searchActive()) return memberSearch.retry();
@@ -140,6 +145,7 @@ export function createChannelMembers(deps: {
   const emptyLabel = () => {
     if (query().trim()) return "No matches.";
     if (filter() === "managers") return "No channel managers.";
+    if (filter() === "online") return "Nobody online.";
     return filter() === "apps" ? "No apps in this channel." : "No members.";
   };
 
@@ -176,10 +182,7 @@ export function createChannelMembers(deps: {
     query,
     removeMember,
     retryLoad,
-    setFilter: (next: MemberFilter) => {
-      if (next === "apps") setAppsOpened(true);
-      setFilter(next);
-    },
+    setFilter: (next: MemberFilter) => setFilter(next),
     setQuery: (next: string) => setQuery(next),
     showEmpty,
     showSearching,

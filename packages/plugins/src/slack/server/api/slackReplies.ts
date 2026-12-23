@@ -18,17 +18,6 @@ export type HistoryReply = Paged & {
 
 export type ChannelReply = { channel: RawChannel };
 
-export type ChannelInfoReply = {
-  channel: RawChannel & {
-    pref?: {
-      can_thread?: unknown;
-      enable_at_channel?: unknown;
-      enable_at_here?: unknown;
-      who_can_post?: unknown;
-    };
-  };
-};
-
 export type AppProfileReply = {
   app_profile?: { app_user_id?: string; desc?: string; team_id?: string };
 };
@@ -69,8 +58,10 @@ export type RawDraft = {
   client_msg_id: string;
   date_scheduled?: number | string;
   destinations: { channel_id: string; thread_ts?: string }[];
+  files?: RawFile[];
   id: string;
   last_updated_ts?: string;
+  unfurl?: { url: string }[];
 };
 
 export type AppCommandsReply = {
@@ -91,7 +82,17 @@ export type AppCommandsReply = {
 
 export type RoleAssignmentsReply = { role_assignments?: { users?: string[] }[] };
 
-export type PrefsReply = { prefs?: Record<string, string | undefined> };
+export type PrefsReply = {
+  prefs?: {
+    all_notifications_prefs?: string;
+    channel_sections?: string;
+    emoji_use?: string;
+    frecency?: string;
+    frecency_ent_jumper?: string;
+    frecency_jumper?: string;
+    time24?: boolean;
+  };
+};
 
 export type EntityIndex<Entity> = Record<string, Entity> | Entity[];
 

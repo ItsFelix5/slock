@@ -1,7 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
+import { formatTimeFromMs, setClockSource } from "@slock/core";
 import type { UserPrefs } from "@slock/types";
 import { flush } from "solid-js";
 import { createFakeEnv } from "../../../support/core";
+import { userPrefs } from "../../../support/prefs";
 import { ch } from "../../../support/slack";
 import { settle, startPrefs } from "./prefsHarness";
 
@@ -11,31 +13,7 @@ const B = ch("C2");
 const ok = () => new Response(JSON.stringify({ ok: true }));
 const failure = () => new Response(JSON.stringify({ error: "boom", ok: false }), { status: 500 });
 
-function prefs(patch: Partial<UserPrefs> = {}): UserPrefs {
-  return {
-    channelFrecency: {},
-    channelNotifications: {},
-    channelSections: {},
-    emojiUse: {},
-    globalNotifications: {
-      desktop: "all",
-      desktopPushEnabled: true,
-      keywords: [],
-      mpdmDesktop: "all",
-      noTextInNotifications: false,
-      pushIdleWait: 5,
-      pushShowPreview: true,
-      threadsEverything: false,
-    },
-    highlightWords: [],
-    mutedChannels: [],
-    notifyAllChannels: [],
-    sectionCollapsed: {},
-    sectionSidebar: {},
-    sectionSort: {},
-    ...patch,
-  };
-}
+const prefs = userPrefs;
 
 function start(initial?: UserPrefs) {
   const env = createFakeEnv(1, 1_000_000);
@@ -48,46 +26,58 @@ function start(initial?: UserPrefs) {
 
 const bodyOf = (init: RequestInit | undefined) => JSON.parse(String(init?.body));
 
+const notifyWrites = (env: Awaited<ReturnType<typeof start>>["env"]) =>
+  env.fetch.calls
+    .filter((call) => /notifications/.test(call.url))
+    .map((call) => ({ url: call.url, ...bodyOf(call.init) }));
+
 describe("mute toggles", () => {
-  test("rapid toggles on two channels end with both muted and one coalesced final write", async () => {
+  test("shows at once, writes the muted setting and offers an undo", async () => {
     const { env, store, undos } = await start(prefs());
-    env.fetch.hold(/muted-channels/);
-    const first = store.toggleMuteChannel(A);
+    env.fetch.hold(/notifications/);
+    const toggled = store.toggleMuteChannel(A);
     flush();
-    const second = store.toggleMuteChannel(B);
-    await settle();
     expect(store.isChannelMuted(A)).toBe(true);
-    expect(store.isChannelMuted(B)).toBe(true);
-    for (const call of env.fetch.pending()) call.resolve(ok());
-    await settle();
-    for (const call of env.fetch.pending()) call.resolve(ok());
-    await Promise.all([first, second]);
-    const writes = env.fetch.calls.filter((call) => /muted-channels/.test(call.url));
-    expect(bodyOf(writes.at(-1)?.init).channelIds).toEqual([A, B]);
-    expect(store.isChannelMuted(A) && store.isChannelMuted(B)).toBe(true);
+    expect(store.isNotifyPending(A, "muted")).toBe(true);
+    env.fetch.pending()[0]?.resolve(ok());
+    expect(await toggled).toBe(true);
+    expect(notifyWrites(env)).toEqual([
+      { name: "muted", url: `/api/channels/${A}/notifications`, value: "true" },
+    ]);
     expect(undos).toEqual(["mute channel"]);
   });
 
-  test("a failed write restores the last confirmed mute list and reports it", async () => {
-    const { env, errors, store } = await start(prefs({ mutedChannels: [B] }));
-    env.fetch.respond(/muted-channels/, failure);
+  test("two channels write independently", async () => {
+    const { env, store } = await start(prefs());
+    env.fetch.hold(/notifications/);
+    const first = store.toggleMuteChannel(A);
+    const second = store.toggleMuteChannel(B);
+    await settle();
+    expect(env.fetch.pending()).toHaveLength(2);
+    for (const call of env.fetch.pending()) call.resolve(ok());
+    await Promise.all([first, second]);
+    expect(store.isChannelMuted(A) && store.isChannelMuted(B)).toBe(true);
+  });
+
+  test("a failed write restores the last confirmed state and reports it", async () => {
+    const { env, errors, store } = await start(
+      prefs({ channelNotifications: { [B]: { muted: true } } }),
+    );
+    env.fetch.respond(/notifications/, failure);
     const synced = await store.toggleMuteChannel(A);
     await settle();
     expect(synced).toBe(false);
-    expect(errors).toEqual(["Failed to update mute setting."]);
+    expect(errors).toEqual(["Failed to update notification settings."]);
     expect(store.isChannelMuted(A)).toBe(false);
     expect(store.isChannelMuted(B)).toBe(true);
   });
 
-  test("a confirmed write moves the baseline a later failure falls back to", async () => {
-    const { env, store } = await start(prefs());
-    env.fetch.respond(/muted-channels/, ok);
+  test("unmuting a channel muted elsewhere writes muted false", async () => {
+    const { env, store } = await start(prefs({ channelNotifications: { [A]: { muted: true } } }));
+    env.fetch.respond(/notifications/, ok);
     await store.toggleMuteChannel(A);
-    env.fetch.respond(/muted-channels/, failure);
-    await store.toggleMuteChannel(B);
-    await settle();
-    expect(store.isChannelMuted(A)).toBe(true);
-    expect(store.isChannelMuted(B)).toBe(false);
+    expect(notifyWrites(env)[0]).toMatchObject({ name: "muted", value: "false" });
+    expect(store.isChannelMuted(A)).toBe(false);
   });
 
   test("nothing is written before preferences have loaded", async () => {
@@ -95,12 +85,16 @@ describe("mute toggles", () => {
     expect(await store.toggleMuteChannel(A)).toBe(false);
     expect(errors).toHaveLength(1);
     expect(store.isChannelMuted(A)).toBe(false);
-    expect(env.fetch.calls.some((call) => /muted-channels/.test(call.url))).toBe(false);
+    expect(notifyWrites(env)).toEqual([]);
   });
 
   test("newer preferences replace the ones shown first", async () => {
-    const { load, store } = await start(prefs({ highlightWords: ["old"], mutedChannels: [A] }));
-    await load(prefs({ highlightWords: ["new"], notifyAllChannels: [B] }));
+    const { load, store } = await start(
+      prefs({ channelNotifications: { [A]: { muted: true } }, highlightWords: ["old"] }),
+    );
+    await load(
+      prefs({ channelNotifications: { [B]: { desktop: "everything" } }, highlightWords: ["new"] }),
+    );
     expect(store.isChannelMuted(A)).toBe(false);
     expect(store.isChannelNotifyAll(B)).toBe(true);
     expect(store.highlightWords()).toEqual(["new"]);
@@ -108,7 +102,7 @@ describe("mute toggles", () => {
 
   test("a load during a write keeps the pending toggle on top", async () => {
     const { env, load, store } = await start(prefs());
-    env.fetch.hold(/muted-channels/);
+    env.fetch.hold(/notifications/);
     const writing = store.toggleMuteChannel(A);
     await load(prefs());
     expect(store.isChannelMuted(A)).toBe(true);
@@ -119,42 +113,46 @@ describe("mute toggles", () => {
   });
 });
 
-describe("notify all", () => {
-  test("shows at once, refuses a second click, and reports a failure", async () => {
+describe("channel notification settings", () => {
+  test("a level shows at once, refuses a second click, and reverts on failure", async () => {
     const { env, errors, store } = await start(prefs());
     env.fetch.hold(/notifications/);
-    const first = store.toggleNotifyAllChannel(A);
+    const first = store.setChannelNotify(A, "desktop", "everything");
     flush();
-    expect(store.isChannelNotifyAll(A)).toBe(true);
-    expect(store.isNotifyAllPending(A)).toBe(true);
-    expect(await store.toggleNotifyAllChannel(A)).toBe(false);
+    expect(store.channelNotify(A).desktop).toBe("everything");
+    expect(store.isNotifyPending(A, "desktop")).toBe(true);
+    expect(await store.setChannelNotify(A, "desktop", "nothing")).toBe(false);
     for (const call of env.fetch.pending()) call.resolve(failure());
     expect(await first).toBe(false);
     await settle();
-    expect(store.isChannelNotifyAll(A)).toBe(false);
-    expect(errors).toEqual(["Failed to update notification preference."]);
+    expect(store.channelNotify(A).desktop).toBeUndefined();
+    expect(errors).toEqual(["Failed to update notification settings."]);
   });
 
-  test("a half failed change restores the newest saved values", async () => {
-    const saved = (value: string) => ({
-      channelNotifications: { [A]: { desktop: value, mobile: value } },
-      notifyAllChannels: [A],
+  test("desktop, mobile and @channel writes are separate and keep each other", async () => {
+    const { env, store } = await start(prefs());
+    env.fetch.respond(/notifications/, ok);
+    await store.setChannelNotify(A, "desktop", "everything");
+    await store.setChannelNotify(A, "mobile", "nothing");
+    await store.setChannelNotify(A, "suppressAtChannel", true);
+    expect(store.channelNotify(A)).toEqual({
+      desktop: "everything",
+      mobile: "nothing",
+      suppressAtChannel: true,
     });
-    const { env, load, store } = await start(prefs(saved("nothing")));
-    await load(prefs(saved("everything")));
-    env.fetch.hold(/notifications/);
-    const toggled = store.toggleNotifyAllChannel(A);
-    await settle();
-    for (const call of env.fetch.pending())
-      call.resolve(String(call.init?.body).includes("mobile") ? failure() : ok());
-    await settle();
-    const [rollback] = env.fetch.pending();
-    expect(JSON.parse(String(rollback?.init?.body))).toEqual({
-      target: "desktop",
-      value: "everything",
-    });
-    rollback?.resolve(ok());
-    expect(await toggled).toBe(false);
+    expect(notifyWrites(env).map(({ name, value }) => [name, value])).toEqual([
+      ["desktop", "everything"],
+      ["mobile", "nothing"],
+      ["suppress_at_channel", "true"],
+    ]);
+  });
+
+  test("an external change replaces the shown level", async () => {
+    const { load, store } = await start(
+      prefs({ channelNotifications: { [A]: { desktop: "nothing" } } }),
+    );
+    await load(prefs({ channelNotifications: { [A]: { desktop: "everything" } } }));
+    expect(store.isChannelNotifyAll(A)).toBe(true);
   });
 });
 
@@ -225,5 +223,19 @@ describe("dnd writes", () => {
     expect(await store.endDnd()).toBe(false);
     expect(store.isDndActive()).toBe(true);
     expect(errors).toEqual(["Failed to disable Do Not Disturb."]);
+  });
+});
+
+describe("clock", () => {
+  afterEach(() => setClockSource(() => true));
+  const afternoon = new Date(2024, 4, 3, 13, 5).getTime();
+
+  test("follows the 24 hour preference as it loads and changes", async () => {
+    const { load } = await start(prefs());
+    expect(formatTimeFromMs(afternoon)).toBe("13:05");
+    await load(prefs({ clock24: false }));
+    expect(formatTimeFromMs(afternoon)).toBe("1:05 PM");
+    await load(prefs({ clock24: true }));
+    expect(formatTimeFromMs(afternoon)).toBe("13:05");
   });
 });

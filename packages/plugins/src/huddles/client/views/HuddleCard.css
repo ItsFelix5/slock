@@ -1,0 +1,42 @@
+.huddle-card {
+  width: min(100%, 520px);
+  height: 56px;
+  padding: 0 var(--space-md);
+  background: var(--composer-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.huddle-card.live {
+  background: rgb(from var(--presence-active) r g b / 8%);
+  border-color: rgb(from var(--presence-active) r g b / 40%);
+}
+
+.huddle-card-icon {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  color: var(--text-dim);
+  background: var(--hover-bg);
+  border-radius: var(--radius-control);
+}
+
+.huddle-card.live .huddle-card-icon {
+  color: var(--text-on-success);
+  background: var(--presence-active);
+}
+
+.huddle-card-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.huddle-card-title {
+  font-weight: 600;
+}
+
+.huddle-card-time {
+  font-size: var(--font-size-caption);
+}

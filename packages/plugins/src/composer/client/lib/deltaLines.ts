@@ -26,7 +26,35 @@ function sameInlineAttrs(
   b: Record<string, unknown> | undefined,
 ) {
   for (const key of INLINE_STYLE_FORMATS) if (!!a?.[key] !== !!b?.[key]) return false;
-  return a?.link === b?.link && a?.tag === b?.tag;
+  return a?.link === b?.link && a?.tag === b?.tag && !!a?.link_button === !!b?.link_button;
+}
+
+export interface LinkButton {
+  text: string;
+  url: string;
+}
+
+export function splitLinkButtons(lines: readonly DeltaLine[]) {
+  const buttons: LinkButton[] = [];
+  const kept = lines.flatMap((line) => {
+    let previous: string | undefined;
+    const segments = line.segments.filter(({ attributes, text }) => {
+      const url = attributes?.link_button ? attributes.link : undefined;
+      if (typeof url !== "string") {
+        previous = undefined;
+        return true;
+      }
+      const last = buttons.at(-1);
+      if (last && previous === url) last.text += text;
+      else buttons.push({ text, url });
+      previous = url;
+      return false;
+    });
+    const emptied =
+      segments.length < line.segments.length && segments.every((s) => !(s.embed || s.text.trim()));
+    return emptied ? [] : [{ ...line, segments }];
+  });
+  return { buttons, lines: kept };
 }
 
 function pushSegment(
@@ -89,6 +117,8 @@ function inlineFormattedLineText(line: DeltaLine): string {
     .join("");
 }
 
+const CHECK_MARKERS: Record<string, string> = { checked: "☑", unchecked: "☐" };
+
 export function mrkdwnText(ops: readonly DeltaOp[]): string {
   const out: string[] = [];
   let listType: unknown;
@@ -111,10 +141,17 @@ export function mrkdwnText(ops: readonly DeltaOp[]): string {
     flushCodeBlock();
 
     const text = inlineFormattedLineText(line);
-    if (attrs?.list === "bullet" || attrs?.list === "ordered") {
+    if (
+      attrs?.list === "bullet" ||
+      attrs?.list === "ordered" ||
+      attrs?.list === "checked" ||
+      attrs?.list === "unchecked"
+    ) {
       listCounter = attrs.list === listType ? listCounter + 1 : Number(attrs.listOffset ?? 0) + 1;
       listType = attrs.list;
-      out.push(`${attrs.list === "ordered" ? `${listCounter}.` : "•"} ${text}`);
+      const marker =
+        CHECK_MARKERS[attrs.list] ?? (attrs.list === "ordered" ? `${listCounter}.` : "•");
+      out.push(`${attrs.blockquote ? "> " : ""}${marker} ${text}`);
       continue;
     }
     listType = undefined;

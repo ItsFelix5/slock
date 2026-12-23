@@ -1,19 +1,17 @@
-import type { TimerHandle } from "@slock/core";
 import { service } from "@slock/core/solid";
 import type { ChannelMessageTarget, View } from "@slock/plugins/conversations/client/api/types";
 import type { ChannelId, Message, Ts } from "@slock/types";
-import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
+import { createEffect, createSignal, untrack } from "solid-js";
+import { includesTs } from "./api/groupedMessages";
 import type { FeedScroll } from "./api/pane/scroll/feedScroll";
 import { initialLandingState, type LandingStep, planLanding } from "./lib/landingPlan";
 import { tsFromMs, tsToMs } from "./lib/tsTime";
 import { findUnreadDividerIndex } from "./lib/unreadDivider";
 
+const feedback = service("feedback");
 const unreadStore = service("unread");
 const messagesStore = service("messages");
 const scrollAnchors = service("messages.anchors");
-const env = service("env");
-
-const DIVIDER_WAIT_MS = 3000;
 
 export function createMessageListLanding(deps: {
   clearMessageTarget: () => void;
@@ -25,9 +23,9 @@ export function createMessageListLanding(deps: {
 }) {
   const { feed } = deps;
   let state = initialLandingState;
-  let dividerWait: TimerHandle | undefined;
-
-  const [landedTs, setLandedTs] = createSignal<Ts>();
+  // Landed at the bottom before the unread state was known; it must not count as read.
+  const [provisional, setProvisional] = createSignal(false);
+  const [landedTs, setLandedTs] = createSignal<Ts | undefined>(undefined, { equals: false });
 
   const landOnBottom = () => {
     feed.land({ at: "bottom" });
@@ -36,6 +34,11 @@ export function createMessageListLanding(deps: {
 
   const landOnRow = (ts: Ts) => {
     feed.land({ at: "row", ts, align: "start" });
+    setLandedTs(ts);
+  };
+
+  const jumpToMessage = (ts: Ts) => {
+    feed.jumpTo(ts);
     setLandedTs(ts);
   };
 
@@ -53,57 +56,54 @@ export function createMessageListLanding(deps: {
   }
 
   async function loadWindowAroundAnchor(view: View, anchor: number) {
+    if (untrack(feed.ready)) feed.reset();
     const ok = await messagesStore.jumpToTs(view.id, tsFromMs(anchor));
     if (ok) await messagesStore.loadNewerMessages(view.id);
-    if (deps.paneView()?.id !== view.id) return;
-    if (ok) landOnDivider(view, anchor, true);
-    else landOnBottom();
+    if (deps.paneView()?.id !== view.id || deps.messageTarget()?.channelId === view.id) return;
+    landOnDivider(view, anchor, true);
   }
 
   function landOnRememberedOrBottom(view: View) {
     const remembered = scrollAnchors.get(view.id);
-    if (remembered && deps.messages().some((m) => m.ts === remembered.ts))
+    if (remembered && deps.messages().some((m) => includesTs(m, remembered.ts)))
       feed.land({ at: "offset", ...remembered });
     else landOnBottom();
   }
-
-  function waitForDivider(view: View) {
-    dividerWait ??= env.setTimeout(() => {
-      dividerWait = undefined;
-      if (state.positionedViewId === view.id || deps.paneView()?.id !== view.id) return;
-      state = { ...state, positionedViewId: view.id };
-      landOnRememberedOrBottom(view);
-    }, DIVIDER_WAIT_MS);
-  }
-  onCleanup(() => env.clearTimeout(dividerWait));
 
   function landOnFirstMessage(jump: (viewId: ChannelId) => Promise<boolean>) {
     const view = deps.paneView();
     if (!view) return;
     void jump(view.id).then((ok) => {
       const [first] = deps.messages();
-      if (ok && first && deps.paneView()?.id === view.id)
-        feed.land({ at: "row", ts: first.ts, align: "start" });
+      if (ok && first && deps.paneView()?.id === view.id) landOnRow(first.ts);
     });
   }
 
   function run(view: View, step: LandingStep) {
     if (step.kind === "land-target") {
+      setProvisional(false);
       deps.clearMessageTarget();
       if (step.reloaded || !untrack(feed.ready))
         feed.land({ at: "row", ts: step.target.ts, align: "center", flash: true });
       else feed.jumpTo(step.target.ts);
+      setLandedTs(step.target.ts);
     } else if (step.kind === "request-target") {
       void messagesStore
         .ensureChannelMessage(step.target.channelId, step.target.ts)
         .then((found) => {
-          if (!found && deps.messageTarget() === step.target) deps.clearMessageTarget();
+          if (found || deps.messageTarget() !== step.target) return;
+          deps.clearMessageTarget();
+          feedback.flash("navigation", "Couldn't find that message.", "error");
         });
-    } else if (step.kind === "wait-divider") {
-      waitForDivider(view);
+    } else if (step.kind === "land-provisional") {
+      setProvisional(true);
+      landOnRememberedOrBottom(view);
     } else if (step.kind === "land-initial") {
-      env.clearTimeout(dividerWait);
-      dividerWait = undefined;
+      if (untrack(provisional)) {
+        setProvisional(false);
+        if (step.anchor === undefined) return;
+        feed.reset();
+      }
       if (step.anchor === undefined) landOnRememberedOrBottom(view);
       else landOnDivider(view, step.anchor, false);
     }
@@ -120,7 +120,7 @@ export function createMessageListLanding(deps: {
         hasMessages: msgs.length > 0,
         hasNewer: !!view && messagesStore.hasNewerHistory(view.id),
         target,
-        targetLoaded: !!target && msgs.some((m) => m.ts === target.ts),
+        targetLoaded: !!target && msgs.some((m) => includesTs(m, target.ts)),
         view,
         viewId: view?.id,
       };
@@ -136,14 +136,14 @@ export function createMessageListLanding(deps: {
           hasElement,
           hasMessages,
           hasNewer,
+          provisional: provisional(),
           target,
           targetLoaded,
           viewId,
         });
         state = next;
         if (viewSwitched) {
-          env.clearTimeout(dividerWait);
-          dividerWait = undefined;
+          setProvisional(false);
           deps.onViewSwitch();
         }
         if (view) run(view, step);
@@ -153,7 +153,8 @@ export function createMessageListLanding(deps: {
 
   const unreadAnchor = () => {
     const view = deps.paneView();
-    return view ? unreadStore.unreadDividerTsForChannel(view.id) : undefined;
+    const anchor = view ? unreadStore.unreadDividerTsForChannel(view.id) : undefined;
+    return anchor !== undefined && Number.isFinite(anchor) ? anchor : undefined;
   };
 
   async function jumpToLatest() {
@@ -176,7 +177,9 @@ export function createMessageListLanding(deps: {
     jumpToBeginning: () => landOnFirstMessage(messagesStore.jumpToBeginning),
     jumpToDate: (dateMs: number) =>
       landOnFirstMessage((viewId) => messagesStore.jumpToDate(viewId, dateMs)),
-    jumpToMessage: feed.jumpTo,
+    jumpToMessage,
     landedTs,
+    provisional,
+    settleProvisional: () => setProvisional(false),
   };
 }

@@ -8,6 +8,7 @@ export interface UserCustomField {
 
 export interface UserProfile {
   customFields?: UserCustomField[];
+  email?: string;
   startDate?: string;
 }
 
@@ -17,9 +18,11 @@ export interface User {
   avatarUrl?: string;
   botId?: string;
   customFields?: UserCustomField[];
+  deactivated?: boolean;
   email?: string;
   id: UserId;
   isBot?: boolean;
+  isExternal?: boolean;
 
   isWorkspaceAdmin?: boolean;
   isWorkspaceOwner?: boolean;
@@ -34,9 +37,11 @@ export interface User {
   startDate?: string;
   statusEmoji?: string;
   statusText?: string;
+  teamId?: string;
   title?: string;
   tz?: string;
   tzLabel?: string;
+  username?: string;
 }
 
 export interface Usergroup {
@@ -62,5 +67,6 @@ export interface ProfileFieldDef {
   fieldName?: string;
   id: string;
   label: string;
+  readOnly?: boolean;
   type?: string;
 }

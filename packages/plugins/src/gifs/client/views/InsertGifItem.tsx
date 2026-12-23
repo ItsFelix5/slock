@@ -9,7 +9,7 @@ const env = service("env");
 async function gifFile(gif: Gif) {
   const response = await env.fetch(gif.media ?? gif.preview);
   if (!response.ok) throw new Error(`GIF returned ${response.status}`);
-  return new File([await response.blob()], "tenor.gif", { type: "image/gif" });
+  return new File([await response.blob()], "gif.gif", { type: "image/gif" });
 }
 
 export default function InsertGifItem(props: ComposerAttachProps) {

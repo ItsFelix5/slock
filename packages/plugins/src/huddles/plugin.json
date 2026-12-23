@@ -1,0 +1,23 @@
+{
+  "id": "huddles",
+  "category": "Core",
+  "name": "Huddles",
+  "requires": [
+    "channels",
+    "conversations",
+    "dms",
+    "emoji",
+    "home",
+    "http",
+    "message-links",
+    "messages",
+    "notifications",
+    "prefs",
+    "query",
+    "realtime",
+    "shell",
+    "sidebar",
+    "slack",
+    "users"
+  ]
+}

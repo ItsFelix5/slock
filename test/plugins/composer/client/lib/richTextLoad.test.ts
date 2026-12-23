@@ -12,6 +12,10 @@ const BLOCKS = [
   { blockquote: true },
   { list: "bullet" },
   { list: "ordered" },
+  { list: "checked" },
+  { list: "unchecked" },
+  { blockquote: true, list: "bullet" },
+  { blockquote: true, list: "ordered" },
   { "code-block": true },
   { header: 2 },
   { context: true },
@@ -135,6 +139,17 @@ describe("richTextDeltaOps", () => {
       { attributes: { bold: true }, insert: "q2" },
       { attributes: { blockquote: true }, insert: "\n" },
     ]);
+  });
+
+  test("a section's final newline is not an extra line", () => {
+    const section = (text: string): Block[] => [
+      {
+        elements: [{ elements: [{ text, type: "text" }], type: "rich_text_section" }],
+        type: "rich_text",
+      },
+    ];
+    expect(richTextDeltaOps(section("a\n"))).toEqual([{ insert: "a" }, { insert: "\n" }]);
+    expect(richTextDeltaOps(section("a\n\n"))).toEqual([{ insert: "a\n" }, { insert: "\n" }]);
   });
 
   test("turns header emoji tokens into emoji embeds", () => {

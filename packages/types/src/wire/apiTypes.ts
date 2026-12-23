@@ -2,7 +2,14 @@ import type { Block } from "../blocks/blocks";
 import type { ActivityItem } from "../contentTypes";
 import type { Attachment, SlackFile, SlackLink } from "../fileTypes";
 import type { ChannelId, TeamId, Ts, UserId } from "../ids";
-import type { CanvasListItem, Channel, ChannelDetails, DirectMessage, Message } from "../types";
+import type {
+  CanvasListItem,
+  Channel,
+  ChannelDetails,
+  DirectMessage,
+  Message,
+  SectionSort,
+} from "../types";
 import type { User, UsergroupDetails } from "../userTypes";
 
 export type FeedEntry = Omit<ActivityItem, "text"> & { text?: string };
@@ -53,6 +60,7 @@ export interface ConversationViewData {
   canvases: CanvasListItem[];
   channel: Channel;
   details: ChannelDetails;
+  lastRead?: number;
   users: User[];
 }
 
@@ -68,16 +76,22 @@ export interface FileUploadInput {
   title?: string;
 }
 
-export type DraftEntry = {
+export type DraftBody = {
+  blocks: Block[];
+  files: SlackFile[];
+  unfurl: string[];
+};
+
+export type DraftEntry = DraftBody & {
   id: string;
   clientMsgId: string;
   channelId: ChannelId;
   threadTs?: Ts;
-  blocks: Block[];
   lastUpdatedTs?: Ts;
 };
 
 export interface PinnedMessage {
+  file?: SlackFile;
   message: Message | null;
   ts: Ts;
 }
@@ -99,24 +113,34 @@ export interface SearchResult {
   userId: UserId;
 }
 
+export type NotifyLevel = "everything" | "mentions_dms" | "nothing";
+
+export type ChannelNotify = {
+  desktop?: NotifyLevel;
+  mobile?: NotifyLevel;
+  muted?: boolean;
+  suppressAtChannel?: boolean;
+};
+
 export type UserPrefs = {
+  clock24?: boolean;
   emojiUse: Record<string, number>;
-  channelFrecency: Record<ChannelId, { count: number; lastVisit: number }>;
-  mutedChannels: ChannelId[];
-  notifyAllChannels: ChannelId[];
-  channelNotifications: Record<ChannelId, { desktop?: string; mobile?: string }>;
+  frecency: Record<string, { count: number; lastVisit: number }>;
+  channelNotifications: Record<ChannelId, ChannelNotify>;
   highlightWords: string[];
-  sectionSort: Record<string, "recent">;
+  sectionSort: Record<string, SectionSort>;
   sectionSidebar: Record<string, "hid" | "active" | "all">;
   sectionCollapsed: Record<string, boolean>;
 
   channelSections: Record<string, Record<string, unknown>>;
   globalNotifications: {
-    desktop: string;
+    desktop: NotifyLevel;
     desktopPushEnabled: boolean;
     keywords: string[];
+    mobile: NotifyLevel;
     mobileSound?: string;
-    mpdmDesktop: string;
+    mpdmDesktop: NotifyLevel;
+    mpdmMobile: NotifyLevel;
     noTextInNotifications: boolean;
     pushIdleWait: number;
     pushShowPreview: boolean;

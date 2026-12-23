@@ -22,13 +22,15 @@ import {
   parseFeedEntry,
   resolveActivityEntry,
 } from "../fetch";
-import { hasChannel, PING_KINDS } from "../kinds";
+import { activityVersion, hasChannel, PING_KINDS } from "../kinds";
 import { createActivityFeedLoad } from "./activityFeedLoad";
 import { createActivityItems } from "./activityItems";
 import { createActivityReadState } from "./activityReadState";
 import { createActivityReadSync } from "./activityReadSync";
+import { createDeletedMessages } from "./deletedMessages";
 import { createRecentReactionFlash } from "./recentReaction";
 import { createUnreadThreads } from "./unreadThreads";
+import { createVisibleItems } from "./visibleItems";
 
 type ActivityApi = {
   archiveActivityItem: typeof archiveActivityItem;
@@ -60,7 +62,9 @@ export function createActivityStore(
     env: Env;
     ready: () => boolean;
     isBotUser?: (userId: UserId) => boolean;
+    isHidden?: (item: ActivityItem) => boolean;
     lastReadByChannel: Record<ChannelId, number | undefined>;
+    newestReply?: (threadTs: Ts, deletedTs: Ts) => Message | undefined;
     reactionMessageFor?: (channelId: ChannelId, ts: Ts) => Message | undefined;
     setLastReadByChannel: (channelId: ChannelId, ts: number) => void;
     setThreadRead: (channelId: ChannelId, threadTs: Ts, ts: Ts) => Promise<boolean>;
@@ -73,6 +77,7 @@ export function createActivityStore(
   const [currentRowKey, setCurrentRowKey] = createSignal<string>();
   const items = createActivityItems();
   const activityItems = items.list;
+  const visibleItems = createVisibleItems(items, deps.isHidden ?? (() => false));
   const archivedIds = createFlags<string>();
   const activityReadSync = createActivityReadSync(deps.syncChannelRead);
   const {
@@ -97,13 +102,11 @@ export function createActivityStore(
     setLastReadByChannel: deps.setLastReadByChannel,
     setThreadRead: deps.setThreadRead,
     threadReadTsFor: deps.threadReadTsFor,
+    visibleItems,
   });
 
-  function removeActivityForMessage(channelId: ChannelId, ts: Ts): void {
-    items.removeWhere((item) => item.channelId === channelId && item.ts === ts);
-  }
-
   const recentReactionFlash = createRecentReactionFlash(deps.env);
+  const isArchivedLocally = (item: ActivityItem) => archivedIds.has(activityVersion(item));
 
   function applyThreadMarked(threadTs: Ts, unreadCount: number): void {
     items.patchWhere((item) => item.kind === "thread_reply" && item.threadTs === threadTs, {
@@ -130,9 +133,17 @@ export function createActivityStore(
     fetchHistoryAround: api.fetchHistoryAround,
     fetchMessagesByIds: api.fetchMessagesByIds,
     isBotUser: deps.isBotUser,
+    isArchivedLocally,
     items,
     ready: deps.ready,
     onReactionPushed: recentReactionFlash.flash,
+    resolveActivityEntry: api.resolveActivityEntry,
+  });
+
+  const { removeActivityForMessage, removeThreadActivity } = createDeletedMessages({
+    currentUser: deps.currentUser,
+    items,
+    newestReply: deps.newestReply,
     resolveActivityEntry: api.resolveActivityEntry,
   });
 
@@ -156,21 +167,24 @@ export function createActivityStore(
   }
 
   function isActivityItemArchived(item: ActivityItem): boolean {
-    if (archivedIds.has(item.id)) return true;
+    if (isArchivedLocally(item)) return true;
     const me = deps.currentUser();
     if (!me) return false;
     const message = deps.reactionMessageFor?.(item.channelId, item.ts);
     return !!message?.reactions?.some((reaction) => reaction.users.includes(me.id));
   }
 
-  const unreadThreads = createUnreadThreads({ activityItems, isActivityItemUnread });
+  const unreadThreads = createUnreadThreads({
+    activityItems: visibleItems.visible,
+    isActivityItemUnread,
+  });
 
   const archive = defineMutation<ActivityItem, unknown>({
     key: (item) => item.id,
     mode: "single",
     onError: (error) => console.error("Failed to archive activity", error),
     onSuccess: (_result, item) => {
-      archivedIds.set(item.id, true);
+      archivedIds.set(activityVersion(item), true);
       markActivityItemsRead([item]);
     },
     run: (item) =>
@@ -200,6 +214,7 @@ export function createActivityStore(
     markActivityItemUnread,
     recentReactionEmoji: recentReactionFlash.recentReactionEmoji,
     removeActivityForMessage,
+    removeThreadActivity,
     requestActivityRefresh,
     retryActivityLoad,
     retryActivityReadSync: activityReadSync.retry,
@@ -208,6 +223,7 @@ export function createActivityStore(
     unreadActivityCount,
     unreadPingCount,
     unreadThreads,
+    visibleActivityItems: visibleItems.visible,
   };
 }
 

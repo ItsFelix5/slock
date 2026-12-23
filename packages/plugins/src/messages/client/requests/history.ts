@@ -77,7 +77,7 @@ function newerPage({ end, page, reachesPresent }: NewerWindow): HistoryPage {
 
 const env = service("env");
 
-const NEWER_PAGE_SIZE = 60;
+const NEWER_PAGE_SIZE = Number(HISTORY_PAGE_SIZE) * 2;
 
 const NEWER_MIN_SPAN_SECONDS = 1;
 

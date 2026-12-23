@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { flush } from "solid-js";
 import EmojiText from "../../../packages/blockkit/src/emoji/EmojiText";
 import {
   createEmojiSource,
@@ -52,12 +53,21 @@ describe("emoji source", () => {
     expect(source.url("party")).toBe("/party.png");
   });
 
-  test("invalidate makes the next load refetch", async () => {
+  test("a patch changes only the named emoji, without refetching", async () => {
     let attempts = 0;
-    const source = createEmojiSource(() => list({ [`e${++attempts}`]: "/x.png" }));
+    const source = createEmojiSource(() => {
+      attempts++;
+      return list({ gone: "/gone.png", kept: "/kept.png" });
+    });
     await source.load();
-    source.invalidate();
+    source.patch({
+      aliases: new Map(),
+      changed: ["gone", "new"],
+      urls: new Map([["new", "/new.png"]]),
+    });
     await source.load();
-    expect(source.names()).toEqual(["e2"]);
+    flush();
+    expect(source.names()).toEqual(["kept", "new"]);
+    expect(attempts).toBe(1);
   });
 });

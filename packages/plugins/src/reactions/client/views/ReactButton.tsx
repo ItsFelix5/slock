@@ -25,7 +25,7 @@ export default function ReactButton(props: MessageBarProps) {
       <IconButton
         class="message-hover-btn icon-shift busy hover-hl"
         icon="emoji"
-        label="React"
+        aria-label="React"
         onClick={toggle}
         tabindex={props.rowFocused() ? undefined : -1}
       />
@@ -34,10 +34,7 @@ export default function ReactButton(props: MessageBarProps) {
           anchor={() => pickerWrapRef}
           existingReactions={existing()}
           onClose={toggle}
-          onSelect={(name) => {
-            messages.reactToMessage(props.channelId, props.msg, name);
-            toggle();
-          }}
+          onSelect={(name) => void messages.reactToMessage(props.channelId, props.msg, name)}
           open
         />
       </Show>

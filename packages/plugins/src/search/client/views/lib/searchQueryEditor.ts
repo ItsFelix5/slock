@@ -11,6 +11,8 @@ import { tokenAt } from "./queryToken";
 import { loadQueryIntoQuill, pillOf, serializeQuery, wholeTokenPill } from "./searchFilterPill";
 
 const NEGATION_RE = /^-/;
+const ENTITY_SIGIL_RE = /:[@#]/;
+const bare = (token: string) => token.toLowerCase().replace(ENTITY_SIGIL_RE, ":");
 
 interface QueryChange {
   aligned: string;
@@ -46,6 +48,7 @@ export function createSearchQueryEditor(deps: SearchQueryEditorDeps) {
         direction,
         deps.getActiveSuggestion(),
         deps.getSuggestions().length,
+        { wrap: true },
       );
       if (next !== undefined) deps.setActiveSuggestion(next);
     },
@@ -79,7 +82,12 @@ export function createSearchQueryEditor(deps: SearchQueryEditorDeps) {
     const cursor = quill.getSelection(true).index;
     const { end, start } = tokenAt(indexAlignedText(quill), cursor);
     const after = replaceWithPill(start, end - start, value, label.replace(NEGATION_RE, ""));
-    if (after === undefined) return;
+    if (after === undefined) {
+      quill.deleteText(start, end - start);
+      quill.insertText(start, value, "user");
+      quill.setSelection(start + value.length, 0);
+      return;
+    }
     quill.insertText(after, " ");
     quill.setSelection(after + 1, 0);
   }
@@ -90,7 +98,9 @@ export function createSearchQueryEditor(deps: SearchQueryEditorDeps) {
     const text = indexAlignedText(quill);
     if (text[cursor - 1] !== " ") return;
     const { start, value } = tokenAt(text, cursor - 1);
-    if (replaceWithPill(start, value.length, value) !== undefined) {
+    const exact = deps.getSuggestions().find(({ label }) => bare(label) === bare(value));
+    const label = exact?.label.replace(NEGATION_RE, "");
+    if (replaceWithPill(start, value.length, exact?.value ?? value, label) !== undefined) {
       quill.setSelection(start + 2, "silent");
     }
   }
@@ -107,17 +117,16 @@ export function createSearchQueryEditor(deps: SearchQueryEditorDeps) {
     return true;
   }
 
-  function acceptActiveSuggestion(): boolean {
-    if (!deps.suggestionsOpen()) return false;
-    const selected = deps.getActiveSuggestion();
-    const suggestion = selected === null ? undefined : deps.getSuggestions()[selected];
+  function accept(index: number | null): boolean {
+    if (!deps.suggestionsOpen() || index === null) return false;
+    const suggestion = deps.getSuggestions()[index];
     if (!suggestion) return false;
     applySuggestion(suggestion);
     return true;
   }
 
   function submit(split: boolean) {
-    if (!acceptActiveSuggestion()) {
+    if (!accept(deps.getActiveSuggestion())) {
       deps.onSuggestionsShouldClose();
       deps.onSubmit(split);
     }
@@ -150,7 +159,7 @@ export function createSearchQueryEditor(deps: SearchQueryEditorDeps) {
             remove: { handler: () => !deps.onRemove(), key: "Delete" },
             submit: { handler: () => submit(false), key: "Enter" },
             submitSplit: { handler: () => submit(true), key: "Enter", shiftKey: true },
-            tab: { handler: () => !acceptActiveSuggestion(), key: "Tab" },
+            tab: { handler: () => !accept(deps.getActiveSuggestion() ?? 0), key: "Tab" },
             unpill: {
               collapsed: true,
               handler: ({ index }: { index: number }) => !editPillBefore(index),
@@ -171,9 +180,14 @@ export function createSearchQueryEditor(deps: SearchQueryEditorDeps) {
       if (source === "user") pillifyTokenBeforeCursor();
       report(q.getSelection()?.index ?? q.getLength() - 1, source === "user");
     });
-    q.on("selection-change", (range) => {
+    // Typing moves the caret silently, and text-change can still see the previous position.
+    q.on("editor-change", (...change) => {
+      if (change[0] !== "selection-change") return;
+      const [, range] = change;
       if (range) report(range.index, false);
-      else deps.onSuggestionsShouldClose();
+    });
+    q.on("selection-change", (range) => {
+      if (!range) deps.onSuggestionsShouldClose();
     });
     q.root.addEventListener("click", (event) => {
       const target = event.target instanceof Element ? event.target : null;

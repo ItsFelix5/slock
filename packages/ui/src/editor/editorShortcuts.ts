@@ -1,20 +1,21 @@
 import { useShortcut } from "../hooks/useShortcut";
-import { caretLink, followLink } from "./format/linkEdit";
+import { caretLink, followLink, toggleLinkButton } from "./format/linkEdit";
 import { toggleUnicodeFont, type UnicodeFontKey } from "./format/unicodeFonts";
 import type { InlineFormat } from "./inlineFormats";
 import { linkifyBeforeSubmit } from "./linkAutolink";
 import type Quill from "./quill";
+import { SINGLE_LINE_FORMATS } from "./quillKeyboard";
 
-const CONTINUED_BLOCK_FORMATS = ["blockquote", "context", "header", "list", "code-block"];
+const CONTINUED_BLOCK_FORMATS = ["blockquote", "list", "code-block"];
 const EXITABLE_BLOCK_FORMATS = ["blockquote", "list"];
-const RESET_ON_NEWLINE_FORMATS = ["header", "context"];
 
 export function toggleInlineFormat(quill: Quill, name: InlineFormat) {
   quill.format(name, !quill.getFormat()[name], "user");
   quill.root.classList.toggle("ql-blank", quill.editor.isBlank());
 }
 
-function insertNewline(quill: Quill, extendedFormats: boolean) {
+function insertNewline(quill: Quill, extendedFormats: boolean, lineFormats: string[]) {
+  const singleLine = [...SINGLE_LINE_FORMATS, ...lineFormats];
   const range = quill.getSelection();
   if (!range) return;
   const [, offset] = quill.getLine(range.index);
@@ -38,12 +39,12 @@ function insertNewline(quill: Quill, extendedFormats: boolean) {
   }
   const format = Object.fromEntries(
     Object.entries(quill.getFormat(range)).filter(([name]) =>
-      CONTINUED_BLOCK_FORMATS.includes(name),
+      [...CONTINUED_BLOCK_FORMATS, ...singleLine].includes(name),
     ),
   );
   quill.deleteText(range.index, range.length, "user");
   quill.insertText(range.index, "\n", format, "user");
-  for (const name of RESET_ON_NEWLINE_FORMATS) {
+  for (const name of singleLine) {
     if (name in format) quill.formatLine(range.index + 1, 1, name, false, "user");
   }
   quill.setSelection(range.index + 1, 0, "silent");
@@ -53,6 +54,8 @@ export function useEditorShortcuts(
   getQuill: () => Quill | undefined,
   options: {
     extendedFormats: boolean;
+    lineFormats: () => string[];
+    linkButtons: () => boolean;
     onSubmit: () => (() => void) | undefined;
   },
 ) {
@@ -98,7 +101,7 @@ export function useEditorShortcuts(
     enabled: focused,
     handler: () => {
       const quill = getQuill();
-      if (quill) insertNewline(quill, options.extendedFormats);
+      if (quill) insertNewline(quill, options.extendedFormats, options.lineFormats());
     },
     id: "composer.newline",
     group: "Message box",
@@ -119,6 +122,22 @@ export function useEditorShortcuts(
     id: "composer.openLink",
     group: "Formatting",
     label: "Open link",
+  });
+  useShortcut({
+    ...shared,
+    combo: { key: "l", mod: true, shift: true },
+    enabled: () => {
+      const quill = getQuill();
+      return focused() && options.linkButtons() && !!quill && !!caretLink(quill);
+    },
+    handler: () => {
+      const quill = getQuill();
+      const link = quill && caretLink(quill);
+      if (link) toggleLinkButton(quill, link);
+    },
+    id: "composer.linkButton",
+    group: "Formatting",
+    label: "Link as button",
   });
   useShortcut({
     ...shared,

@@ -5,6 +5,15 @@
   position: relative;
 }
 
+.ql-editor ol > li.ql-quoted {
+  margin: 0 0 0 var(--space-md);
+  padding-block: 1px;
+}
+
+.ql-editor ol > li.ql-quoted::before {
+  left: calc(-1 * var(--space-md));
+}
+
 .ql-editor li > .ql-ui::before {
   display: inline-block;
   margin-left: -16px;
@@ -17,62 +26,6 @@
 .ql-editor li[data-list="bullet"] > .ql-ui::before {
   content: "\2022";
   text-align: left;
-}
-
-.ql-editor li[data-list="ordered"] {
-  counter-increment: list-0;
-}
-
-.ql-editor li[data-list="ordered"] > .ql-ui::before {
-  content: counter(list-0, decimal) ". ";
-}
-
-.ql-editor {
-  counter-reset: list-0 list-1 list-2 list-3 list-4 list-5 list-6 list-7 list-8;
-}
-
-.ql-editor > :not(ol) {
-  counter-set: list-0 list-1 list-2 list-3 list-4 list-5 list-6 list-7 list-8;
-}
-
-.ql-editor li[data-list]:not([class*="ql-indent"]):not([data-list="ordered"]) {
-  counter-set: list-0 list-1 list-2 list-3 list-4 list-5 list-6 list-7 list-8;
-}
-
-.ql-editor li[data-list] {
-  counter-set: list-1 list-2 list-3 list-4 list-5 list-6 list-7 list-8;
-}
-
-.ql-editor li.ql-indent-1 {
-  padding-left: 36px;
-  counter-set: list-2 list-3 list-4 list-5 list-6 list-7 list-8;
-}
-.ql-editor li.ql-indent-2 {
-  padding-left: 56px;
-  counter-set: list-3 list-4 list-5 list-6 list-7 list-8;
-}
-.ql-editor li.ql-indent-3 {
-  padding-left: 76px;
-  counter-set: list-4 list-5 list-6 list-7 list-8;
-}
-.ql-editor li.ql-indent-4 {
-  padding-left: 96px;
-  counter-set: list-5 list-6 list-7 list-8;
-}
-.ql-editor li.ql-indent-5 {
-  padding-left: 116px;
-  counter-set: list-6 list-7 list-8;
-}
-.ql-editor li.ql-indent-6 {
-  padding-left: 136px;
-  counter-set: list-7 list-8;
-}
-.ql-editor li.ql-indent-7 {
-  padding-left: 156px;
-  counter-set: list-8;
-}
-.ql-editor li.ql-indent-8 {
-  padding-left: 176px;
 }
 
 .ql-editor li[data-list="ordered"].ql-indent-1 {
@@ -98,6 +51,82 @@
 }
 .ql-editor li[data-list="ordered"].ql-indent-8 {
   counter-increment: list-8;
+}
+
+.ql-editor li[data-list="ordered"] > .ql-ui::before {
+  content: counter(list-0, decimal) ". ";
+}
+
+.ql-editor {
+  counter-reset: list-0 list-1 list-2 list-3 list-4 list-5 list-6 list-7 list-8;
+}
+
+.ql-editor > :not(ol) {
+  counter-set: list-0 list-1 list-2 list-3 list-4 list-5 list-6 list-7 list-8;
+}
+
+.ql-editor li[data-list] {
+  --depth: 0;
+  --list-level: list-0;
+  --list-deeper: list-1 list-2 list-3 list-4 list-5 list-6 list-7 list-8;
+  counter-set: var(--list-level) var(--list-deeper);
+  padding-left: calc(
+    var(--list-base, 16px) +
+    var(--list-step, 20px) *
+    var(--depth) +
+    var(--inset, 0px)
+  );
+}
+
+.ql-editor li[data-list="ordered"] {
+  counter-increment: list-0;
+  counter-set: var(--list-deeper);
+}
+
+/* Browsers apply counter-set after counter-increment, so this is the number shown. */
+.ql-editor li[data-list="ordered"][style*="--list-offset"] {
+  counter-set: var(--list-level) calc(var(--list-offset) + 1) var(--list-deeper);
+}
+
+.ql-editor li[data-list].ql-indent-1 {
+  --depth: 1;
+  --list-level: list-1;
+  --list-deeper: list-2 list-3 list-4 list-5 list-6 list-7 list-8;
+}
+.ql-editor li[data-list].ql-indent-2 {
+  --depth: 2;
+  --list-level: list-2;
+  --list-deeper: list-3 list-4 list-5 list-6 list-7 list-8;
+}
+.ql-editor li[data-list].ql-indent-3 {
+  --depth: 3;
+  --list-level: list-3;
+  --list-deeper: list-4 list-5 list-6 list-7 list-8;
+}
+.ql-editor li[data-list].ql-indent-4 {
+  --depth: 4;
+  --list-level: list-4;
+  --list-deeper: list-5 list-6 list-7 list-8;
+}
+.ql-editor li[data-list].ql-indent-5 {
+  --depth: 5;
+  --list-level: list-5;
+  --list-deeper: list-6 list-7 list-8;
+}
+.ql-editor li[data-list].ql-indent-6 {
+  --depth: 6;
+  --list-level: list-6;
+  --list-deeper: list-7 list-8;
+}
+.ql-editor li[data-list].ql-indent-7 {
+  --depth: 7;
+  --list-level: list-7;
+  --list-deeper: list-8;
+}
+.ql-editor li[data-list].ql-indent-8 {
+  --depth: 8;
+  --list-level: list-8;
+  --list-deeper: ;
 }
 
 .ql-editor li[data-list="ordered"].ql-indent-1 > .ql-ui::before {
@@ -134,4 +163,33 @@
 .ql-editor li[data-list="bullet"].ql-indent-5 > .ql-ui::before,
 .ql-editor li[data-list="bullet"].ql-indent-8 > .ql-ui::before {
   content: "\25AA";
+}
+
+.ql-editor li:is([data-list="checked"], [data-list="unchecked"]) > .ql-ui {
+  cursor: pointer;
+}
+
+.ql-editor li:is([data-list="checked"], [data-list="unchecked"]) > .ql-ui::before {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin-top: var(--space-xs);
+  vertical-align: top;
+  content: "";
+  background: transparent;
+  border: 1px solid var(--text-secondary);
+  border-radius: 2px;
+}
+
+.ql-editor li[data-list="unchecked"] > .ql-ui:hover::before {
+  border-color: var(--text-primary);
+}
+
+.ql-editor li[data-list="checked"] > .ql-ui::before {
+  background:
+    var(--presence-active)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 12px no-repeat;
+  border-color: var(--presence-active);
 }

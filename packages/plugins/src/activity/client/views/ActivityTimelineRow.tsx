@@ -1,4 +1,4 @@
-import MessageActionsMenuItems from "@slock/plugins/messages/client/api/cards/MessageActionsMenuItems";
+import { MenuActions } from "@slock/plugins/messages/client/api/MessageActions";
 import type { MessageAuthorFields } from "@slock/plugins/messages/client/api/messageAuthor";
 import type { Attachment, Block, ChannelId, Message, SlackFile, Ts } from "@slock/types";
 import { ContextMenu, useContextMenu } from "@slock/ui";
@@ -48,10 +48,10 @@ export default function ActivityTimelineRow(props: {
             x={ctxMenu.x()}
             y={ctxMenu.y()}
           >
-            <MessageActionsMenuItems
+            <MenuActions
               channelId={props.channelId}
               msg={message()}
-              onClose={ctxMenu.close}
+              close={ctxMenu.close}
               onEditRequest={props.onOpen}
               threadTs={props.threadTs}
             />

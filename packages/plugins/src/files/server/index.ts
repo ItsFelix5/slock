@@ -41,15 +41,13 @@ const list: Route[] = [
     if (!infoData.ok) {
       return slackErrorResponse(infoData, "files.info");
     }
-    if (!sharesData.ok) {
-      return slackErrorResponse(sharesData, "files.getShares");
-    }
     const { file } = infoData;
-    const shares = flattenShares(sharesData.conversation_shares?.shares).filter(
-      (share) => share.channel_id !== hostedChannelId(ctx.params.id),
-    );
+    const shares = flattenShares(
+      sharesData.ok ? sharesData.conversation_shares?.shares : undefined,
+    ).filter((share) => share.channel_id !== hostedChannelId(ctx.params.id));
+    const accessKnown = sharesData.ok || file.filetype === "quip";
     return jsonResponse({
-      access: await fileAccess(file, shares, ctx.creds),
+      access: accessKnown ? await fileAccess(file, shares, ctx.creds) : null,
       content: infoData.content ?? null,
       contentTruncated: !!infoData.is_truncated,
       editable: file.editable === true,
@@ -57,7 +55,7 @@ const list: Route[] = [
       ok: true,
       shares,
       starred: !!file.is_starred,
-      viewer_count: sharesData.viewer_count ?? null,
+      viewer_count: sharesData.ok ? (sharesData.viewer_count ?? null) : null,
     });
   }),
 
@@ -94,6 +92,35 @@ const list: Route[] = [
       ctx.searchParams.get("filename"),
     ),
   ),
+
+  route("POST", "channels/:id/files", async (ctx) => {
+    const body = await ctx.body.json<{
+      blocks?: unknown;
+      draft?: { clientMsgId: string; id: string };
+      fileIds?: string[];
+      threadTs?: string;
+      unfurl?: string[];
+    }>();
+    if (!body.fileIds?.length) return errorResponse("invalid_file", 400);
+    const params: Record<string, string> = {
+      broadcast: "false",
+      channel: ctx.params.id,
+      files: body.fileIds.join(","),
+      from_share_modal: "false",
+      resharing_aware: "true",
+      skip_dlp_user_warning: "false",
+      unfurl: JSON.stringify((body.unfurl ?? []).map((url) => ({ url }))),
+    };
+    if (body.blocks) params.blocks = JSON.stringify(body.blocks);
+    if (body.threadTs) params.thread_ts = body.threadTs;
+    if (body.draft) {
+      params.draft_id = body.draft.id;
+      params.client_msg_id = body.draft.clientMsgId;
+    }
+    const data = await callSlack("files.share", params, ctx.creds);
+    if (!data.ok) return slackErrorResponse(data, "files.share");
+    return jsonResponse({ ok: true });
+  }),
 
   route("POST", "files/complete", async (ctx) => {
     const data = await callSlack<FilesCompleteReply>(

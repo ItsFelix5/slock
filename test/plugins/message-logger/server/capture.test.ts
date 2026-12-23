@@ -49,6 +49,12 @@ describe("captureDeleted", () => {
     expect(store.channelMessages("T1", ch("C1"), {})).toHaveLength(1);
   });
 
+  test("keeps the original of a root that Slack turns into a tombstone", () => {
+    const message = { subtype: "tombstone", ts: "1700000001.000100" };
+    captureDeleted(store).handle(deletion({ message, subtype: "message_changed" }), credsFor("T1"));
+    expect(store.channelMessages("T1", ch("C1"), {}).map((m) => m.text)).toEqual(["oops"]);
+  });
+
   test.each([
     ["other subtype", { subtype: "message_changed" }],
     ["no subtype", { subtype: undefined }],

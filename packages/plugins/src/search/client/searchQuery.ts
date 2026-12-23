@@ -1,32 +1,27 @@
 import type { ChannelId } from "@slock/types";
 
-const FILE_MODIFIERS = ["type", "creator"] as const;
-const MESSAGE_MODIFIERS = ["with", "has", "hasmy", "is"] as const;
+const DATE_MODIFIERS = ["during", "on", "after", "before"] as const;
+const MESSAGE_ONLY = ["with", "has", "hasmy", "is"] as const;
+const FILE_ONLY = ["type", "creator"] as const;
 
-const MODIFIERS = [
-  "from",
-  "in",
-  "during",
-  "on",
-  "after",
-  "before",
-  ...MESSAGE_MODIFIERS,
-  ...FILE_MODIFIERS,
-] as const;
+export const MESSAGE_FILTERS = ["from", "in", ...MESSAGE_ONLY, ...DATE_MODIFIERS] as const;
+export const FILE_FILTERS = ["from", "in", ...FILE_ONLY, ...DATE_MODIFIERS] as const;
+export const MODIFIERS = [...MESSAGE_FILTERS, ...FILE_ONLY] as const;
 export type Modifier = (typeof MODIFIERS)[number];
 
-export const SCOPES = [
-  "all",
-  "messages",
-  "files",
-  "canvases",
-  "lists",
-  "people",
-  "channels",
-] as const;
-export type Scope = (typeof SCOPES)[number];
+export const PEOPLE_MODIFIERS: ReadonlySet<string> = new Set(["creator", "from", "with"]);
 
-const PREFIX_SCOPES: Record<string, Scope> = { "@": "people", "#": "channels", "§": "files" };
+export const SWITCHER_SCOPES = ["all", "people", "channels", "files", "canvases", "lists"] as const;
+export type Scope = (typeof SWITCHER_SCOPES)[number] | "messages";
+
+export const SCOPE_PREFIXES: Partial<Record<Scope, string>> = {
+  channels: "#",
+  files: "§",
+  people: "@",
+};
+
+const FILE_SCOPES: ReadonlySet<Scope> = new Set(["files", "canvases", "lists"]);
+export const isFileScope = (scope: Scope) => FILE_SCOPES.has(scope);
 
 export const SORT_MODES = ["relevant", "newest", "oldest"] as const;
 export type SortMode = (typeof SORT_MODES)[number];
@@ -51,6 +46,8 @@ export const DEFAULT_INPUTS: SearchInputs = {
   scope: "all",
   sort: "relevant",
 };
+
+export const MESSAGE_INPUTS: SearchInputs = { ...DEFAULT_INPUTS, scope: "messages" };
 
 export interface QueryToken {
   end: number;
@@ -99,23 +96,26 @@ const normalizeQuery = (query: string) => rewriteTokens(query, writeToken);
 export const withoutModifier = (query: string, modifier: Modifier) =>
   rewriteTokens(query, (token) => (token.modifier === modifier ? "" : writeToken(token)));
 
-function scopeForTokens(selected: Scope, query: string): Scope {
-  const used = new Set(parseTokens(query).map((token) => token.modifier));
-  if (FILE_MODIFIERS.some((modifier) => used.has(modifier))) {
-    return selected === "all" || selected === "messages" ? "files" : selected;
-  }
-  if (MESSAGE_MODIFIERS.some((modifier) => used.has(modifier))) {
-    return selected === "all" || selected === "files" ? "messages" : selected;
-  }
-  return selected === "all" && used.size > 0 ? "messages" : selected;
+function usesAny(query: string, modifiers: readonly Modifier[]): boolean {
+  return parseTokens(query).some(({ modifier }) => modifiers.includes(modifier));
+}
+
+export const hasMessageOnlyFilter = (query: string) => usesAny(query, MESSAGE_ONLY);
+
+const prefixedScope = (query: string) =>
+  SWITCHER_SCOPES.find((scope) => SCOPE_PREFIXES[scope] === query.charAt(0));
+
+export function withoutPrefix(query: string): string {
+  const text = query.trimStart();
+  return prefixedScope(text) ? text.slice(1).trimStart() : query;
 }
 
 export function resolveRequest(inputs: SearchInputs, jumpOnly = false): SearchRequest {
   let query = normalizeQuery(inputs.query.replace(UNFINISHED_TOKEN, ""));
-  const marked = PREFIX_SCOPES[query.charAt(0)];
-  const prefixed = inputs.scope === "all" || inputs.scope === marked ? marked : undefined;
-  if (prefixed) query = query.slice(1).trim();
-  let scope = prefixed ?? scopeForTokens(inputs.scope, query);
+  const marked = inputs.scope === "messages" ? undefined : prefixedScope(query);
+  if (marked) query = withoutPrefix(query);
+  const fileOnly = inputs.scope === "all" && usesAny(query, FILE_ONLY);
+  let scope = marked ?? (fileOnly ? "files" : inputs.scope);
   if (jumpOnly && scope !== "people" && scope !== "channels") scope = "all";
   return { ...inputs, jumpOnly, query, scope, term: freeText(query) };
 }

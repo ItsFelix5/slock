@@ -40,7 +40,7 @@ export function createActivityTimeline(deps: {
   const fullThread = createMemo(() =>
     messagesStore.hasMoreReplies(deps.threadTs())
       ? undefined
-      : messagesStore.messagesInThread(deps.threadTs()),
+      : messagesStore.messagesInThread(deps.threadTs())?.filter((message) => !message.deleted),
   );
   const orderedItems = createMemo(() => [...deps.items()].reverse());
   const activityByTs = createMemo(() => {

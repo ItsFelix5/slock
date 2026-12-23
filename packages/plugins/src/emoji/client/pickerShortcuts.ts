@@ -1,19 +1,11 @@
 import type { ShortcutSpec } from "@slock/ui";
 
-const MOD_ARROWS = [
-  { direction: "up", key: "ArrowUp" },
-  { direction: "down", key: "ArrowDown" },
-  { direction: "left", key: "ArrowLeft" },
-  { direction: "right", key: "ArrowRight" },
-] as const;
-
-export const PICKER_SHORTCUTS = MOD_ARROWS.map(({ direction, key }) => ({
-  direction,
-  spec: {
-    combo: { key, mod: true },
+export const PICKER_SHORTCUTS = {
+  keepOpen: {
+    combo: { key: "Enter", shift: true },
     group: "Lists",
-    id: `emojiPicker.${direction}`,
-    label: `Emoji picker: move ${direction}`,
+    id: "emojiPicker.keepOpen",
+    label: "Emoji picker: react and keep open",
     scope: "lists",
-  } satisfies ShortcutSpec,
-}));
+  },
+} as const satisfies Record<string, ShortcutSpec>;

@@ -57,6 +57,8 @@ beforeEach(async () => {
   );
   env.fetch.respond(/\/api\/channels\/browse/, () => jsonReply({ items: [], ok: true }));
   env.fetch.respond(/\/api\/search\/files\/titles/, () => jsonReply({ files: [], ok: true }));
+  env.fetch.respond(/\/api\/search\/files\?/, () => jsonReply({ items: [], ok: true }));
+  env.fetch.respond(/\/api\/search\/history/, () => jsonReply({ entries: [], ok: true }));
 });
 
 afterEach(() => {
@@ -66,13 +68,16 @@ afterEach(() => {
 
 function start(initial: Partial<SearchInputs> = {}) {
   const opened: string[] = [];
+  const searched: string[] = [];
+  const written: string[] = [];
   const session = createRoot((stop) => {
     dispose = stop;
     return createSearchSession({
       initial: { ...DEFAULT_INPUTS, ...initial },
       jumpOnly: false,
       open: (row: OpenableRow) => void opened.push(row.id),
-      writeInput: () => {},
+      searchMessages: (query) => void searched.push(query),
+      writeInput: (query) => void written.push(query),
     });
   });
   const type = async (query: string) => {
@@ -87,7 +92,7 @@ function start(initial: Partial<SearchInputs> = {}) {
     await settle();
   };
   const ids = () => session.rows().map((row) => row.id);
-  return { answer, ids, opened, session, type };
+  return { answer, ids, opened, searched, session, type, written };
 }
 
 describe("search session", () => {
@@ -151,6 +156,53 @@ describe("search session", () => {
     await view.type("gene");
     await view.answer(remoteUsers.length - 1);
     expect(view.opened).toEqual([]);
+  });
+
+  test("the switcher hands text to message search", async () => {
+    const view = start();
+    await view.type("gen");
+    await view.answer(0);
+    expect(view.ids().at(-1)).toBe("messages");
+    view.session.activate(view.ids().length - 1, false);
+    expect(view.searched).toEqual(["gen"]);
+  });
+
+  test("a message filter leaves only message search, ready for enter", async () => {
+    const view = start();
+    await view.type("has:link hi");
+    expect(view.ids()).toEqual(["messages"]);
+    view.session.submit(false);
+    expect(view.searched).toEqual(["has:link hi"]);
+    expect(remoteUsers).toEqual([]);
+  });
+
+  test("a shared filter also lists matching files", async () => {
+    env.fetch.respond(/\/api\/search\/files\?/, () =>
+      jsonReply({ items: [{ id: "F1", name: "plan.pdf" }], ok: true }),
+    );
+    const view = start();
+    await view.type("from:me");
+    expect(view.ids()).toEqual(["messages", "F1"]);
+    expect(remoteUsers).toEqual([]);
+  });
+
+  test("choosing a tab drops the typed prefix", async () => {
+    const view = start();
+    await view.type("@gen");
+    view.session.setScope("channels");
+    flush();
+    expect(view.written).toEqual(["gen"]);
+    expect(view.session.typed()).toMatchObject({ query: "gen", scope: "channels" });
+  });
+
+  test("cycling tabs never reaches message search", () => {
+    const view = start();
+    const seen = Array.from({ length: 6 }, () => {
+      view.session.cycleScope(1);
+      flush();
+      return view.session.typed().scope;
+    });
+    expect(seen).toEqual(["people", "channels", "files", "canvases", "lists", "all"]);
   });
 
   test("message search waits for enter and then lists history", async () => {

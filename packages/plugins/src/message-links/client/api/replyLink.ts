@@ -73,7 +73,7 @@ function parseReplyLink(
     if (!allowed) return null;
     return {
       channelId,
-      rest: bare ? remainder.trim() : `${label}${remainder}`,
+      rest: (bare ? remainder : `${label}${remainder}`).trim(),
       ts,
       url: defined(bracketed[1]),
     };
@@ -117,6 +117,27 @@ export function withReplyLink(blocks: Block[], permalink: string): Block[] {
   return [{ ...richText, elements }, ...blocks.slice(1)];
 }
 
+function trimTextEdges(elements: RichTextInlineElement[]): RichTextInlineElement[] {
+  const trimmed = [...elements];
+  while (trimmed[0]?.type === "text") {
+    const text = trimmed[0].text.trimStart();
+    if (text) {
+      trimmed[0] = { ...trimmed[0], text };
+      break;
+    }
+    trimmed.shift();
+  }
+  for (let last = trimmed.at(-1); last?.type === "text"; last = trimmed.at(-1)) {
+    const text = last.text.trimEnd();
+    if (text) {
+      trimmed[trimmed.length - 1] = { ...last, text };
+      break;
+    }
+    trimmed.pop();
+  }
+  return trimmed;
+}
+
 function parseReplyLinkFromBlocks(
   blocks: readonly Block[],
   isThreadMessage?: (channelId: ChannelId, ts: Ts) => boolean,
@@ -130,13 +151,7 @@ function parseReplyLinkFromBlocks(
   if (!parsed) return null;
   if (isThreadMessage && !isThreadMessage(parsed.channelId, parsed.ts)) return null;
 
-  const [firstRest, ...afterFirst] = section.elements.slice(1);
-  const trimmedFirst =
-    firstRest?.type === "text" ? { ...firstRest, text: firstRest.text.trim() } : firstRest;
-  const restSectionElements =
-    trimmedFirst && !(trimmedFirst.type === "text" && !trimmedFirst.text)
-      ? [trimmedFirst, ...afterFirst]
-      : afterFirst;
+  const restSectionElements = trimTextEdges(section.elements.slice(1));
   const restRichTextElements = richText.elements.slice(1);
   const strippedRichText: RichTextBlock[] =
     restSectionElements.length > 0

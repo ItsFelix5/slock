@@ -37,7 +37,7 @@ export default function ActivityToolbar(props: {
           <IconButton
             active={props.selectedTag === "all"}
             aria-pressed={props.selectedTag === "all" ? "true" : "false"}
-            class="activity-type-button hover-hl"
+            class="activity-type-button"
             icon="list-view"
             iconSize={17}
             label="All activity"
@@ -48,7 +48,7 @@ export default function ActivityToolbar(props: {
               <IconButton
                 active={props.selectedTag === filter.key}
                 aria-pressed={props.selectedTag === filter.key ? "true" : "false"}
-                class="activity-type-button hover-hl"
+                class="activity-type-button"
                 icon={filter.icon}
                 iconSize={17}
                 label={filter.label}

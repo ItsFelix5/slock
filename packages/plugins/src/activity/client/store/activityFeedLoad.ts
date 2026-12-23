@@ -5,7 +5,7 @@ import { needsMessage } from "../kinds";
 import { createActivityFeedRefreshScheduler } from "./activityFeedRefresh";
 import type { ActivityItems } from "./activityItems";
 import { createEntryResolution } from "./entryResolution";
-import { applyStaleEntries, seenSetsFor, staleEntries } from "./feedMerge";
+import { applyStaleEntries, goneFrom, seenSetsFor, staleEntries } from "./feedMerge";
 import { createFeedScopes, MAIN_SCOPE, scopeKey } from "./feedScopes";
 
 const LIVE_ACTIVITY_REFRESH_DELAY_MS = 250;
@@ -34,6 +34,7 @@ type ActivityFeedLoadDeps = {
   fetchMessagesByIds: (
     entries: { channelId: ChannelId; ts: Ts }[],
   ) => Promise<Map<string, Message>>;
+  isArchivedLocally: (item: ActivityItem) => boolean;
   isBotUser?: (userId: UserId) => boolean;
   onReactionPushed?: (name: string) => void;
   resolveActivityEntry: (entry: FeedEntry, batch?: Map<string, Message>) => ActivityItem;
@@ -42,17 +43,20 @@ type ActivityFeedLoadDeps = {
 export function createActivityFeedLoad(deps: ActivityFeedLoadDeps) {
   const { createEntryPusher, resolvePendingEntries } = createEntryResolution(deps);
   const scopes = createFeedScopes();
-  const queue = createQueue(1);
+  const loads = createQueue(1);
+  const merges = createQueue(1);
   let jobs = 0;
 
   async function enqueue(job: () => Promise<void>): Promise<void> {
     jobs++;
     try {
-      await queue.run(() => untrack(job));
+      await loads.run(() => untrack(job));
     } finally {
       jobs--;
     }
   }
+
+  const merge = (job: () => Promise<void>) => merges.run(() => untrack(job));
 
   function backfill(pushed: readonly ActivityItem[]) {
     untrack(() => {
@@ -87,7 +91,11 @@ export function createActivityFeedLoad(deps: ActivityFeedLoadDeps) {
   async function loadNewest(me: User) {
     const page = await deps.fetchActivityFeedEntries();
     scopes.record(MAIN_SCOPE, page, true);
-    await mergeNewest(me, page.entries);
+    await merge(async () => {
+      const gone = goneFrom(page, deps.env.now());
+      deps.items.removeWhere((item) => gone(item) && !deps.isArchivedLocally(item));
+      await mergeNewest(me, page.entries);
+    });
   }
 
   async function loadOlder(me: User, { types, unreadOnly }: MoreRequest) {
@@ -99,13 +107,17 @@ export function createActivityFeedLoad(deps: ActivityFeedLoadDeps) {
       unreadOnly,
     );
     scopes.record(key, page);
-    const pushed = await mergePage(me, page.entries);
-    backfill(pushed);
+    await merge(async () => backfill(await mergePage(me, page.entries)));
   }
 
+  const myId = createMemo(() => deps.currentUser()?.id);
+  const currentMe = () => (myId() ? untrack(deps.currentUser) : undefined);
+
+  const ready = createMemo(() => deps.ready());
+
   const feed = createMemo(async () => {
-    const me = deps.currentUser();
-    if (!(deps.ready() && me)) return false;
+    const me = currentMe();
+    if (!(ready() && me)) return false;
     await enqueue(() => loadNewest(me));
     return true;
   });
@@ -115,7 +127,7 @@ export function createActivityFeedLoad(deps: ActivityFeedLoadDeps) {
 
   const more = createMemo(async () => {
     const request = moreRequest();
-    const me = deps.currentUser();
+    const me = currentMe();
     if (!(request && me)) return request;
     await enqueue(() => loadOlder(me, request));
     return request;
@@ -151,9 +163,13 @@ export function createActivityFeedLoad(deps: ActivityFeedLoadDeps) {
   function applyLiveEntry(entry: FeedEntry): void {
     const me = untrack(deps.currentUser);
     if (!me) return;
-    enqueue(async () => {
-      if (scopes.loaded()) await mergeNewest(me, [entry]);
-    }).catch((err) => console.error("Failed to apply activity", err));
+    const apply = () => merge(() => mergeNewest(me, [entry]));
+    const applied = untrack(scopes.loaded)
+      ? apply()
+      : enqueue(async () => {
+          if (scopes.loaded()) await apply();
+        });
+    applied.catch((err) => console.error("Failed to apply activity", err));
   }
 
   return {

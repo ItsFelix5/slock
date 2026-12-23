@@ -4,6 +4,7 @@ import {
   openConversation,
   openConversationInSplit,
 } from "@slock/plugins/conversations/client/api/nav";
+import { conversationAccess } from "@slock/plugins/dms/client/api/conversationAccess";
 import { SplitNavigation } from "@slock/plugins/shell/client/api/SplitNavigation";
 import type { ChannelId, SlackFileShare } from "@slock/types";
 import { Icon } from "@slock/ui";
@@ -19,6 +20,7 @@ export default function ChannelChip(props: {
   share?: SlackFileShare;
 }) {
   const channel = () => channelsStore.channelById(props.channelId);
+  const access = () => conversationAccess(props.channelId);
   const open = () => {
     const { channelId, share } = props;
     props.onOpen();
@@ -33,8 +35,13 @@ export default function ChannelChip(props: {
 
   return (
     <SplitNavigation onSplit={openInSplit}>
-      <button class="file-detail-channel btn-reset flex-align-center" onClick={open} type="button">
-        <Icon name={channelIconName(props.private ?? channel()?.private)} size={16} />
+      <button
+        class="file-detail-channel btn-reset flex-align-center"
+        disabled={!access().openable}
+        onClick={open}
+        type="button"
+      >
+        <Icon name={channelIconName(props.private ?? access().locked)} size={16} />
         <span class="truncate">{props.name ?? channelDisplayName(channel(), props.channelId)}</span>
       </button>
     </SplitNavigation>

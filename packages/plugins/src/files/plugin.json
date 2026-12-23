@@ -1,6 +1,6 @@
 {
   "id": "files",
-  "category": "Search and files",
+  "category": "Core",
   "name": "Files",
   "requires": ["channels", "message-links", "query", "shell", "users"],
   "boot": true

@@ -41,15 +41,15 @@ export default function UserProfile(props: { pane: Pane<ProfilePaneContent> }) {
   const form = createProfileForm({
     fieldDefs: () => profileFieldDefs().data,
     user,
-    userId: profileUserId,
+    userId: () => user()?.id ?? profileUserId(),
   });
   const now = createClock(60_000);
   const localTime = createLocalTime(user, now);
   const tzDiff = createTzDiff(user, now);
   const tzSuffix = createTzSuffix(user, tzDiff);
-  const startDate = createMemo(() => {
-    const u = user();
-    return u?.startDate ?? (u ? usersStore.profileStartDateFor(u.id) : undefined);
+  const profile = createMemo(() => {
+    const id = user()?.id;
+    return id ? usersStore.profileFor(id) : undefined;
   });
   const customFields = createMemo(() => {
     const defs = profileFieldDefs().data;
@@ -111,7 +111,8 @@ export default function UserProfile(props: { pane: Pane<ProfilePaneContent> }) {
                 editableFields={editableCustomFields()}
                 form={form}
                 isSelf={isSelf()}
-                startDate={startDate()}
+                email={u().email ?? profile()?.email}
+                startDate={u().startDate ?? profile()?.startDate}
                 user={u()}
               />
               <Show when={profileFieldDefs().error}>

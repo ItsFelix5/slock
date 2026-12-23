@@ -75,6 +75,14 @@ function partialPayload(random: () => number, type: string): Payload {
   return JSON.parse(JSON.stringify(payload));
 }
 
+test("a profile change is delivered as a user change", () => {
+  const user = { id: "U1" };
+  expect(trim({ type: "user_profile_changed", user })).toMatchObject({
+    type: "user_change",
+    user,
+  });
+});
+
 describe("message events", () => {
   test("message_locked keeps what the thread parent patch needs", () => {
     const event = trim({
@@ -197,9 +205,11 @@ describe("draft events", () => {
           blocks: [],
           channelId: "C1",
           clientMsgId: "uuid-1",
+          files: [],
           id: "Dr1",
           lastUpdatedTs: "5.5",
           threadTs: "1.0",
+          unfurl: [],
         },
         type,
       });

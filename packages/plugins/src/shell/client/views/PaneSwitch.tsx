@@ -24,7 +24,7 @@ export default function PaneSwitch(props: { pane: Pane<PaneContent | null> }) {
   onSettled(() => panes.markMounted(props.pane.id));
   useEscapeClose(
     () => view.closeTile(props.pane.id),
-    () => panes.focusedPaneId() === props.pane.id,
+    () => panes.panes().length > 1 && panes.focusedPaneId() === props.pane.id,
   );
 
   const kind = createMemo(() => kinds().find((item) => item.kind === props.pane.content?.kind));

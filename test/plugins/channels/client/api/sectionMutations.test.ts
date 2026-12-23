@@ -1,13 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import type { ChannelSection, UserPrefs } from "@slock/types";
+import type { ChannelSection } from "@slock/types";
 import {
   isChannelPlacementApplied,
   reorderSections,
   sectionMoveTarget,
   setSectionCollapsedPreference,
   setSectionSidebarPreference,
+  setSectionSortPreference,
 } from "../../../../../packages/plugins/src/channels/client/api/sectionMutations";
 import { forAll, int } from "../../../../support/core";
+import { userPrefs } from "../../../../support/prefs";
 
 const section = (id: string): ChannelSection => ({
   channelIds: [],
@@ -19,28 +21,7 @@ const section = (id: string): ChannelSection => ({
 const ids = (sections: ChannelSection[] | null) => sections?.map((s) => s.id);
 const abcd = ["a", "b", "c", "d"].map(section);
 
-const prefs = (): UserPrefs => ({
-  channelFrecency: {},
-  channelNotifications: {},
-  channelSections: {},
-  emojiUse: {},
-  globalNotifications: {
-    desktop: "all",
-    desktopPushEnabled: true,
-    keywords: [],
-    mpdmDesktop: "all",
-    noTextInNotifications: false,
-    pushIdleWait: 2,
-    pushShowPreview: true,
-    threadsEverything: true,
-  },
-  highlightWords: [],
-  mutedChannels: [],
-  notifyAllChannels: [],
-  sectionCollapsed: {},
-  sectionSidebar: {},
-  sectionSort: {},
-});
+const prefs = () => userPrefs();
 
 describe("sectionMoveTarget", () => {
   const order = ["a", "b", "c", "d"];
@@ -139,6 +120,13 @@ describe("section preferences", () => {
     const open = setSectionCollapsedPreference(collapsed, "S1", false);
     expect(open.sectionCollapsed).toEqual({});
     expect(open.channelSections.S1?.collapsed).toBe(false);
+  });
+
+  test("sort preference writes both mirrors and keeps other section keys", () => {
+    const base = setSectionCollapsedPreference(prefs(), "S1", true);
+    const sorted = setSectionSortPreference(base, "S1", "default");
+    expect(sorted.sectionSort).toEqual({ S1: "default" });
+    expect(sorted.channelSections.S1).toEqual({ collapsed: true, sort: "default" });
   });
 
   test("rollback restores the previous value without touching other sections", () => {

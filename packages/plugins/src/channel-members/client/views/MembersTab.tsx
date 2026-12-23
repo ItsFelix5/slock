@@ -1,3 +1,4 @@
+import { sameItems } from "@slock/core";
 import { service } from "@slock/core/solid";
 import type { ChannelId, User } from "@slock/types";
 import {
@@ -9,12 +10,15 @@ import {
   SegmentedControl,
 } from "@slock/ui";
 import type { JSX } from "@solidjs/web";
-import { createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { createChannelMembers } from "../channelMembers";
 import type { MemberFilter } from "../store";
+import { watchPresence } from "../watchPresence";
 import GroupAddPeople from "./GroupAddPeople";
+
 import "@slock/plugins/channel-details/client/api/ChannelDetails.css";
 import "./MembersTab.css";
+import "./OnlineCount.css";
 
 const feedback = service("feedback");
 
@@ -22,8 +26,9 @@ const usersStore = service("users");
 const dmsStore = service("dms");
 
 const MEMBER_FILTERS: { key: MemberFilter; label: string }[] = [
-  { key: "everyone", label: "Everyone" },
-  { key: "managers", label: "Channel managers" },
+  { key: "people", label: "People" },
+  { key: "online", label: "Online" },
+  { key: "managers", label: "Managers" },
   { key: "apps", label: "Apps" },
 ];
 
@@ -37,7 +42,11 @@ function MemberRow(props: { action?: JSX.Element; isManager: boolean; user: User
         tabindex={-1}
         type="button"
       >
-        <Avatar size="small" user={props.user} />
+        <Avatar
+          showPresence
+          size="small"
+          user={{ ...props.user, presence: usersStore.knownPresence(props.user.id) }}
+        />
         <span class="channel-details-member-name truncate">{props.user.name}</span>
         <Show when={props.isManager}>
           <span class="channel-details-member-badge">Manager</span>
@@ -55,7 +64,6 @@ export default function MembersTab(props: {
   channelId: ChannelId;
   channelName: string;
   groupChat: boolean;
-  memberCount?: number;
   onMembersChanged?: () => void;
 }) {
   const [list, setList] = createSignal<HTMLDivElement>();
@@ -64,7 +72,6 @@ export default function MembersTab(props: {
     channelName: () => props.channelName,
     groupChat: () => props.groupChat,
     list,
-    memberCount: () => props.memberCount,
     onMembersChanged: () => props.onMembersChanged?.(),
   });
   const canManage = () => {
@@ -73,6 +80,11 @@ export default function MembersTab(props: {
   };
   const [copiedKey, copy] = createCopyFeedback(1200, () =>
     feedback.flash(props.channelId, "Couldn't copy the member list.", "error"),
+  );
+  watchPresence(
+    createMemo(() => [...members.filteredMembers(), ...members.nonMembers()].map((u) => u.id), {
+      equals: sameItems,
+    }),
   );
   initRovingTabIndexDefault(list, () => [...members.filteredMembers(), ...members.nonMembers()]);
 
@@ -83,16 +95,18 @@ export default function MembersTab(props: {
           <SegmentedControl class="channel-details-member-filter">
             <For each={MEMBER_FILTERS}>
               {(f) => (
-                <button
-                  class={["segmented-control-btn", { active: members.filter() === f.key }]}
-                  onClick={() => members.setFilter(f.key)}
-                  type="button"
-                >
-                  {f.label}
-                  <Show when={members.filterCount(f.key) !== undefined}>
-                    <span class="channel-details-filter-count">{members.filterCount(f.key)}</span>
-                  </Show>
-                </button>
+                <Show when={f.key !== "online" || members.filterCount(f.key) !== undefined}>
+                  <button
+                    class={["segmented-control-btn", { active: members.filter() === f.key }]}
+                    onClick={() => members.setFilter(f.key)}
+                    type="button"
+                  >
+                    <span class={{ "channel-online-count": f.key === "online" }}>{f.label}</span>
+                    <Show when={members.filterCount(f.key) !== undefined}>
+                      <span class="channel-details-filter-count">{members.filterCount(f.key)}</span>
+                    </Show>
+                  </button>
+                </Show>
               )}
             </For>
           </SegmentedControl>
@@ -102,7 +116,7 @@ export default function MembersTab(props: {
           disabled={members.filteredMembers().length === 0}
           icon={copiedKey() === "members" ? "check" : "copy"}
           iconSize={15}
-          label="Copy members"
+          aria-label="Copy members"
           onClick={() =>
             void copy(
               members
@@ -161,7 +175,7 @@ export default function MembersTab(props: {
                       disabled={members.isRemoving(u.id)}
                       icon="close-filled"
                       iconSize={14}
-                      label="Remove from channel"
+                      aria-label="Remove from channel"
                       onClick={() => members.removeMember(u)}
                     />
                   </Show>
@@ -183,7 +197,7 @@ export default function MembersTab(props: {
                     disabled={members.isAdding(u.id)}
                     icon="user-add"
                     iconSize={14}
-                    label="Add to channel"
+                    aria-label="Add to channel"
                     onClick={() => members.addPerson(u)}
                   />
                 }

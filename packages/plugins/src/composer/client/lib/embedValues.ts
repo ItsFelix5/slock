@@ -17,11 +17,20 @@ export interface DateValue {
   fallback: string;
 }
 
+export interface ImageValue {
+  id?: string;
+  key?: string;
+  name: string;
+  src: string;
+}
+
 export interface EmbedInsert {
   mention?: MentionValue;
   emoji?: string;
   date?: DateValue;
   divider?: boolean;
+  columnBreak?: boolean;
+  image?: ImageValue;
 }
 
 const MENTION_KINDS: MentionValue["kind"][] = [
@@ -72,6 +81,15 @@ export function dateValue(value: unknown): DateValue | undefined {
     : undefined;
 }
 
+export function imageValue(value: unknown): ImageValue | undefined {
+  if (!(value && typeof value === "object" && "name" in value && "src" in value)) return;
+  const { name, src } = value;
+  if (!(typeof name === "string" && typeof src === "string")) return;
+  const id = "id" in value && typeof value.id === "string" ? value.id : undefined;
+  const key = "key" in value && typeof value.key === "string" ? value.key : undefined;
+  return { id, key, name, src };
+}
+
 function emojiValue(value: unknown): string | undefined {
   if (!(value && typeof value === "object" && "name" in value)) return;
   return typeof value.name === "string" ? value.name : undefined;
@@ -88,6 +106,9 @@ export function describeEmbed(insert: Record<string, unknown>): EmbedInsert | un
   if (emoji) return { emoji };
   const date = dateValue(insert.date);
   if (date) return { date };
+  const image = imageValue(insert.inlineImage);
+  if (image) return { image };
+  if (insert.columnBreak) return { columnBreak: true };
   return insert.divider ? { divider: true } : undefined;
 }
 
@@ -106,5 +127,7 @@ export function embedText(embed: EmbedInsert): string {
   if (embed.emoji) return `:${embed.emoji}:`;
   if (embed.date) return dateMrkdwn(embed.date);
   if (embed.divider) return "---";
+  if (embed.columnBreak) return "|||";
+  if (embed.image) return embed.image.name;
   return "";
 }

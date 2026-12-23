@@ -1,33 +1,43 @@
 import { assertNever, createDebouncer, type Env } from "@slock/core";
 import { service } from "@slock/core/solid";
 import { isSlackError } from "@slock/slack";
-import { blockPreviewText } from "@slock/slack/client";
-import type { Block, ChannelId, DraftEntry, Ts } from "@slock/types";
+import type { ChannelId, DraftBody, DraftEntry, Ts } from "@slock/types";
 import { createEffect, createSignal, onCleanup, untrack } from "solid-js";
-import { saveDraft } from "./draftApi";
 import {
   initialSession,
   reduceSession,
   type SessionEffect,
   type SessionInput,
 } from "./draftSession";
-import { type DraftStore, draftCacheKey } from "./draftStore";
+import {
+  type DraftStore,
+  draftCacheKey,
+  isBlank,
+  isLocalDraft,
+  isUntouchedFailure,
+} from "./draftStore";
+import type { FailedDrafts } from "./failedDrafts";
 
 const SAVE_DELAY_MS = 1000;
 
 const query = service("query");
 
-const isEmpty = (blocks: Block[]) => !blockPreviewText(blocks).trim();
-
 export type ComposerDraftOptions = {
   channelId: () => ChannelId | undefined;
   threadTs: () => Ts | undefined;
-  blocks: () => Block[];
-  loadIntoEditor: (blocks: Block[]) => void;
+  body: () => DraftBody;
+  loadIntoEditor: (body: DraftBody) => void;
   ready: () => boolean;
+  hasFiles: () => boolean;
+  restoreFiles: (files: File[]) => void;
 };
 
-export function createComposerDraftState(store: DraftStore, env: Env, opts: ComposerDraftOptions) {
+export function createComposerDraftState(
+  store: DraftStore,
+  failedDrafts: FailedDrafts,
+  env: Env,
+  opts: ComposerDraftOptions,
+) {
   const { drafts, unsaved } = store;
   const [activeDraftId, setActiveDraftId] = createSignal<string | undefined>(undefined);
   const [syncError, setSyncError] = createSignal(false);
@@ -49,7 +59,7 @@ export function createComposerDraftState(store: DraftStore, env: Env, opts: Comp
   void earlierSave?.then(catchUp, catchUp);
 
   function dispatch(input: SessionInput) {
-    const step = reduceSession(session, input);
+    const step = untrack(() => reduceSession(session, input));
     session = step.state;
     for (const effect of step.effects) run(effect);
   }
@@ -57,7 +67,7 @@ export function createComposerDraftState(store: DraftStore, env: Env, opts: Comp
   function run(effect: SessionEffect) {
     switch (effect.kind) {
       case "loadIntoEditor":
-        return opts.loadIntoEditor(effect.blocks);
+        return opts.loadIntoEditor(effect.body);
       case "setActiveDraftId":
         return setActiveDraftId(effect.id);
       case "flushPendingSave":
@@ -67,8 +77,8 @@ export function createComposerDraftState(store: DraftStore, env: Env, opts: Comp
       case "removeDraft":
         return store.remove(effect.draftKey, effect.id);
       case "scheduleSave": {
-        const { blocks, channelId, clientMsgId, generation, id, threadTs } = effect;
-        return autosave.schedule(channelId, threadTs, blocks, id, clientMsgId, generation);
+        const { body, channelId, clientMsgId, generation, id, threadTs } = effect;
+        return autosave.schedule(channelId, threadTs, body, id, clientMsgId, generation);
       }
       default:
         return assertNever(effect);
@@ -88,14 +98,21 @@ export function createComposerDraftState(store: DraftStore, env: Env, opts: Comp
   function runSave(
     channelId: ChannelId,
     threadTs: Ts | undefined,
-    blocks: Block[],
+    body: DraftBody,
     knownId: string | undefined,
     startCmid: string | undefined,
     generation: number,
   ): Promise<void> {
     const draftKey = draftCacheKey(channelId, threadTs);
+    const untouched = untrack(() =>
+      isUntouchedFailure(
+        drafts[draftKey]?.find((e) => e.id === knownId),
+        body,
+      ),
+    );
+    if (untouched) return Promise.resolve();
     store.touch(draftKey);
-    unsaved.set(draftKey, blocks);
+    unsaved.set(draftKey, body);
     return store.enqueue(draftKey, () =>
       tracked(async () => {
         const startId = knownId ?? drafts[draftKey]?.find((e) => e.clientMsgId === startCmid)?.id;
@@ -103,33 +120,27 @@ export function createComposerDraftState(store: DraftStore, env: Env, opts: Comp
           setSyncError(true);
           return;
         }
-        if (isEmpty(blocks)) {
+        if (isBlank(body)) {
           if (startId) {
-            await store.deleteOnServer(startId);
-            store.remove(draftKey, startId);
+            await store.deleteNow(draftKey, startId);
             dispatch({
               activeId: activeDraftId(),
               draftKey,
               generation,
               kind: "deleted",
               startId,
-              typedEmpty: untrack(() => isEmpty(opts.blocks())),
+              typedEmpty: untrack(() => isBlank(opts.body())),
             });
           }
           return;
         }
         if (generation !== session.generation) return;
         const cmid = startCmid ?? crypto.randomUUID();
-        const knownTs = startId
-          ? drafts[draftKey]?.find((e) => e.id === startId)?.lastUpdatedTs
-          : undefined;
-        const result = await saveDraft(channelId, threadTs, blocks, startId, cmid, knownTs);
-        store.upsert({
-          blocks,
+        const id = await store.save({
+          ...body,
           channelId,
           clientMsgId: cmid,
-          id: result.id,
-          lastUpdatedTs: result.lastUpdatedTs,
+          id: startId,
           threadTs,
         });
         unsaved.delete(draftKey);
@@ -139,7 +150,7 @@ export function createComposerDraftState(store: DraftStore, env: Env, opts: Comp
           currentKey: key(),
           draftKey,
           generation,
-          id: result.id,
+          id,
           kind: "saved",
           knownId,
         });
@@ -155,7 +166,7 @@ export function createComposerDraftState(store: DraftStore, env: Env, opts: Comp
     return runSave(
       channelId,
       opts.threadTs(),
-      opts.blocks(),
+      opts.body(),
       activeDraftId(),
       session.clientMsgId,
       session.generation,
@@ -169,14 +180,14 @@ export function createComposerDraftState(store: DraftStore, env: Env, opts: Comp
   createEffect(
     () => {
       const draftKey = key();
-      const blocks = opts.blocks();
+      const body = opts.body();
       return {
         activeDraftId: activeDraftId(),
-        blocks,
+        body,
         channelId: opts.channelId(),
         draftKey,
         editorReady: opts.ready(),
-        empty: isEmpty(blocks),
+        empty: isBlank(body),
         entries: draftKey ? (drafts[draftKey] ?? []).map((entry) => ({ ...entry })) : [],
         mintedId: crypto.randomUUID(),
         storeReady: store.ready() && caughtUp(),
@@ -185,6 +196,33 @@ export function createComposerDraftState(store: DraftStore, env: Env, opts: Comp
       };
     },
     (facts) => void dispatch({ facts, kind: "sync" }),
+  );
+
+  createEffect(
+    () => (opts.ready() ? activeDraftId() : undefined),
+    (id) => {
+      const files = id ? failedDrafts.takeFiles(session.clientMsgId) : undefined;
+      if (files) untrack(() => opts.restoreFiles(files));
+    },
+  );
+
+  createEffect(opts.hasFiles, (has, had) => {
+    if (has || !had) return;
+    untrack(() => {
+      const draftKey = key();
+      const entry = drafts[draftKey ?? ""]?.find((e) => e.id === activeDraftId());
+      if (draftKey && entry?.failed && isBlank(entry)) {
+        void store.deleteEntry(draftKey, entry.id);
+      }
+    });
+  });
+
+  onCleanup(
+    failedDrafts.attach((draftKey, entry) => {
+      const free = untrack(() => draftKey === key() && isBlank(opts.body()) && !opts.hasFiles());
+      if (free) dispatch({ clientMsgId: entry.clientMsgId, id: entry.id, kind: "switch" });
+      return free;
+    }),
   );
 
   onCleanup(() => {
@@ -196,14 +234,14 @@ export function createComposerDraftState(store: DraftStore, env: Env, opts: Comp
     current(): { clientMsgId: string; id: string } | undefined {
       const id = activeDraftId();
       const { clientMsgId } = session;
-      return id && clientMsgId ? { clientMsgId, id } : undefined;
+      return id && clientMsgId && !isLocalDraft(id) ? { clientMsgId, id } : undefined;
     },
-    discard(id: string) {
-      const draftKey = key();
-      if (!draftKey) return Promise.resolve();
-      return store.enqueue(draftKey, () => tracked(() => store.deleteOnServer(id)));
-    },
-    async clearAfterSend(pendingFiles: { clear: (key: string) => void }, postedDraftId?: string) {
+    failed: () => !!drafts[key() ?? ""]?.some((entry) => entry.failed),
+    async clearAfterSend(
+      pendingFiles: { clear: (key: string) => void },
+      postedDraftId: string | undefined,
+      sharedFiles: boolean,
+    ) {
       const sentClientMsgId = session.clientMsgId;
       const channelId = opts.channelId();
       if (!channelId) return dispatch({ draftKey: undefined, kind: "sent" });
@@ -223,10 +261,7 @@ export function createComposerDraftState(store: DraftStore, env: Env, opts: Comp
           );
           if (activeId) ids.add(activeId);
           if (postedDraftId) ids.delete(postedDraftId);
-          for (const id of ids) {
-            await store.deleteOnServer(id);
-            store.remove(draftKey, id);
-          }
+          for (const id of ids) await store.deleteNow(draftKey, id, sharedFiles);
         }),
       );
     },

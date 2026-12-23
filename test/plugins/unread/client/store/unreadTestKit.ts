@@ -1,6 +1,7 @@
 import type { Channel, DirectMessage, Message } from "@slock/types";
 import { createRoot, createSignal, flush as flushSolid } from "solid-js";
 import { createUnreadStore } from "../../../../../packages/plugins/src/unread/client/store";
+import { createFakeEnv } from "../../../../support/core";
 import { ch, stamp, uid } from "../../../../support/slack";
 
 type Bootstrap = {
@@ -31,7 +32,6 @@ export const message = (ts: string, extra: Partial<Message> = {}): Message => ({
   id: stamp(ts),
   kind: "normal",
   text: ts,
-  time: "",
   ts: stamp(ts),
   userId: uid("U1"),
   ...extra,
@@ -54,13 +54,14 @@ export function unmountAll() {
   for (const dispose of disposers.splice(0)) dispose();
 }
 
-export function harness(initial?: Bootstrap) {
+export function harness(initial?: Bootstrap, markOnView = () => true) {
   const channelReads: [string, string][] = [];
   const threadReads: [string, string, string][] = [];
   const flashes: string[] = [];
   const patches: [string, object][] = [];
   const failure: { error?: Error } = {};
   const [bootstrap, setBootstrap] = createSignal(initial);
+  const [fresh, setFresh] = createSignal(true);
   const loaded = () => {
     const data = bootstrap();
     return (
@@ -72,6 +73,7 @@ export function harness(initial?: Bootstrap) {
     );
   };
   const settle = () => (failure.error ? Promise.reject(failure.error) : Promise.resolve());
+  const env = createFakeEnv();
   const store = createUnreadStore({
     api: {
       markChannelRead: (channelId, ts) => {
@@ -84,16 +86,21 @@ export function harness(initial?: Bootstrap) {
       },
     },
     bootstrap: loaded,
+    bootstrapFresh: fresh,
+    env,
     flash: (_key, text) => flashes.push(text),
+    markOnView,
     patchChannel: (id, patch) => patches.push([id, patch]),
     patchDm: (id, patch) => patches.push([id, patch]),
   });
   return {
     channelReads,
+    env,
     failure,
     flashes,
     patches,
     setBootstrap,
+    setFresh,
     store,
     threadReads,
   };

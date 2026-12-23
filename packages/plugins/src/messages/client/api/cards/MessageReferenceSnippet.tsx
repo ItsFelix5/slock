@@ -21,7 +21,13 @@ export default function MessageReferenceSnippet(
     tz?: string;
   },
 ) {
-  const blocks = () => previewBody(props).blocks;
+  const blocks = () => {
+    const { blocks: shown, text } = previewBody(props);
+    if (!(props.inline && shown)) return shown;
+    return text && shown.every((block) => block.type === "rich_text")
+      ? undefined
+      : shown.slice(0, 1);
+  };
   const body = () => (
     <Show
       fallback={

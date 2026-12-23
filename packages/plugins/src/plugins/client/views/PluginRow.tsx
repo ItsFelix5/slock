@@ -47,7 +47,7 @@ export function PluginRow(props: { plugin: PluginInfo; onOpenSettings: (id: stri
         <Show when={hasSettings()}>
           <IconButton
             icon="settings"
-            label="Settings"
+            aria-label="Settings"
             onClick={() => props.onOpenSettings(props.plugin.id)}
             size="sm"
             tone="dim"
@@ -56,7 +56,7 @@ export function PluginRow(props: { plugin: PluginInfo; onOpenSettings: (id: stri
         <Show when={removable()}>
           <IconButton
             icon="trash"
-            label="Remove"
+            aria-label="Remove"
             onClick={() => void plugins.remove(props.plugin.id)}
             size="sm"
             tone="dim"

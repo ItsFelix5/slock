@@ -1,5 +1,12 @@
 import { defineQuery } from "@slock/plugins/query/client/api";
-import { mapChannel, mapChannelDetails, mapUser, parseFileId, replyError } from "@slock/slack";
+import {
+  mapChannel,
+  mapChannelDetails,
+  mapChannelPosting,
+  mapUser,
+  parseFileId,
+  replyError,
+} from "@slock/slack";
 import { apiGet } from "@slock/slack/client";
 import type {
   CanvasListItem,
@@ -12,7 +19,8 @@ import type {
 function mapCanvasTabs(channel: RawChannel): CanvasListItem[] {
   const seen = new Set<string>();
   const result: CanvasListItem[] = [];
-  const defaultFileId = channel.properties?.canvas?.file_id;
+  const defaultCanvas = channel.properties?.canvas;
+  const defaultFileId = defaultCanvas?.is_empty ? undefined : defaultCanvas?.file_id;
   if (defaultFileId) {
     seen.add(defaultFileId);
     result.push({ fileId: parseFileId(defaultFileId), title: "" });
@@ -41,7 +49,7 @@ async function loadConversationView(
   return {
     canvases: data.channel ? mapCanvasTabs(data.channel) : [],
     channel: data.channel
-      ? mapChannel(data.channel)
+      ? { ...mapChannel(data.channel), posting: mapChannelPosting(data.channel) }
       : {
           archived: false,
           id: channelId,
@@ -61,6 +69,7 @@ async function loadConversationView(
           purpose: "",
           topic: "",
         },
+    lastRead: parseFloat(data.channel?.last_read ?? "") * 1000 || undefined,
     users: (data.users ?? []).filter((user) => user.id).map(mapUser),
   };
 }

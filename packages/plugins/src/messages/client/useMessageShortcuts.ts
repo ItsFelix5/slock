@@ -2,6 +2,7 @@ import { service } from "@slock/core/solid";
 import { copyMessageLink } from "@slock/plugins/message-links/client/api/messageLinks";
 import type { Message, Ts } from "@slock/types";
 import { toggleClamps, useListShortcuts, useShortcut } from "@slock/ui";
+import { hasReplies } from "./api/deletedMessages";
 import { resolveProfileUserId } from "./api/messageAuthor";
 import { type ActiveMessageFocus, threadRootTs } from "./api/messageFocus";
 import { copyMessageText, deleteOrDismissMessage } from "./messageActions";
@@ -40,8 +41,12 @@ export function useMessageShortcuts() {
 
   useShortcut({
     combo: { key: "r" },
-    enabled: () =>
-      liveEnabled() && !!(active()?.callbacks.onOpenThread || active()?.callbacks.onReplyLink),
+    enabled: () => {
+      const focus = active();
+      const msg = focus?.focusedMessage();
+      if (focus?.callbacks.onOpenThread && msg && hasReplies(msg)) return enabled();
+      return liveEnabled() && !!(focus?.callbacks.onOpenThread || focus?.callbacks.onReplyLink);
+    },
     handler: withMessage(({ callbacks }, msg, event) => {
       if (callbacks.onOpenThread)
         callbacks.onOpenThread(threadRootTs(msg), { pinned: event.shiftKey });
@@ -127,7 +132,8 @@ export function useMessageShortcuts() {
     combo: { key: "Delete" },
     enabled: () => {
       const focus = active();
-      return enabled() && (!!focus?.isOwnEditableMessage() || !!focus?.focusedMessage()?.deleted);
+      const msg = focus?.focusedMessage();
+      return enabled() && (!!focus?.isOwnEditableMessage() || !!msg?.deleted || !!msg?.isEphemeral);
     },
     handler: withFocused((focus) => {
       const msg = focus.focusedMessage();
@@ -145,7 +151,9 @@ export function useMessageShortcuts() {
     enabled,
     handler: ({ target }) => {
       const row = target instanceof Element ? target.closest("[data-message-ts]") : null;
-      if (row) toggleClamps(row);
+      const deleted = row?.querySelector<HTMLElement>(".message-deleted-toggle");
+      if (deleted) deleted.click();
+      else if (row) toggleClamps(row);
     },
     id: "messages.showMore",
     label: "Show more or less",

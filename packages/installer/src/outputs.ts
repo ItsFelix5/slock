@@ -52,6 +52,20 @@ export function entryCss(outputs: { path: string }[], entryStems: Set<string>): 
     .filter((url) => url.endsWith(".css") && entryStems.has(stemOf(url)));
 }
 
+export async function mergeStylesheets(files: Map<string, Built>, urls: string[]): Promise<string> {
+  const texts = await Promise.all(
+    urls.flatMap((url) => {
+      const file = files.get(url);
+      files.delete(url);
+      return file ? [file.contents.text()] : [];
+    }),
+  );
+  const text = texts.join("\n");
+  const url = `/assets/app-${Bun.hash(text).toString(36)}.css`;
+  files.set(url, { contentType: "text/css;charset=utf-8", contents: new Blob([text]) });
+  return url;
+}
+
 export function staticImports(source: string): string[] {
   return Array.from(source.matchAll(STATIC_IMPORT), (match) => match[1] ?? "");
 }

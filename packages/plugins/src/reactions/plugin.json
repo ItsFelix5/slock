@@ -1,6 +1,6 @@
 {
   "id": "reactions",
-  "category": "Write",
+  "category": "Core",
   "name": "Reactions",
   "requires": ["messages", "shell", "users"],
   "boot": true

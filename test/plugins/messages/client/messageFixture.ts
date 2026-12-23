@@ -7,7 +7,6 @@ export function message(ts: Ts, overrides: Partial<Message> = {}): Message {
     id: ts,
     kind: "normal",
     text: `text ${ts}`,
-    time: "10:00",
     ts,
     userId: uid("U1"),
     ...overrides,

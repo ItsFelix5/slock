@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(bun test)",
+      "Bash(bun test *)",
+      "Bash(tsc)",
+      "Bash(tsc *)",
+      "Bash(bun tsc)",
+      "Bash(bun tsc *)",
+      "Bash(bun x tsc *)",
+      "Bash(bunx *)",
+      "Bash(node *)"
+    ]
+  }
+}

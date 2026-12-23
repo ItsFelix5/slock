@@ -23,7 +23,7 @@ export default function FloatingEmojiPicker(props: {
       anchor={props.anchor}
       class="reaction-picker-full"
       gap={4}
-      onScroll={props.onClose}
+      onAnchorLost={props.onClose}
       open={props.open}
       panelRef={(element) => {
         panelRef = element;

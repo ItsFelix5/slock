@@ -1,1 +1,1 @@
-{ "id": "gifs", "category": "Write", "name": "GIFs", "requires": ["query"], "boot": true }
+{ "id": "gifs", "category": "Write", "name": "GIFs", "requires": ["query"] }

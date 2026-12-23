@@ -11,13 +11,14 @@ const usersStore = service("users");
 
 const URL_VALUE_RE = /^https?:\/\/\S+$/i;
 
+const note = (text: string) => <div class="text-muted text-sm">{text}</div>;
+
 function FileFieldValue(props: { id: string }) {
   const detail = useFileDetail(() => (isFileId(props.id) ? props.id : undefined));
-  const fallback = () => <span class="user-profile-field-value">{props.id}</span>;
   return (
-    <Errored fallback={fallback}>
-      <Loading fallback={fallback()}>
-        <Show fallback={fallback()} when={detail()?.file}>
+    <Errored fallback={() => note("File unavailable")}>
+      <Loading fallback={note("Loading file…")}>
+        <Show fallback={note("File unavailable")} when={detail()?.file}>
           {(file) => <MessageFiles files={[file()]} />}
         </Show>
       </Loading>
@@ -31,7 +32,9 @@ function UserFieldValue(props: { ids: string }) {
       <For each={props.ids.split(",")}>
         {(id) => (
           <Show
-            fallback={<span class="user-profile-field-value">{id}</span>}
+            fallback={note(
+              isUserId(id) && !usersStore.isUserUnavailable(id) ? "Loading…" : "Unknown person",
+            )}
             when={isUserId(id) ? usersStore.userById(id) : undefined}
           >
             {(user) => (

@@ -21,3 +21,15 @@
 .message-link-hovercard-status {
   padding: 2px 0;
 }
+
+.message-link-hovercard-body {
+  --preview-height: min(16lh, 30vh);
+
+  max-height: var(--preview-height);
+  overflow: hidden;
+  mask-image: linear-gradient(
+    to bottom,
+    black calc(var(--preview-height) - 1lh),
+    transparent var(--preview-height)
+  );
+}

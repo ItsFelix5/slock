@@ -15,12 +15,7 @@ export function useChannelDrop(dmKind: ReturnType<typeof useDmSections>["dmKind"
     if (!(id && to)) return;
     const dm = dms.dmById(id);
     if (to.kind === "home" && category.dm !== (dm && dmKind(dm))) return;
-    if (
-      channels.isSectionStructurePending() ||
-      channels.isChannelPlacementPending(id) ||
-      channels.isChannelPlacedAt(id, to)
-    )
-      return;
+    if (channels.isChannelPlacementPending(id) || channels.isChannelPlacedAt(id, to)) return;
     return { id, to };
   };
 

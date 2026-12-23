@@ -2,14 +2,15 @@ import { service } from "@slock/core/solid";
 import { splitReplyLink } from "@slock/plugins/message-links/client/api/replyLink";
 import { fetchPermalinkMessage } from "@slock/plugins/slack/client/api";
 import { isWaiting } from "@slock/resource";
-import type { Attachment, ChannelId, TeamId, Ts } from "@slock/types";
-import { Avatar, DEFAULT_AVATAR_COLOR, HoverCard, type useHoverIntent } from "@slock/ui";
+import type { Attachment, ChannelId, Message, TeamId, Ts } from "@slock/types";
+import { Avatar, HoverCard, type useHoverIntent } from "@slock/ui";
 import type { JSX } from "@solidjs/web";
-import { createSignal, Show } from "solid-js";
+import { createMemo, createSignal, Show } from "solid-js";
 import MessageReferenceSnippet from "../../api/cards/MessageReferenceSnippet";
+import { isReadable } from "../../api/deletedMessages";
 import {
   type MessageAuthorAvatarView,
-  resolveAttachmentAuthorName,
+  resolveAttachmentAuthor,
   resolveMessageAuthorAvatar,
 } from "../../api/messageAuthor";
 import { attachmentContent, type PreviewContent } from "../../api/preview/previewContent";
@@ -27,18 +28,12 @@ export interface HoverPreview extends PreviewContent {
 export function attachmentToHoverPreview(attachment: Attachment): HoverPreview {
   return {
     ...attachmentContent(attachment),
-    author: {
-      avatarColor: DEFAULT_AVATAR_COLOR,
-      avatarUrl: attachment.authorIcon,
-      id: "",
-      name: resolveAttachmentAuthorName(attachment, usersStore.userById) ?? "Forwarded message",
-    },
+    author: resolveAttachmentAuthor(attachment, usersStore.userById),
   };
 }
 
-export function messageToHoverPreview(
-  msg: Parameters<typeof resolveMessageAuthorAvatar>[0] & PreviewContent,
-): HoverPreview {
+export function messageToHoverPreview(msg: Message): HoverPreview | undefined {
+  if (!isReadable(msg)) return;
   const { blocks, text } = splitReplyLink(msg);
   const forward =
     blocks || text.trim() ? undefined : msg.attachments?.find((a) => a.isMessageUnfurl);
@@ -60,12 +55,10 @@ interface PreviewRef {
   threadTs: Ts;
 }
 
-const messageLinkPreview = defineQuery<PreviewRef, HoverPreview | null>({
-  load: async ({ channelId, messageTs, threadTs }) => {
-    const msg = await fetchPermalinkMessage(channelId, messageTs, threadTs);
-    return msg ? messageToHoverPreview(msg) : null;
-  },
-  name: "messageLinkPreview",
+const linkedMessage = defineQuery<PreviewRef, Message | null>({
+  load: async ({ channelId, messageTs, threadTs }) =>
+    (await fetchPermalinkMessage(channelId, messageTs, threadTs)) ?? null,
+  name: "linkedMessage",
 });
 
 export default function MessageLinkHoverCard(props: {
@@ -80,12 +73,15 @@ export default function MessageLinkHoverCard(props: {
 }) {
   const [open, setOpen] = createSignal(false);
 
-  const fetched = messageLinkPreview.state(() => {
+  const fetched = linkedMessage.state(() => {
     if (!open() || props.knownPreview) return;
     const { channelId, messageTs, threadTs } = props;
     return { channelId, messageTs, threadTs };
   });
-  const preview = () => props.knownPreview ?? fetched().data ?? undefined;
+  const preview = createMemo(() => {
+    const message = fetched().data;
+    return props.knownPreview ?? (message ? messageToHoverPreview(message) : undefined);
+  });
 
   return (
     <HoverCard
@@ -117,7 +113,7 @@ export default function MessageLinkHoverCard(props: {
                   channelId={props.channelId}
                   files={p().files}
                   text={p().text}
-                  textClass="truncate-lines"
+                  textClass="message-link-hovercard-body"
                   threadTs={props.threadTs}
                   thumbnails
                   ts={props.messageTs}
@@ -129,7 +125,7 @@ export default function MessageLinkHoverCard(props: {
       )}
       onOpenChange={setOpen}
       panelClass="message-link-hovercard"
-      width={320}
+      width={420}
     >
       {props.children}
     </HoverCard>

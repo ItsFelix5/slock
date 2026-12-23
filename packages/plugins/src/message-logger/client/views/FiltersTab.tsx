@@ -5,6 +5,14 @@ export default function FiltersTab(props: { filters: LogFilters }) {
   return (
     <>
       <div class="settings-row flex-between">
+        <div class="settings-row-label">Keep deleted messages</div>
+        <Switch checked={props.filters.keepDeleted()} onChange={props.filters.setKeepDeleted} />
+      </div>
+      <div class="settings-row flex-between">
+        <div class="settings-row-label">Keep edit history</div>
+        <Switch checked={props.filters.keepEdits()} onChange={props.filters.setKeepEdits} />
+      </div>
+      <div class="settings-row flex-between">
         <div class="settings-row-label">Ignore my messages</div>
         <Switch checked={props.filters.ignoreSelf()} onChange={props.filters.setIgnoreSelf} />
       </div>

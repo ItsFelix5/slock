@@ -18,6 +18,7 @@ export type SidebarNavItem = {
 
 declare module "@slock/core/types" {
   interface Points {
+    "sidebar.footer": Component;
     "sidebar.nav": SidebarNavItem;
     "sidebar.toolbar": Component;
   }

@@ -1,22 +1,11 @@
 import { replyError } from "@slock/slack";
-import {
-  apiDelete,
-  apiGet,
-  apiPost,
-  getWorkspaceDomain,
-  mapVisibleMessage,
-} from "@slock/slack/client";
-import type { ChannelId, Message, RawMessage, Ts } from "@slock/types";
+import { apiDelete, apiPost, getWorkspaceDomain } from "@slock/slack/client";
+import type { ChannelId, Message, Ts } from "@slock/types";
 
+import { fetchHistoryPage } from "./messageHistory";
 import { fetchRepliesFrom } from "./threadReplies";
 
 export { fetchHistoryAround } from "./messageHistory";
-
-type HistoryReply = {
-  has_more?: boolean;
-  messages?: RawMessage[];
-  response_metadata?: { next_cursor?: string };
-};
 
 export async function fetchPermalinkMessage(
   channelId: ChannelId,
@@ -33,10 +22,8 @@ export async function fetchPermalinkMessage(
     limit: "1",
     oldest: messageTs,
   });
-  const data = await apiGet<HistoryReply>(`/api/channels/${channelId}/messages?${query}`);
-  if (!data.ok) throw replyError(data, "conversations.history failed");
-  const raw = data.messages?.find((m) => m.ts === messageTs);
-  return raw && mapVisibleMessage(raw);
+  const page = await fetchHistoryPage(channelId, query);
+  return page.messages.find((m) => m.ts === messageTs);
 }
 
 export type PostedDraft = { clientMsgId: string; id: string };

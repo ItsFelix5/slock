@@ -24,7 +24,17 @@ const setup: Setup = (ctx) => {
     );
   }
 
-  ctx.add("messages.bar", liveOnly(ReactButton), { order: 10 });
+  ctx.add(
+    "messages.action",
+    {
+      bar: liveOnly(ReactButton),
+      icon: "emoji",
+      id: "reactions.react",
+      label: "React",
+      show: ["bar"],
+    },
+    { order: 10 },
+  );
   ctx.add("messages.body", liveOnly(ReactionsBody), { order: 20 });
 };
 

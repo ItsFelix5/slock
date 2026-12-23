@@ -1,14 +1,17 @@
-import { formatTimeFromMs } from "@slock/core";
 import { service } from "@slock/core/solid";
 import type { PostedDraft } from "@slock/plugins/slack/client/api";
-import { uploadFiles } from "@slock/plugins/slack/client/api/content";
 import { broadcastRangeOf } from "@slock/slack";
-import type { Block, ChannelId, FileId, Message, PendingFile, Ts, User } from "@slock/types";
+import type { Block, ChannelId, Message, PendingFile, SlackFile, Ts, User } from "@slock/types";
 import { reconcile } from "solid-js";
 import { dedupeMessages } from "../api/messageMerge";
 import type { MessageLocation } from "../lib/messageLocations";
 import { tsFromMs } from "../lib/tsTime";
-import { postBroadcastMessage, postMessage } from "../requests/send";
+import {
+  postBroadcastMessage,
+  postMessage,
+  shareFiles,
+  uploadBroadcastFiles,
+} from "../requests/send";
 
 const env = service("env");
 
@@ -19,7 +22,6 @@ function optimisticMessage(me: User | undefined, now: number, fields: Partial<Me
     kind: "normal",
     pending: true,
     text: "",
-    time: formatTimeFromMs(now),
     ts: tsFromMs(now),
     userId: me?.id,
     ...fields,
@@ -54,9 +56,8 @@ export function createMessageSending(deps: {
     unfurl: string[],
     threadTs?: Ts,
     blocks?: Block[],
-    fileIds?: FileId[],
     draft?: PostedDraft,
-  ) {
+  ): Promise<Ts | undefined> {
     const trimmed = text.trim();
     if (!(trimmed || blocks)) return;
     const optimistic = optimisticMessage(deps.currentUser(), nextOptimisticMs(), {
@@ -66,9 +67,12 @@ export function createMessageSending(deps: {
     });
     const location = appendOptimistic(channelId, threadTs, optimistic);
     try {
-      const res = broadcastRangeOf({ blocks, text: trimmed })
-        ? await postBroadcastMessage(channelId, trimmed, unfurl, threadTs, blocks)
-        : await postMessage(channelId, trimmed, unfurl, threadTs, blocks, fileIds, draft);
+      if (broadcastRangeOf({ blocks, text: trimmed })) {
+        await postBroadcastMessage(channelId, trimmed, unfurl, threadTs, blocks);
+        deps.removeMessage(location, optimistic.ts);
+        return;
+      }
+      const res = await postMessage(channelId, trimmed, unfurl, threadTs, blocks, draft);
       const confirmedTs = res.ts;
       deps.editList(location, (list) => {
         const confirmed = dedupeMessages(
@@ -76,6 +80,7 @@ export function createMessageSending(deps: {
         );
         reconcile(confirmed, "id")(list);
       });
+      return confirmedTs;
     } catch (err) {
       console.error("Failed to send message", err);
       deps.removeMessage(location, optimistic.ts);
@@ -83,8 +88,17 @@ export function createMessageSending(deps: {
     }
   }
 
-  async function sendFiles(channelId: ChannelId, files: File[], threadTs?: Ts, comment?: string) {
-    if (files.length === 0) return;
+  async function sendFiles(
+    channelId: ChannelId,
+    files: File[],
+    saved: SlackFile[],
+    upload: (file: File, onProgress: (fraction: number) => void) => Promise<SlackFile>,
+    threadTs?: Ts,
+    comment?: string,
+    blocks?: Block[],
+    unfurl: string[] = [],
+    draft?: PostedDraft,
+  ) {
     const pendingFiles: PendingFile[] = files.map((file, i) => ({
       id: `pending-file-${env.now()}-${i}`,
       isImage: file.type.startsWith("image/"),
@@ -104,19 +118,29 @@ export function createMessageSending(deps: {
     };
     try {
       let currentFiles = pendingFiles;
-      await uploadFiles(
-        channelId,
-        files.map((file) => ({ file })),
-        threadTs,
-        comment,
-        (fileIndex, fraction) => {
-          currentFiles = currentFiles.map((pf, i) =>
-            i === fileIndex ? { ...pf, progress: fraction } : pf,
-          );
-          deps.patchMessage(channelId, optimistic.ts, { pendingFiles: currentFiles });
-        },
-      );
-      deps.patchMessage(channelId, optimistic.ts, { pending: false });
+      const onProgress = (fileIndex: number, fraction: number) => {
+        currentFiles = currentFiles.map((pf, i) =>
+          i === fileIndex ? { ...pf, progress: fraction } : pf,
+        );
+        deps.patchMessage(channelId, optimistic.ts, { pendingFiles: currentFiles });
+      };
+      const trimmed = comment?.trim() ?? "";
+      if (broadcastRangeOf({ blocks, text: trimmed })) {
+        const uploadId = await uploadBroadcastFiles(channelId, files, onProgress);
+        await postBroadcastMessage(channelId, trimmed, unfurl, threadTs, blocks, uploadId);
+        deps.removeMessage(location, optimistic.ts);
+      } else {
+        const uploaded: SlackFile[] = [];
+        for (const [i, file] of files.entries()) {
+          uploaded.push(await upload(file, (fraction) => onProgress(i, fraction)));
+        }
+        await shareFiles(
+          channelId,
+          [...saved, ...uploaded].map((file) => file.id),
+          { blocks, draft, threadTs, unfurl },
+        );
+        deps.patchMessage(channelId, optimistic.ts, { pending: false });
+      }
       revokePreviews();
     } catch (err) {
       console.error("Failed to upload files", err);

@@ -1,8 +1,8 @@
+import { addBounded, setBounded } from "@slock/core";
 import { isDmId } from "@slock/plugins/dms/client/api";
 import { ifPresent, isHiddenSubtype, parseChannelId, parseTs } from "@slock/slack";
 import { mapMessage } from "@slock/slack/client";
 import type {
-  Channel,
   ChannelId,
   DirectMessage,
   GatewayMessageEvent,
@@ -25,18 +25,22 @@ type IncomingMessageDeps = {
   isChannelMember: (id: ChannelId) => boolean;
   acceptsLiveReplies: (ts: Ts) => boolean;
   tracksLatest: (channelId: ChannelId) => boolean;
-  markDeleted: (channelId: ChannelId, ts: Ts) => void;
+  markDeleted: (channelId: ChannelId, ts: Ts, previous?: Message) => void;
   mergeIncomingMessage: (existing: Message[], msg: Message) => Message[];
-  patchChannel: (id: ChannelId, patch: Partial<Channel>) => void;
+  patchChannel: (id: ChannelId, patch: { lastActivity: number }) => void;
+  patchDm: (id: ChannelId, patch: { mentions: number }) => void;
   patchMessage: (channelId: ChannelId, ts: Ts, patch: Partial<Message>) => void;
+  removeBroadcastCopy: (channelId: ChannelId, ts: Ts) => void;
   setClosedDmIds: (id: ChannelId, closed: boolean) => void;
   updateChannelMessages: (channelId: ChannelId, update: (existing: Message[]) => Message[]) => void;
   updateThreadMessages: (threadTs: Ts, update: (existing: Message[]) => Message[]) => void;
   setThreadReadTs: (threadTs: Ts, ts: Ts) => void;
   setUnreadChannelIds: (id: ChannelId, unread: boolean) => void;
   threadMessages: Record<Ts, Message[]>;
-  isViewed: (channelId: ChannelId) => boolean;
+  readsOnView: (channelId: ChannelId) => boolean;
 };
+
+const MAX_REMEMBERED_REPLIES = 5000;
 
 export function createIncomingMessageHandler(deps: IncomingMessageDeps) {
   const mergeIntoChannel = (channel: ChannelId, msg: Message) =>
@@ -50,11 +54,7 @@ export function createIncomingMessageHandler(deps: IncomingMessageDeps) {
   function hasSeenReply(channel: ChannelId, ts: Ts) {
     const key = `${channel}:${ts}`;
     if (seenReplyKeys.has(key)) return true;
-    seenReplyKeys.add(key);
-    if (seenReplyKeys.size > 5000) {
-      const oldest = seenReplyKeys.values().next().value;
-      if (oldest) seenReplyKeys.delete(oldest);
-    }
+    addBounded(seenReplyKeys, key, MAX_REMEMBERED_REPLIES);
     return false;
   }
 
@@ -72,18 +72,20 @@ export function createIncomingMessageHandler(deps: IncomingMessageDeps) {
         deps.markDeleted(channel, updatedTs);
         return;
       }
-      const isBroadcast = updated.subtype === "thread_broadcast";
       const mapped = mapMessage(updated);
       deps.patchMessage(channel, updatedTs, {
         blocks: updated.blocks,
         edited: !!updated.edited,
         editedTs: mapped.editedTs,
-        isBroadcast,
+        isBroadcast: mapped.isBroadcast,
         text: mapped.text,
         attachments: mapped.attachments,
         files: mapped.files,
       });
-      if (isBroadcast && deps.tracksLatest(channel)) {
+      const repliesTo = ifPresent(parseTs, updated.thread_ts);
+      if (!mapped.isBroadcast && repliesTo && repliesTo !== updatedTs)
+        deps.removeBroadcastCopy(channel, updatedTs);
+      if (mapped.isBroadcast && deps.tracksLatest(channel)) {
         const msg = deps
           .findAllMessageLocations(channel, updatedTs)[0]
           ?.list.find((m) => m.ts === updatedTs);
@@ -95,12 +97,11 @@ export function createIncomingMessageHandler(deps: IncomingMessageDeps) {
       const updated = payload.message;
       const updatedTs = ifPresent(parseTs, updated?.ts);
       if (!(updated && updatedTs)) return;
-      const { lastReplyLabel, latestReply, replyCount, replyUsers, replyUsersCount } =
-        mapMessage(updated);
+      const { latestReply, replyCount, replyUsers, replyUsersCount } = mapMessage(updated);
       const latestReplyTs = ifPresent(parseTs, updated.latest_reply);
-      if (latestReplyTs) latestReplyByThread.set(updatedTs, latestReplyTs);
+      if (latestReplyTs)
+        setBounded(latestReplyByThread, updatedTs, latestReplyTs, MAX_REMEMBERED_REPLIES);
       deps.patchMessage(channel, updatedTs, {
-        lastReplyLabel,
         latestReply,
         replyCount,
         replyUsers,
@@ -114,7 +115,8 @@ export function createIncomingMessageHandler(deps: IncomingMessageDeps) {
     }
     if (subtype === "message_deleted") {
       const deletedTs = ifPresent(parseTs, payload.deleted_ts);
-      if (deletedTs) deps.markDeleted(channel, deletedTs);
+      const previous = payload.previous_message;
+      if (deletedTs) deps.markDeleted(channel, deletedTs, previous && mapMessage(previous));
       return;
     }
     if (!ts) return;
@@ -146,7 +148,7 @@ export function createIncomingMessageHandler(deps: IncomingMessageDeps) {
       if (parentMsg && !alreadyMerged && !countAlreadyConfirmed) {
         deps.patchMessage(channel, threadTs, { replyCount: (parentMsg.replyCount ?? 0) + 1 });
       }
-      if (subtype === "thread_broadcast" && deps.tracksLatest(channel)) {
+      if (msg.isBroadcast && deps.tracksLatest(channel)) {
         mergeIntoChannel(channel, msg);
       }
     } else if (deps.tracksLatest(channel)) {
@@ -158,12 +160,15 @@ export function createIncomingMessageHandler(deps: IncomingMessageDeps) {
       msg.userId !== me.id &&
       msg.kind !== "system" &&
       !isThreadReply &&
-      !deps.isViewed(channel)
+      !deps.readsOnView(channel)
     ) {
       deps.setUnreadChannelIds(channel, true);
+      if (isDmId(channel, (id) => !!deps.dmById(id)))
+        deps.patchDm(channel, { mentions: (deps.dmById(channel)?.mentions ?? 0) + 1 });
     }
     if (deps.dmById(channel)) {
       if (deps.closedDmIds[channel]) deps.setClosedDmIds(channel, false);
+      markActivity(channel);
     } else if (isDmId(channel, () => false) && me && msg.userId && msg.userId !== me.id) {
       deps.ensureDm(channel, msg.userId);
     } else if (deps.isChannelMember(channel)) {

@@ -1,6 +1,6 @@
 {
   "id": "channel-canvas",
-  "category": "Search and files",
+  "category": "Core",
   "name": "Channel canvases",
   "requires": ["channels", "canvas"],
   "boot": true

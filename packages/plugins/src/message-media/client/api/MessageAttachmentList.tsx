@@ -1,6 +1,7 @@
 import type { Attachment, ChannelId, Message } from "@slock/types";
-import { For, Show } from "solid-js";
+import { For } from "solid-js";
 import AttachmentCard from "../views/AttachmentCard";
+import MessageUnfurl from "../views/MessageUnfurl";
 
 export default function MessageAttachmentList(props: {
   attachments?: Attachment[];
@@ -8,9 +9,11 @@ export default function MessageAttachmentList(props: {
   msg: Message;
 }) {
   return (
-    <Show when={props.attachments?.length}>
-      <For each={props.attachments}>
-        {(a) => (
+    <For each={props.attachments}>
+      {(a) =>
+        a.isMessageUnfurl ? (
+          <MessageUnfurl attachment={a} />
+        ) : (
           <AttachmentCard
             attachment={a}
             context={{
@@ -22,12 +25,9 @@ export default function MessageAttachmentList(props: {
               messageTs: props.msg.ts,
               threadTs: props.msg.threadTs,
             }}
-            showPermalink={
-              !!a.fromUrl && !props.msg.text.includes(a.fromUrl) && !a.pretext?.includes(a.fromUrl)
-            }
           />
-        )}
-      </For>
-    </Show>
+        )
+      }
+    </For>
   );
 }

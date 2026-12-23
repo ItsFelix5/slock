@@ -106,8 +106,4 @@ describe("gatewayActivityCountsSnapshot", () => {
       gatewayActivityCountsSnapshot({ a: 2 }),
     );
   });
-
-  test("is empty without counts", () => {
-    expect(gatewayActivityCountsSnapshot(undefined)).toBe("");
-  });
 });

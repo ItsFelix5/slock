@@ -2,16 +2,31 @@ import type { Services } from "@slock/core/types";
 import { defineMutation, defineQuery } from "@slock/plugins/query/client/api";
 import type { fetchMessagesByIds } from "@slock/plugins/slack/client/api";
 import { isWaiting } from "@slock/resource";
-import type { ChannelId, Message, SavedItem, Ts } from "@slock/types";
+import type { ChannelId, Message, SavedItem, SavedMessage, Ts } from "@slock/types";
 import { createProjection, createSignal } from "solid-js";
-import type { fetchSaved, saveWithReminder, toggleSaved, updateSaved } from "./requests";
-import { laterKey, matchesSaved } from "./savedItems";
+import type {
+  completeReminder as completeSavedReminder,
+  fetchSaved,
+  saveWithReminder,
+  toggleSaved,
+  updateReminder,
+  updateSaved,
+} from "./requests";
+import {
+  isSavedMessage,
+  laterKey,
+  matchesSaved,
+  matchesTarget,
+  type SavedTarget,
+} from "./savedItems";
 
 export type LaterApi = {
+  completeReminder: typeof completeSavedReminder;
   fetchMessagesByIds: typeof fetchMessagesByIds;
   fetchSaved: typeof fetchSaved;
   saveWithReminder: typeof saveWithReminder;
   toggleSaved: typeof toggleSaved;
+  updateReminder: typeof updateReminder;
   updateSaved: typeof updateSaved;
 };
 
@@ -22,11 +37,13 @@ type Change = {
   send: () => Promise<unknown>;
 };
 
+type Write = Change & { feedbackKey: string; key: string };
+
 const ALL = "saved";
 const NONE: SavedItem[] = [];
 
-function withReminder({ channelId, ts }: Target, dateDue: number | undefined) {
-  const matches = matchesSaved(channelId, ts);
+function withReminder(target: SavedTarget, dateDue: number | undefined) {
+  const matches = matchesTarget(target);
   return (list: SavedItem[]) => list.map((item) => (matches(item) ? { ...item, dateDue } : item));
 }
 
@@ -47,12 +64,12 @@ export function createLaterSlice(api: LaterApi, flash: Services["feedback"]["fla
     },
     name: "laterMessage",
   });
-  const savedChange = defineMutation<Change & Target>({
-    key: ({ channelId, ts }) => laterKey(channelId, ts),
+  const savedChange = defineMutation<Write>({
+    key: ({ key }) => key,
     mode: "single",
-    onError: (error, { ts }) => {
+    onError: (error, { feedbackKey }) => {
       console.error("Failed to update Later", error);
-      flash(ts, "Failed to update Later.", "error");
+      flash(feedbackKey, "Failed to update Later.", "error");
     },
     onSuccess: () => savedList.invalidate(ALL),
     optimistic: ({ apply }, transaction) => transaction.apply(savedList, ALL, apply),
@@ -69,7 +86,12 @@ export function createLaterSlice(api: LaterApi, flash: Services["feedback"]["fla
   const laterLoadFailed = () => !state().data && state().status === "error";
 
   const savedKeys = createProjection<Record<string, true>>(
-    () => Object.fromEntries(laterItems().map((item) => [laterKey(item.channelId, item.ts), true])),
+    () =>
+      Object.fromEntries(
+        laterItems()
+          .filter(isSavedMessage)
+          .map((item) => [laterKey(item.channelId, item.ts), true]),
+      ),
     {},
   );
 
@@ -96,8 +118,20 @@ export function createLaterSlice(api: LaterApi, flash: Services["feedback"]["fla
     const list = savedList.read(ALL);
     if (!list) return false;
     const currentlySaved = list.some(matchesSaved(target.channelId, target.ts));
-    return savedChange.run({ ...target, ...plan(currentlySaved) });
+    return savedChange.run({
+      feedbackKey: target.ts,
+      key: laterKey(target.channelId, target.ts),
+      ...plan(currentlySaved),
+    });
   }
+
+  const completeReminder = (id: string) =>
+    savedChange.run({
+      apply: (list) => list.filter((item) => isSavedMessage(item) || item.id !== id),
+      feedbackKey: id,
+      key: id,
+      send: () => api.completeReminder(id),
+    });
 
   const toggleSaveForLater = (channelId: ChannelId, ts: Ts) =>
     change({ channelId, ts }, (currentlySaved) => ({
@@ -107,16 +141,25 @@ export function createLaterSlice(api: LaterApi, flash: Services["feedback"]["fla
       send: () => api.toggleSaved(channelId, ts, currentlySaved),
     }));
 
-  const setReminder = (channelId: ChannelId, ts: Ts, dateDue: number) =>
-    change({ channelId, ts }, (currentlySaved) => ({
+  const setReminder = (target: SavedTarget, dateDue: number) => {
+    if ("id" in target)
+      return savedChange.run({
+        apply: withReminder(target, dateDue),
+        feedbackKey: target.id,
+        key: target.id,
+        send: () => api.updateReminder(target.id, dateDue),
+      });
+    const { channelId, ts } = target;
+    return change(target, (currentlySaved) => ({
       apply: currentlySaved
-        ? withReminder({ channelId, ts }, dateDue)
-        : withSaved({ channelId, ts }, { channelId, dateDue, ts }),
+        ? withReminder(target, dateDue)
+        : withSaved(target, { channelId, dateDue, ts }),
       send: () =>
         currentlySaved
           ? api.updateSaved(channelId, ts, { dateDue })
           : api.saveWithReminder(channelId, ts, dateDue),
     }));
+  };
 
   const clearReminder = (channelId: ChannelId, ts: Ts) =>
     change({ channelId, ts }, () => ({
@@ -124,10 +167,9 @@ export function createLaterSlice(api: LaterApi, flash: Services["feedback"]["fla
       send: () => api.updateSaved(channelId, ts, { dateDue: 0 }),
     }));
 
-  const reminderDue = (channelId: ChannelId, ts: Ts) =>
-    laterItems().find(matchesSaved(channelId, ts))?.dateDue;
+  const reminderDue = (target: SavedTarget) => laterItems().find(matchesTarget(target))?.dateDue;
 
-  function createLaterMessage(item: () => SavedItem) {
+  function createLaterMessage(item: () => SavedMessage) {
     const target = () => ({ channelId: item().channelId, ts: item().ts });
     return {
       retry: () => void savedMessage.refresh(target()).catch(() => {}),
@@ -137,9 +179,11 @@ export function createLaterSlice(api: LaterApi, flash: Services["feedback"]["fla
 
   return {
     clearReminder,
+    completeReminder,
     createLaterMessage,
     ensureLaterLoaded,
     isSavedForLater,
+    isReminderPending: (id: string) => savedChange.pending(id),
     isSaveForLaterPending,
     laterItems,
     laterLoadFailed,
