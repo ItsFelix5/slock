@@ -1,4 +1,5 @@
-export const BINARY = "slock";
+// Bun names Windows programs .exe on its own, and the swap has to look for that name.
+export const BINARY = process.platform === "win32" ? "slock.exe" : "slock";
 
 const FLAGS = [
   "--compile",

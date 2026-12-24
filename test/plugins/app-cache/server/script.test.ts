@@ -28,7 +28,7 @@ test("the served script runs on its own and caches the built assets", async () =
 test("without a build the script retires the worker", async () => {
   const host = createHost();
   setHost(host);
-  const instance = createInstance({ dataDir: clientDir, dev: true, units: [] });
+  const instance = createInstance({ dataDir: clientDir, dev: true, port: 0, units: [] });
   await host.register(
     { id: "instance", setup: (ctx) => ctx.provide("instance", instance) },
     { id: "app-cache", setup },

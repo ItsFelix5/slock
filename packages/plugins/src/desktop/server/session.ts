@@ -10,13 +10,49 @@ export type Secrets = {
   set(value: string): Promise<unknown>;
 };
 
-const ENTRY = { name: "session", service: "app.slock.Desktop" };
-
-export const keyring: Secrets = {
-  delete: () => Bun.secrets.delete(ENTRY),
-  get: () => Bun.secrets.get(ENTRY),
-  set: (value) => Bun.secrets.set({ ...ENTRY, value }),
+export type Vault = {
+  delete(name: string): Promise<boolean>;
+  get(name: string): Promise<string | null>;
+  set(name: string, value: string): Promise<unknown>;
 };
+
+export const systemVault = (service: string): Vault => ({
+  delete: (name) => Bun.secrets.delete({ name, service }),
+  get: (name) => Bun.secrets.get({ name, service }),
+  set: (name, value) => Bun.secrets.set({ name, service, value }),
+});
+
+// Windows keeps at most 2560 bytes per entry and the rules alone can be longer, so the value is
+// spread over numbered entries. Base64 keeps every character one byte, or two as UTF-16.
+const PIECE = 1200;
+
+export function splitSecrets(vault: Vault): Secrets {
+  const name = (index: number) => `session.${index}`;
+  const clearFrom = async (index: number) => {
+    while (await vault.delete(name(index))) index++;
+  };
+  return {
+    delete: () => clearFrom(0),
+    async get() {
+      let joined = "";
+      for (let index = 0; ; index++) {
+        const piece = await vault.get(name(index));
+        if (piece === null) break;
+        joined += piece;
+      }
+      return joined ? Buffer.from(joined, "base64").toString("utf8") : null;
+    },
+    async set(value) {
+      const encoded = Buffer.from(value, "utf8").toString("base64");
+      let index = 0;
+      for (let at = 0; at < encoded.length; at += PIECE)
+        await vault.set(name(index++), encoded.slice(at, at + PIECE));
+      await clearFrom(index);
+    },
+  };
+}
+
+export const keyring = splitSecrets(systemVault("app.slock.Desktop"));
 
 function parseSession(raw: string): Session | undefined {
   let value: unknown;

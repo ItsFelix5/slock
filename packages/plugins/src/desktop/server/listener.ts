@@ -2,8 +2,8 @@ import { type Env, isRecord } from "@slock/core";
 import { allows, createEvaluator } from "@slock/plugins/notification-groups/contract";
 import { createSenderLog, readNotification } from "@slock/plugins/notifications/contract";
 import type { Credentials } from "@slock/plugins/slack/server/api/auth";
-import type { DesktopNotificationEvent } from "@slock/types";
-import type { Notice } from "./notify";
+import type { ChannelId, DesktopNotificationEvent, Ts } from "@slock/types";
+import type { Notice } from "./platform/platform";
 import type { Session } from "./session";
 
 type Socket = { send(data: string): void };
@@ -27,11 +27,17 @@ function notificationEvent(event: Record<string, unknown>): DesktopNotificationE
   };
 }
 
-function messageUrl(origin: string, domain: string, path: string) {
-  return `${origin}/?url=${encodeURIComponent(`web+slock://${domain}/archives/${path}`)}`;
+// The address that opens a new window, on the linked message if there is one.
+export function launchUrl(origin: string, link: string | undefined) {
+  return link ? `${origin}/?url=${encodeURIComponent(link)}` : origin;
 }
 
-function createReader(session: Session, env: Env, origin: string) {
+function messageLink(channelId: ChannelId, ts: Ts, threadTs: Ts | undefined) {
+  const thread = threadTs ? `&thread_ts=${threadTs}` : "";
+  return `slack://channel?id=${channelId}&message=${ts}${thread}`;
+}
+
+function createReader(session: Session, env: Env) {
   const senders = createSenderLog();
   const { showText } = session.snapshot;
   let { rules } = session.snapshot;
@@ -52,12 +58,10 @@ function createReader(session: Session, env: Env, origin: string) {
     });
     if (!(found && allows(evaluate(found.sample, env.now()), "alert"))) return;
     const { channelId, threadTs, ts } = found;
-    const thread = threadTs ? `?thread_ts=${threadTs}` : "";
-    const path = ts ? `${channelId}/p${ts.replace(".", "")}${thread}` : channelId;
     return {
       body: showText ? found.body : "",
       title: found.title,
-      url: messageUrl(origin, session.creds.domain, path),
+      url: ts ? messageLink(channelId, ts, threadTs) : undefined,
     };
   };
 }
@@ -75,10 +79,10 @@ export function createListener(deps: {
     socket = undefined;
   }
 
-  function start(session: Session, origin: string) {
+  function start(session: Session) {
     stop();
     if (!session.snapshot.enabled) return;
-    const read = createReader(session, deps.env, origin);
+    const read = createReader(session, deps.env);
     socket = {
       send: (data) => {
         const event: unknown = JSON.parse(data);

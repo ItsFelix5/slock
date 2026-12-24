@@ -1,0 +1,59 @@
+import { existsSync } from "node:fs";
+import { basename, dirname } from "node:path";
+import type { Platform, PlatformOptions, Shell, ShellActions } from "../platform";
+import { connectSession } from "./dbus/bus";
+import { desktopEntry, entryPaths, writeEntry } from "./entries";
+import { createNotifier } from "./notify";
+import { createTray } from "./tray/sni";
+
+const BROWSERS = [
+  "google-chrome-stable",
+  "google-chrome",
+  "chromium",
+  "chromium-browser",
+  "brave-browser",
+  "brave",
+  "helium",
+  "ungoogled-chromium",
+  "microsoft-edge-stable",
+  "vivaldi",
+];
+
+async function connect({ activate, quit }: ShellActions): Promise<Shell> {
+  const bus = await connectSession().catch((error) => {
+    console.error("no session bus, so no tray or background notifications", error);
+  });
+  if (!bus) return { close: () => {}, notify: undefined, trayShown: () => false };
+  const notify = await createNotifier(bus, activate).catch(() => undefined);
+  const tray = await createTray(bus, { open: () => activate(), quit }).catch(() => undefined);
+  return { close: bus.close, notify, trayShown: () => !!tray?.shown() };
+}
+
+export function linuxPlatform({ env, icon, run, self }: PlatformOptions): Platform {
+  const paths = entryPaths(env);
+  return {
+    autostart: {
+      enabled: () => Promise.resolve(existsSync(paths.autostart)),
+      set: (on) =>
+        writeEntry(paths.autostart, on ? desktopEntry([...self, "--background"], icon) : undefined),
+    },
+    browsers: BROWSERS,
+    connect,
+    fallback: (url) => ["xdg-open", url],
+    async install() {
+      await writeEntry(paths.launcher, desktopEntry([...self, "--app"], icon, { link: true }));
+      const name = basename(paths.launcher);
+      await run(["update-desktop-database", dirname(paths.launcher)]);
+      for (const scheme of ["slack", "web+slock"])
+        await run(["xdg-mime", "default", name, `x-scheme-handler/${scheme}`]);
+    },
+    async uninstall() {
+      await writeEntry(paths.launcher, undefined);
+      await writeEntry(paths.autostart, undefined);
+    },
+    // Only X11 lets another program raise a window. On Wayland the page asks for a click instead.
+    async raise() {
+      if (env.DISPLAY && !env.WAYLAND_DISPLAY) await run(["wmctrl", "-x", "-a", "slock.localhost"]);
+    },
+  };
+}

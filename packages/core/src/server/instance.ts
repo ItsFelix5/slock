@@ -12,6 +12,7 @@ export type UnitInfo = Manifest & {
 export type InstanceService = {
   dev: boolean;
   clientDir: string | undefined;
+  port: number;
   units: UnitInfo[];
   dataDir(id: string): string;
 };
@@ -20,9 +21,11 @@ export function createInstance(options: {
   dev: boolean;
   clientDir?: string;
   dataDir: string;
+  port: number;
   units: UnitInfo[];
 }): InstanceService {
   return {
+    port: options.port,
     clientDir: options.clientDir,
     dataDir: (id) => {
       const dir = join(options.dataDir, id);

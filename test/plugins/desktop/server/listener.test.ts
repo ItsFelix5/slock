@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
-import { createListener } from "../../../../packages/plugins/src/desktop/server/listener";
-import type { Notice } from "../../../../packages/plugins/src/desktop/server/notify";
+import {
+  createListener,
+  launchUrl,
+} from "../../../../packages/plugins/src/desktop/server/listener";
+import type { Notice } from "../../../../packages/plugins/src/desktop/server/platform/platform";
 import type { Session } from "../../../../packages/plugins/src/desktop/server/session";
 import { createFakeEnv } from "../../../support/core";
 import { session } from "./fixtures";
-
-const ORIGIN = "http://slock.localhost:5175";
 
 function harness(current: Session) {
   const env = createFakeEnv();
@@ -23,7 +24,7 @@ function harness(current: Session) {
     },
     notify: (notice) => notices.push(notice),
   });
-  listener.start(current, ORIGIN);
+  listener.start(current);
   return {
     listener,
     listening: () => !!socket,
@@ -41,15 +42,21 @@ const notification = {
   type: "desktop_notification",
 };
 
-test("turns an event into a notice that links to the message", () => {
+test("turns an event into a notice about the message", () => {
   const { notices, receive } = harness(session());
   receive(notification);
   expect(notices).toHaveLength(1);
   expect(notices[0]).toMatchObject({ body: "hello there", title: "#general" });
-  const link = new URL(notices[0]?.url ?? "").searchParams.get("url");
-  expect(link).toBe(
-    "web+slock://team.slack.com/archives/C0000000001/p1700000009000100?thread_ts=1700000000.000100",
+  expect(notices[0]?.url).toBe(
+    "slack://channel?id=C0000000001&message=1700000009.000100&thread_ts=1700000000.000100",
   );
+});
+
+test("builds the address a new window opens a link with", () => {
+  const origin = "http://slock.localhost:5175";
+  const link = "slack://channel?id=C0000000001&message=1700000009.000100";
+  expect(new URL(launchUrl(origin, link)).searchParams.get("url")).toBe(link);
+  expect(launchUrl(origin, undefined)).toBe(origin);
 });
 
 test("follows the page's rules", () => {

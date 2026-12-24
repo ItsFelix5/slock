@@ -39,7 +39,9 @@ function serverModule(units: Unit[]): string {
 import { startServer } from "@slock/core/serve";
 ${imports.join("\n")}
 // A compiled build lives inside the binary, so its data and client sit beside the program.
-const root = dirname(Bun.main.startsWith("/$bunfs/") ? process.execPath : Bun.main);
+// A compiled build runs from a virtual folder, /$bunfs or on Windows ~BUN.
+const compiled = Bun.main.includes("$bunfs") || Bun.main.includes("~BUN");
+const root = dirname(compiled ? process.execPath : Bun.main);
 startServer({
   clientDir: root + "/client",
   dataDir: root + "/data",

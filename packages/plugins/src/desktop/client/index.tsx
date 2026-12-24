@@ -3,8 +3,10 @@ import { lazyChunk, service } from "@slock/core/solid";
 import { apiGet, apiPost, apiPut } from "@slock/slack/client";
 import { createEffect, createSignal, Show } from "solid-js";
 import type { DesktopSettings, Snapshot } from "../protocol/wire";
+import { offerSwitch, showHandler } from "./show";
 
 const Section = lazyChunk(() => import("./views/DesktopSection"));
+const RETRY_MS = 1000;
 
 const setup: Setup = (ctx) => {
   const notifications = service("notifications");
@@ -33,6 +35,32 @@ const setup: Setup = (ctx) => {
     latest = next;
     send();
   });
+  const env = ctx.get("env");
+  ctx.add("realtime.handler", {
+    run: showHandler({
+      focus: () => window.focus(),
+      hasFocus: () => document.hasFocus(),
+      later: (run, ms) => env.setTimeout(run, ms),
+      offerSwitch,
+      open: service("message-links").openLink,
+    }),
+    types: ["desktop_show"],
+  });
+
+  // The app only knows about this window once it reconnects, so after a restart it must not wait
+  // out the usual back-off, or a second window gets opened beside this one.
+  const realtime = service("realtime");
+  createEffect(
+    () => !!settings() && realtime.connectionState() !== "connected",
+    (lost) => {
+      if (!lost) return;
+      const timer = env.setInterval(() => {
+        if (!realtime.send({ type: "ping" })) realtime.retryConnection();
+      }, RETRY_MS);
+      return () => env.clearInterval(timer);
+    },
+  );
+
   // A restarted app has forgotten everything, and the reconnect is how the page finds out.
   ctx.add("realtime.reconnect", send);
 

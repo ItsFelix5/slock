@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
-import { createSessionStore } from "../../../../packages/plugins/src/desktop/server/session";
+import {
+  createSessionStore,
+  splitSecrets,
+} from "../../../../packages/plugins/src/desktop/server/session";
 import { fakeSecrets, session } from "./fixtures";
 
 test("nothing reaches the keyring until asked", async () => {
@@ -42,4 +45,24 @@ test("ignores a damaged entry", async () => {
 test("cannot remember a sign-in it has not seen", () => {
   const store = createSessionStore(fakeSecrets().secrets);
   expect(store.setStaySignedIn(true)).rejects.toThrow();
+});
+
+test("spreads a long session over entries small enough for Windows", async () => {
+  const kept = new Map<string, string>();
+  const secrets = splitSecrets({
+    delete: (name) => Promise.resolve(kept.delete(name)),
+    get: (name) => Promise.resolve(kept.get(name) ?? null),
+    set: (name, value) => Promise.resolve(kept.set(name, value)),
+  });
+  const long = "é🎉".repeat(2000);
+  await secrets.set(long);
+  expect(kept.size).toBeGreaterThan(1);
+  expect(Math.max(...[...kept.values()].map((value) => value.length))).toBeLessThanOrEqual(1200);
+  expect(await secrets.get()).toBe(long);
+
+  await secrets.set("short");
+  expect(kept.size).toBe(1);
+  expect(await secrets.get()).toBe("short");
+  await secrets.delete();
+  expect([kept.size, await secrets.get()]).toEqual([0, null]);
 });

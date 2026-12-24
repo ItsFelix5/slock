@@ -1,20 +1,21 @@
+import type { Notice } from "../platform";
 import type { Bus } from "./dbus/bus";
 
 const SERVICE = "org.freedesktop.Notifications";
 const PATH = "/org/freedesktop/Notifications";
 const REMEMBERED = 50;
 
-export type Notice = { body: string; title: string; url: string };
-
 const escapeMarkup = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-export async function createNotifier(bus: Bus, activate: (url: string) => void) {
-  const urls = new Map<number, string>();
+export async function createNotifier(bus: Bus, activate: (url: string | undefined) => void) {
+  const urls = new Map<number, string | undefined>();
   await bus.subscribe(SERVICE, "ActionInvoked", ([id]) => {
+    // Every program's clicks arrive here, so only the ones we showed count.
+    if (!urls.has(Number(id))) return;
     const url = urls.get(Number(id));
     urls.delete(Number(id));
-    if (url) activate(url);
+    activate(url);
   });
 
   return async (notice: Notice) => {

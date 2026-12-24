@@ -57,6 +57,7 @@ type MembershipEventType =
 
 export type GatewayEvent =
   | { connected: boolean; type: "_status" }
+  | { type: "desktop_show"; url?: string }
   | GatewayMessageEvent
   | {
       item: { channel?: string; ts?: string };

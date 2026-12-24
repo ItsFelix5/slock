@@ -6,6 +6,17 @@ export type Snapshot = { enabled: boolean; rules: Rules; showText: boolean };
 
 export type DesktopSettings = { autostart: boolean; staySignedIn: boolean };
 
+// Sent to the window that is already open, in place of opening another.
+export const showEvent = (url: string | undefined) => ({
+  type: "desktop_show" as const,
+  url,
+});
+
+// The window takes this title for a moment, so the app can find it and bring it forward.
+export const RAISE_TITLE = "slock: opening";
+
+export const LINK_RE = /^(?:slack|web\+slock):/;
+
 export function parseSnapshot(value: unknown): Snapshot | undefined {
   if (!isRecord(value)) return;
   const rules = parseRules(value.rules);

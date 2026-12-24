@@ -1,8 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { sessionAddress } from "../../../../packages/plugins/src/desktop/server/dbus/bus";
-import { decode, encode } from "../../../../packages/plugins/src/desktop/server/dbus/marshal";
-import { createNotifier } from "../../../../packages/plugins/src/desktop/server/notify";
-import { createTray } from "../../../../packages/plugins/src/desktop/server/tray/sni";
+import { sessionAddress } from "../../../../packages/plugins/src/desktop/server/platform/linux/dbus/bus";
+import {
+  decode,
+  encode,
+} from "../../../../packages/plugins/src/desktop/server/platform/linux/dbus/marshal";
+import { createNotifier } from "../../../../packages/plugins/src/desktop/server/platform/linux/notify";
+import { createTray } from "../../../../packages/plugins/src/desktop/server/platform/linux/tray/sni";
 import { fakeNotificationServer, fakeTrayHost, hasDbus, startPrivateBus } from "./privateBus";
 
 test("nested values survive encoding", () => {
@@ -67,17 +70,19 @@ describe.skipIf(!hasDbus)("on a real bus", () => {
     expect(JSON.stringify(properties)).toContain("IconPixmap");
   });
 
-  test("shows a notification and opens its address when clicked", async () => {
+  test("shows a notification and reports a click on it, but not on another program's", async () => {
     const server = await fakeNotificationServer(await daemon.connect());
-    const opened: string[] = [];
+    const opened: unknown[] = [];
     const notify = await createNotifier(await daemon.connect(), (url) => opened.push(url));
-    await notify({ body: "a <b> & c", title: "Ann", url: "http://x/1" });
+    const url = "slack://channel?id=C1&message=1.000001";
+    await notify({ body: "a <b> & c", title: "Ann", url });
     expect(server.shown[0]?.[3]).toBe("Ann");
     expect(server.shown[0]?.[4]).toBe("a &lt;b&gt; &amp; c");
 
+    server.click(99);
     server.click(1);
     while (!opened.length) await Bun.sleep(10);
-    expect(opened).toEqual(["http://x/1"]);
+    expect(opened).toEqual([url]);
   });
 
   test("only one instance can own the app's name", async () => {

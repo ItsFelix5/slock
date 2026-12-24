@@ -1,4 +1,7 @@
-import { Bus, sessionAddress } from "../../../../packages/plugins/src/desktop/server/dbus/bus";
+import {
+  Bus,
+  sessionAddress,
+} from "../../../../packages/plugins/src/desktop/server/platform/linux/dbus/bus";
 
 export const hasDbus = !!Bun.which("dbus-daemon");
 

@@ -1,0 +1,91 @@
+import { expect, test } from "bun:test";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pngToIcns, pngToIco } from "../../../../packages/plugins/src/desktop/server/platform/icon";
+import {
+  appletScript,
+  launchAgent,
+} from "../../../../packages/plugins/src/desktop/server/platform/macos/bundle";
+import {
+  install,
+  protocolCommand,
+  uninstall,
+} from "../../../../packages/plugins/src/desktop/server/platform/windows/install";
+import { balloonData } from "../../../../packages/plugins/src/desktop/server/platform/windows/notifyData";
+import { createFakeEnv } from "../../../support/core";
+
+test("wraps a PNG in the icon formats Windows and macOS read", () => {
+  const png = Uint8Array.from([137, 80, 78, 71]);
+  const ico = Buffer.from(pngToIco(png));
+  expect([ico.readUInt16LE(2), ico.readUInt16LE(4), ico.readUInt32LE(14)]).toEqual([1, 1, 4]);
+  expect([...ico.subarray(ico.readUInt32LE(18))]).toEqual([...png]);
+  const icns = Buffer.from(pngToIcns(png));
+  expect(icns.toString("ascii", 0, 4)).toBe("icns");
+  expect(icns.readUInt32BE(4)).toBe(icns.length);
+});
+
+test("lays out a balloon the way Windows reads it, cutting long text", () => {
+  const data = balloonData(42, "t".repeat(100), "");
+  expect(data.length).toBe(976);
+  expect(data.readBigUInt64LE(8)).toBe(42n);
+  expect(data.toString("utf16le", 820, 948)).toBe(`${"t".repeat(63)}\0`);
+  expect(data.toString("utf16le", 304, 308)).toBe(" \0");
+});
+
+async function windows() {
+  const root = await mkdtemp(join(tmpdir(), "slock-win-"));
+  const ran: string[][] = [];
+  const options = {
+    browser: undefined,
+    clock: createFakeEnv(),
+    env: { APPDATA: join(root, "roaming"), LOCALAPPDATA: join(root, "local") },
+    icon: undefined,
+    run: (command: string[]) => {
+      ran.push(command);
+      return Promise.resolve(0);
+    },
+    self: ["C:\\Program Files\\slock\\slock.exe"],
+  };
+  return { options, ran };
+}
+
+test("registers slack:// on Windows with the link after the flags", async () => {
+  const { options, ran } = await windows();
+  await install(options);
+  const command = protocolCommand(options.self);
+  expect(command).toBe(
+    'conhost.exe --headless "C:\\Program Files\\slock\\slock.exe" --app -- "%1"',
+  );
+  expect(ran).toContainEqual([
+    "reg",
+    "add",
+    "HKCU\\Software\\Classes\\slack\\shell\\open\\command",
+    "/ve",
+    "/d",
+    command,
+    "/f",
+  ]);
+});
+
+test("leaves a slack:// registration that is no longer ours", async () => {
+  const { options, ran } = await windows();
+  // Every command fails, the query for our own path among them.
+  await uninstall({
+    ...options,
+    run: (command) => {
+      ran.push(command);
+      return Promise.resolve(1);
+    },
+  });
+  const deleted = ran.filter((part) => part[1] === "delete" && part[2]?.includes("Classes"));
+  expect(deleted).toEqual([]);
+});
+
+test("keeps a link on macOS from being read as shell text", () => {
+  const script = appletScript(['/Apps/a "b"/slock']).join("\n");
+  expect(script).toContain(
+    'quoted form of "/Apps/a \\"b\\"/slock" & " --app -- " & quoted form of link',
+  );
+  expect(launchAgent(["/a<b", "--background"])).toContain("<string>/a&lt;b</string>");
+});

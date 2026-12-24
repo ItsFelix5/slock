@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
+import { createGuard } from "../../../../packages/plugins/src/desktop/server/guard";
+import { parseOptions } from "../../../../packages/plugins/src/desktop/server/options";
 import {
   desktopEntry,
   entryPaths,
-  selfCommand,
-} from "../../../../packages/plugins/src/desktop/server/entries";
-import { createGuard } from "../../../../packages/plugins/src/desktop/server/guard";
-import { parseOptions } from "../../../../packages/plugins/src/desktop/server/options";
+} from "../../../../packages/plugins/src/desktop/server/platform/linux/entries";
+import { selfCommand } from "../../../../packages/plugins/src/desktop/server/platform/platform";
 import { createOpener } from "../../../../packages/plugins/src/desktop/server/window";
 
 test("stays out of the way unless started as the app", () => {
@@ -15,6 +15,7 @@ test("stays out of the way unless started as the app", () => {
     action: "run",
     background: false,
     browser: undefined,
+    link: undefined,
   });
   expect(parseOptions(["--background"], { SLOCK_BROWSER: "brave" })).toMatchObject({
     background: true,
@@ -23,10 +24,21 @@ test("stays out of the way unless started as the app", () => {
   expect(parseOptions(["--install"], {})?.action).toBe("install");
 });
 
-function open(found: string[], chosen?: string) {
+test("takes a link the system passes, but no flags from inside one", () => {
+  const link = "slack://channel?team=T1&id=C1";
+  expect(parseOptions(["--app", "--", link], {})?.link).toBe(link);
+  expect(parseOptions([link], {})?.link).toBe(link);
+  expect(parseOptions(["--app", "--", link, "--browser", "evil", "--install"], {})).toMatchObject({
+    action: "run",
+    browser: undefined,
+  });
+});
+
+function open(found: string[], browsers = ["chromium", "helium"]) {
   const ran: string[][] = [];
   createOpener({
-    chosen,
+    browsers,
+    fallback: (url) => ["xdg-open", url],
     launch: (command) => ran.push(command),
     which: (name) => (found.includes(name) ? `/bin/${name}` : null),
   })("http://x");
@@ -37,17 +49,21 @@ test("opens an app window, or a tab without a Chromium browser", () => {
   expect(open(["chromium", "xdg-open"])).toEqual([
     ["/bin/chromium", "--app=http://x", "--no-first-run"],
   ]);
-  expect(open(["chromium", "helium"], "helium")[0]?.[0]).toBe("/bin/helium");
+  expect(open(["chromium", "helium"], ["helium"])[0]?.[0]).toBe("/bin/helium");
   expect(open(["xdg-open"])).toEqual([["/bin/xdg-open", "http://x"]]);
   expect(open([])).toEqual([]);
 });
 
 test("writes entries that survive awkward paths", () => {
   expect(desktopEntry(['/a b/$x"%', "--app"], undefined)).toContain(
-    'Exec="/a b/\\$x\\"%%" "--app"\n',
+    'Exec="/a b/\\$x\\"%%" --app\n',
+  );
+  expect(desktopEntry(["/opt/slock"], undefined, { link: true })).toContain(
+    "Exec=/opt/slock -- %u\n",
   );
   expect(selfCommand("/usr/bin/bun", "/srv/server.js")).toEqual(["/usr/bin/bun", "/srv/server.js"]);
   expect(selfCommand("/opt/slock", "/$bunfs/root/slock")).toEqual(["/opt/slock"]);
+  expect(selfCommand("C:\\slock.exe", "B:\\~BUN\\root\\slock")).toEqual(["C:\\slock.exe"]);
   expect(entryPaths({ HOME: "/h" }).autostart).toBe("/h/.config/autostart/slock.desktop");
   expect(entryPaths({ HOME: "/h", XDG_DATA_HOME: "/d" }).launcher).toBe(
     "/d/applications/slock.desktop",

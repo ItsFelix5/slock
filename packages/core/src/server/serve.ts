@@ -18,7 +18,7 @@ export async function startServer(options: ServerOptions): Promise<void> {
   const port = Number(Bun.env.SLOCK_PORT) || DEFAULT_PORT;
   const host = createHost();
   setHost(host);
-  const instance = createInstance({ ...options, dev: options.dev === true });
+  const instance = createInstance({ ...options, dev: options.dev === true, port });
   await host.register({ id: "instance", setup: (ctx) => ctx.provide("instance", instance) });
   await host.register(...options.plugins);
   for (const { id, status } of host.list()) {
