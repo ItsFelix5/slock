@@ -4,6 +4,10 @@
   border-radius: var(--radius-md);
 }
 
+.bk-container :is(.bk-table-scroll, .bk-chart) {
+  border: 0;
+}
+
 .bk-container--narrow {
   max-width: 320px;
 }
@@ -50,15 +54,11 @@
 
 .bk-container-caret {
   flex-shrink: 0;
-  width: 8px;
-  height: 8px;
-  border-right: 2px solid var(--text-secondary);
-  border-bottom: 2px solid var(--text-secondary);
-  transform: rotate(45deg);
+  color: var(--text-secondary);
 }
 
-.bk-container-caret--collapsed {
-  transform: rotate(-45deg);
+.bk-container-caret.collapsed {
+  transform: rotate(-90deg);
 }
 
 .bk-container-heading:not(:last-child) {

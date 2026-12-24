@@ -19,7 +19,7 @@
 }
 
 .message-link-hovercard-status {
-  padding: 2px 0;
+  padding: var(--space-2xs) 0;
 }
 
 .message-link-hovercard-body {

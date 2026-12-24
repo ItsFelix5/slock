@@ -8,6 +8,7 @@ export {
   default as Avatar,
 } from "./avatar/Avatar";
 export { default as AvatarStack } from "./avatar/AvatarStack";
+export { default as AddMenuButton } from "./button/AddMenuButton";
 export { default as AddRowButton } from "./button/AddRowButton";
 export { default as Button } from "./button/Button";
 export { default as ClickableInline } from "./button/ClickableInline";
@@ -36,6 +37,8 @@ export {
 } from "./form/listNavigation";
 export { default as OtpInput } from "./form/OtpInput";
 export type { ColorRef } from "./form/RelativeChannelRows";
+export type { SelectOption } from "./form/Select";
+export { default as Select } from "./form/Select";
 export { default as Slider } from "./form/Slider";
 export { default as SuggestionList } from "./form/SuggestionList";
 export { default as Switch } from "./form/Switch";
@@ -63,6 +66,7 @@ export {
 export { dispatchShortcut, inside, useShortcut } from "./hooks/useShortcut";
 export { createImmediateSignal } from "./immediateSignal";
 export { default as Clamp, toggleClamps } from "./layout/Clamp";
+export { default as DisclosureRow } from "./layout/DisclosureRow";
 export { default as PanelHeader } from "./layout/PanelHeader";
 export { default as ResizeHandle } from "./layout/ResizeHandle";
 export { domToMarkdown, wrapDelimited } from "./markdown";
@@ -105,6 +109,7 @@ export {
 } from "./overlay/dialog/Modal";
 export { default as FloatingPanel } from "./overlay/floating/FloatingPanel";
 export { default as HoverCard } from "./overlay/HoverCard";
+export { showKeyHints } from "./overlay/keyHints";
 export { default as ContextMenu } from "./overlay/menu/ContextMenu";
 export { default as Menu } from "./overlay/menu/Menu";
 export { default as MenuItem } from "./overlay/menu/MenuItem";
@@ -122,6 +127,7 @@ export {
 } from "./panes/PaneRow";
 export { narrowPaneContent, type Pane } from "./panes/paneList";
 export { createResetSignal } from "./resetSignal";
+export { safeUrl } from "./safeUrl";
 export { comboLabel, type ShortcutCombo } from "./shortcutCombo";
 export {
   findTextRanges,

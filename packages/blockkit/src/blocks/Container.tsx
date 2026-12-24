@@ -1,4 +1,5 @@
 import type { Block, ContainerBlock } from "@slock/types";
+import { Icon } from "@slock/ui";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, Show } from "solid-js";
 import BkText from "../BkText";
@@ -50,7 +51,11 @@ export default function Container(props: {
         </Show>
       </div>
       <Show when={props.block.is_collapsible}>
-        <span class={["bk-container-caret", { "bk-container-caret--collapsed": collapsed() }]} />
+        <Icon
+          class={collapsed() ? "bk-container-caret collapsed" : "bk-container-caret"}
+          name="caret-down"
+          size={12}
+        />
       </Show>
     </>
   );

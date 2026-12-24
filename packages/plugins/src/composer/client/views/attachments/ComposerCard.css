@@ -5,6 +5,7 @@
   max-height: 40vh;
   padding: var(--space-sm) var(--space-sm) var(--space-xs);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .composer-card {
@@ -43,12 +44,6 @@
 .composer-card-image:is(:hover, :focus-within) .composer-card-caption {
   pointer-events: auto;
   opacity: 1;
-}
-
-.composer-card-image .composer-card-remove,
-.composer-card-image .composer-card-inline {
-  color: var(--text-on-avatar);
-  background: var(--scrim-strong);
 }
 
 .composer-card-link:has(> a[href]:hover) {
@@ -97,7 +92,7 @@ button.composer-card-thumb {
 
 .composer-card-details {
   flex: 1;
-  gap: 2px;
+  gap: var(--space-2xs);
   justify-content: center;
   min-width: 0;
   padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--space-md);
@@ -169,6 +164,12 @@ button.composer-card-thumb {
   position: absolute;
   top: var(--space-xs);
   right: calc(var(--space-sm) + var(--space-2xl));
+}
+
+.composer-card-image .composer-card-remove,
+.composer-card-image .composer-card-inline {
+  color: var(--text-on-avatar);
+  background: var(--scrim-strong);
 }
 
 .composer-card-progress {

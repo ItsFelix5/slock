@@ -1,9 +1,9 @@
 import { Slot, service } from "@slock/core/solid";
-import type { DraftBody, SlackFile } from "@slock/types";
+import type { SlackFile } from "@slock/types";
 import { InlineFeedback, useEscapeClose } from "@slock/ui";
-import QuillEditor from "@slock/ui/editor/QuillEditor";
-import type Quill from "@slock/ui/editor/quill";
-import { createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
+import type { ProseEditor } from "@slock/ui/editor/prose";
+import RichEditor from "@slock/ui/editor/RichEditor";
+import { createMemo, createSignal, onCleanup, Show } from "solid-js";
 import "./Composer.css";
 import { draftCacheKey } from "@slock/plugins/drafts/client/api";
 import { composerFeedbackKey } from "@slock/plugins/slash-commands/client/api";
@@ -13,7 +13,7 @@ import { createMentionHoverController } from "../api/editor/mentionHover";
 import { useMentionResolution } from "../api/editor/mentionResolution";
 import {
   insertSuggestionAt,
-  loadMrkdwnIntoQuill,
+  loadMrkdwnIntoEditor,
   pasteBlocksClipboard,
 } from "../api/editor/mrkdwnInsert";
 import {
@@ -26,17 +26,16 @@ import { useSuggestUi } from "../api/editor/useSuggestUi";
 import { createComposerSubmitHandler } from "../composerSubmit";
 import type { ComposerProps } from "../composerTypes";
 import { uploadAll } from "../lib/attachUpload";
-import { previewableLinks } from "../lib/blockLinks";
+import { createComposerDraft } from "../lib/composerDraft";
 import { mrkdwnText } from "../lib/deltaLines";
 import { createEditAttachments } from "../lib/editAttachments";
 import { createEditorPlugins } from "../lib/editorPlugins";
 import { wireHeaderLimit } from "../lib/headerLimit";
 import { withoutPendingImages } from "../lib/inlineImages";
 import { lineBlockFormats, lineBlockShortcuts } from "../lib/lineBlocks";
-import { createLinkPreviews } from "../lib/linkPreviews";
 import { createPendingFileState } from "../lib/pendingFiles";
 import { buildRichTextBlocks } from "../lib/richTextBuild";
-import { loadRichTextIntoQuill } from "../lib/richTextLoad";
+import { loadRichTextIntoEditor } from "../lib/richTextLoad";
 import { useComposerShortcuts } from "../lib/useComposerShortcuts";
 import { createInlineImages } from "../lib/useInlineImages";
 import ComposerCards from "./attachments/ComposerCards";
@@ -50,7 +49,7 @@ const composer = service("composer");
 const drafts = service("drafts");
 
 export default function Composer(props: ComposerProps) {
-  let quill: Quill | undefined;
+  let editor: ProseEditor | undefined;
   let rootRef: HTMLDivElement | undefined;
   let suggestPopoverRef: HTMLDivElement | undefined;
   let caretIndex = 0;
@@ -63,9 +62,9 @@ export default function Composer(props: ComposerProps) {
   const [menuOpen, setMenuOpen] = createSignal(false);
   const [suggest, setSuggest] = createSignal<SuggestState | null>(null);
   const [draftsMenuOpen, setDraftsMenuOpen] = createSignal(false);
-  const resolveMention = useMentionResolution(() => quill);
+  const resolveMention = useMentionResolution(() => editor);
   const mentionHover = createMentionHoverController();
-  const editorPlugins = createEditorPlugins(() => quill, props);
+  const editorPlugins = createEditorPlugins(() => editor, props);
 
   useEscapeClose(
     () => props.editing?.onCancel(),
@@ -76,10 +75,10 @@ export default function Composer(props: ComposerProps) {
   useComposerShortcuts({
     dismissPreviews: () => linkPreviews.dismissAll(),
     editing: () => !!props.editing,
-    focusEditor: () => quill?.focus(),
+    editor: () => editor,
+    focusEditor: () => editor?.focus(),
     hasPreviews: () => linkPreviews.previews().length > 0,
     paneId: () => props.paneId,
-    quill: () => quill,
     toggleDrafts: () => setDraftsMenuOpen((open) => !open),
   });
 
@@ -92,8 +91,10 @@ export default function Composer(props: ComposerProps) {
   const editAttachments = createEditAttachments(() => props.editing?.initialAttachments);
 
   const pendingFiles = createPendingFileState({
+    attached: () => existingFiles().length,
     disabled: sending,
     draftKey: () => (props.editing ? undefined : draftCacheKey(props.channelId, props.threadTs)),
+    feedbackKey,
     store: composer.pendingFiles,
   });
 
@@ -101,66 +102,32 @@ export default function Composer(props: ComposerProps) {
   const [editorReady, setEditorReady] = createSignal(false);
   const editorOps = createMemo(() => {
     edits();
-    return quill?.getContents().ops ?? [];
+    return editor?.getOps() ?? [];
   });
   const text = createMemo(() => mrkdwnText(editorOps()));
   const editorBlocks = createMemo(() => buildRichTextBlocks(editorOps()));
   const draftBlocks = createMemo(() => withoutPendingImages(editorBlocks()));
-  const inlineImages = createInlineImages(pendingFiles.files, editorOps, () => quill);
-  const [dismissed, setDismissed] = createSignal<ReadonlySet<string>>(new Set());
-
-  const linkPreviews = createLinkPreviews({
-    blocks: editorBlocks,
-    channelId: () => props.channelId,
-    dismissed,
-    enabled: () => !props.editing,
-    onDismiss: (urls) => setDismissed((known) => new Set([...known, ...urls])),
+  const inlineImages = createInlineImages(pendingFiles.files, editorOps, () => editor);
+  const { clearDraftAfterSend, draftState, linkPreviews } = createComposerDraft({
+    draftBlocks,
+    editorBlocks,
+    editorReady,
+    existingFiles,
+    getEditor: () => editor,
+    pendingFiles,
+    props,
+    resolveMention,
+    setExistingFiles,
   });
 
-  const draftBody = createMemo<DraftBody>(() => ({
-    blocks: draftBlocks(),
-    files: [...existingFiles(), ...pendingFiles.saved()],
-    unfurl: linkPreviews.shown(),
-  }));
-
-  const loadIntoEditor = (body: DraftBody) => {
-    const editor = quill;
-    if (!editor) return;
-    untrack(() => {
-      loadRichTextIntoQuill(editor, body.blocks, resolveMention);
-      const uploaded = new Set(pendingFiles.saved().map((file) => file.id));
-      setExistingFiles(body.files.filter((file) => !uploaded.has(file.id)));
-      setDismissed(
-        new Set(previewableLinks(body.blocks).filter((url) => !body.unfurl.includes(url))),
-      );
-    });
-  };
-
-  const draftState = untrack(() => props.editing)
-    ? undefined
-    : drafts.createComposerState({
-        body: draftBody,
-        channelId: () => props.channelId,
-        hasFiles: () => pendingFiles.files().length > 0 || existingFiles().length > 0,
-        loadIntoEditor,
-        ready: editorReady,
-        restoreFiles: pendingFiles.add,
-        threadTs: () => props.threadTs,
-      });
-
-  const handleSubmit = createComposerSubmitHandler<ReturnType<Quill["getContents"]>>({
+  const handleSubmit = createComposerSubmitHandler({
     channelId: () => props.channelId,
-    clearDraftAfterSend: (postedDraftId, sharedFiles) => {
-      setDismissed(new Set<string>());
-      return (
-        draftState?.clearAfterSend(pendingFiles, postedDraftId, sharedFiles) ?? Promise.resolve()
-      );
-    },
+    clearDraftAfterSend,
     draft: () => draftState?.current(),
     editing: () => props.editing,
     existingFiles,
     feedbackKey,
-    getQuill: () => quill,
+    getEditor: () => editor,
     keepFailed: drafts.keepFailed,
     linkPreviews,
     onSent: () => props.replyTo?.onSent(),
@@ -175,17 +142,17 @@ export default function Composer(props: ComposerProps) {
 
   const suggestions = createSuggestionController({
     applyTextSuggestion: (item, state) => {
-      if (!quill) return;
+      if (!editor) return;
       caretIndex = insertSuggestionAt(
-        quill,
+        editor,
         state.start,
         caretIndex - state.start,
         item,
         state.kind,
       );
-      quill.setSelection(caretIndex, 0);
+      editor.setSelection(caretIndex, 0, "silent");
       if (item.kind === "template" && item.files?.length) {
-        setExistingFiles((files) => [...files, ...(item.files ?? [])]);
+        setExistingFiles((files) => [...files, ...pendingFiles.fit(item.files ?? [])]);
       }
     },
     channelId: () => props.channelId,
@@ -234,7 +201,7 @@ export default function Composer(props: ComposerProps) {
       <ComposerCards
         disabled={sending()}
         existingFiles={existingFiles()}
-        focusEditor={() => quill?.focus()}
+        focusEditor={() => editor?.focus()}
         inlineKeys={inlineImages.keys()}
         onInline={inlineImages.insert}
         onRemoveExisting={(id) => setExistingFiles((files) => files.filter((f) => f.id !== id))}
@@ -253,37 +220,40 @@ export default function Composer(props: ComposerProps) {
           open={menuOpen()}
         />
         <div class="composer-input-wrap flex-align-center">
-          <QuillEditor
+          <RichEditor
             checklists
             linkButtons
             lineFormats={lineBlockFormats()}
             linePrefixes={lineBlockShortcuts()}
             onPasteFiles={(files) => pendingFiles.add(files)}
-            onPasteText={(q, event) => pasteBlocksClipboard(q, event, resolveMention)}
-            onReady={(q) => {
-              quill = q;
+            onPasteText={(e, event) => pasteBlocksClipboard(e, event, resolveMention)}
+            onReady={(e) => {
+              editor = e;
               const initialBlocks = props.editing?.initialBlocks;
               const initial = props.editing?.initialText;
-              if (initialBlocks?.length) loadRichTextIntoQuill(q, initialBlocks, resolveMention);
-              else if (initial) loadMrkdwnIntoQuill(q, initial, resolveMention);
+              if (initialBlocks?.length) loadRichTextIntoEditor(e, initialBlocks, resolveMention);
+              else if (initial) loadMrkdwnIntoEditor(e, initial, resolveMention);
               if (props.editing) {
-                q.focus();
-                q.setSelection(q.getLength(), 0);
+                e.focus();
+                e.setSelection(e.getLength(), 0, "silent");
               }
               setEdits((count) => count + 1);
-              wireHeaderLimit(q);
-              disposers.push(mentionHover.bind(q), ...editorPlugins.bind(q));
-              q.on("text-change", () => {
-                setEdits((count) => count + 1);
-                syncSuggestionsAfterChange(
-                  q,
-                  suggestions,
-                  (index) => {
-                    caretIndex = index;
-                  },
-                  true,
-                );
-              });
+              disposers.push(
+                mentionHover.bind(e),
+                ...editorPlugins.bind(e),
+                wireHeaderLimit(e),
+                e.onChange(() => {
+                  setEdits((count) => count + 1);
+                  syncSuggestionsAfterChange(
+                    e,
+                    suggestions,
+                    (index) => {
+                      caretIndex = index;
+                    },
+                    true,
+                  );
+                }),
+              );
               setEditorReady(true);
             }}
             onSubmit={handleSubmit}
@@ -298,7 +268,7 @@ export default function Composer(props: ComposerProps) {
               onDelete={(entry) => draftState?.remove(entry) ?? Promise.resolve()}
               onSaveAndStartNew={() => void draftState?.saveAndStartNew()}
               onSaveAs={async (action, name) => {
-                if (!quill) return;
+                if (!editor) return;
                 const blocks = draftBlocks();
                 const uploaded = await uploadAll(pendingFiles.files());
                 action.save(name, { blocks, files: [...existingFiles(), ...uploaded] });

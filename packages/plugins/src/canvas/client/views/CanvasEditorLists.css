@@ -21,7 +21,10 @@
 }
 
 .canvas-editor .ql-editor li:is([data-list="checked"], [data-list="unchecked"]) > .ql-ui::before {
-  margin: var(--space-xs) 0 0;
+  display: inline-block;
+  margin: calc((1lh - var(--check-size)) / 2) 0 0;
+  vertical-align: top;
+  content: "";
 }
 
 .canvas-editor .ql-editor li[data-list="checked"] {

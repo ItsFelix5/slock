@@ -1,4 +1,4 @@
-import type Quill from "@slock/ui/editor/quill";
+import type { ProseEditor } from "@slock/ui/editor/prose";
 
 export const HEADER_MAX_LENGTH = 150;
 
@@ -9,17 +9,17 @@ export function cutHeaderText(text: string): string {
   return HIGH_SURROGATE_RE.test(cut.slice(-1)) ? cut.slice(0, -1) : cut;
 }
 
-export function wireHeaderLimit(quill: Quill) {
-  quill.on("text-change", (_delta, _old, source) => {
+export function wireHeaderLimit(editor: ProseEditor) {
+  return editor.onChange((source) => {
     if (source !== "user") return;
-    const index = quill.getSelection()?.index;
+    const index = editor.getSelection()?.index;
     if (index === undefined) return;
-    const [line] = quill.getLine(index);
-    if (line?.statics.blotName !== "header") return;
-    const lineEnd = line.offset() + line.length() - 1;
-    const lastKept = line.offset() + HEADER_MAX_LENGTH - 1;
-    const keepsHalfPair = HIGH_SURROGATE_RE.test(quill.getText(lastKept, 1));
+    const line = editor.getLine(index);
+    if (!line?.attributes.header) return;
+    const lineEnd = line.index + line.length - 1;
+    const lastKept = line.index + HEADER_MAX_LENGTH - 1;
+    const keepsHalfPair = HIGH_SURROGATE_RE.test(editor.getText(lastKept, 1));
     const cut = keepsHalfPair ? lastKept : lastKept + 1;
-    if (lineEnd > cut) quill.deleteText(cut, lineEnd - cut, "user");
+    if (lineEnd > cut) editor.deleteText(cut, lineEnd - cut, "user");
   });
 }

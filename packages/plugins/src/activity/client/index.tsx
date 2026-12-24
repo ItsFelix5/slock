@@ -83,7 +83,10 @@ const setup: Setup = (ctx) => {
     },
   );
   createEffect(
-    () => bootstrap.bootstrap().data?.activityCounts,
+    () => {
+      const { data, stale } = bootstrap.bootstrap();
+      return stale ? undefined : data?.activityCounts;
+    },
     (counts) => {
       store.setGatewayActivityBadgeCounts(counts);
     },

@@ -37,7 +37,7 @@
 
 .bk-canvas > .icon,
 .bk-mention-message > .icon {
-  margin-right: 2px;
+  margin-right: var(--space-2xs);
 }
 
 .bk-mention {
@@ -81,6 +81,15 @@
 
 .bk-mention-inaccessible:hover {
   background: var(--mention-inaccessible-bg);
+}
+
+.bk-mention-outside {
+  color: var(--mention-inaccessible-text);
+  background: var(--mention-inaccessible-bg);
+}
+
+.bk-mention-outside:hover {
+  background: var(--mention-inaccessible-hover-bg);
 }
 
 .bk-mention-link {

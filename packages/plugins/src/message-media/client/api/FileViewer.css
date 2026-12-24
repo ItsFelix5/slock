@@ -94,6 +94,7 @@
   padding: var(--space-lg);
   margin: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   font-family: inherit;
   font-size: var(--font-size-control);
   white-space: pre-wrap;

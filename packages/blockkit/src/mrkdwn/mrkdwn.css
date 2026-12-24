@@ -1,6 +1,6 @@
 .bk-quote {
-  padding-block: 2px;
-  margin: 2px 0;
+  padding-block: var(--space-2xs);
+  margin: var(--space-2xs) 0;
   word-break: break-word;
   white-space: pre-wrap;
 }

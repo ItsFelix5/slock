@@ -59,8 +59,6 @@ export default function ChannelAboutFields(props: {
           Topic
         </label>
         <MrkdwnComposer
-          ariaLabel="Topic"
-          ariaBusy={props.saving}
           channelId={d().id}
           disabled={props.saving}
           id="channel-details-topic"
@@ -75,8 +73,6 @@ export default function ChannelAboutFields(props: {
             Description
           </label>
           <MrkdwnComposer
-            ariaLabel="Description"
-            ariaBusy={props.saving}
             channelId={d().id}
             disabled={props.saving}
             id="channel-details-purpose"

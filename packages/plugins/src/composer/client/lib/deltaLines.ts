@@ -1,12 +1,11 @@
 import { defined } from "@slock/core";
 import { encodeTextEntities } from "@slock/slack";
 import { wrapDelimited } from "@slock/ui";
-import { INLINE_STYLE_FORMATS } from "@slock/ui/editor/inlineFormats";
-import { INLINE_MARKS } from "@slock/ui/editor/markdownAutoformat";
+import { INLINE_MARKS, INLINE_STYLE_FORMATS } from "@slock/ui/editor/formats";
 import { describeEmbed, type EmbedInsert, embedText } from "./embedValues";
 
 export interface DeltaOp {
-  insert?: string | Record<string, unknown>;
+  insert: string | Record<string, unknown>;
   attributes?: Record<string, unknown>;
 }
 

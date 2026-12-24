@@ -26,16 +26,16 @@
   justify-content: center;
   width: 44px;
   height: 44px;
-  color: #fff;
-  background: rgb(0 0 0 / 55%);
+  color: var(--on-media);
+  background: var(--media-scrim);
   border-radius: var(--radius-circle);
 }
 
 .bk-video-poster:hover .bk-video-play {
-  background: rgb(0 0 0 / 70%);
+  background: var(--media-scrim-strong);
   transform: scale(1.06);
 }
 
 .bk-video-play svg {
-  margin-left: 2px;
+  margin-left: var(--space-2xs);
 }

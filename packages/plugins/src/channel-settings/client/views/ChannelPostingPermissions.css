@@ -20,7 +20,7 @@
 }
 
 .channel-details-exception-list {
-  gap: 2px;
+  gap: var(--space-2xs);
   margin-top: var(--space-sm);
 }
 
@@ -56,7 +56,7 @@
 
 .channel-details-exception-remove:disabled {
   cursor: not-allowed;
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
 }
 
 .channel-details-exceptions .channel-details-picker {

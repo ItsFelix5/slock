@@ -2,7 +2,7 @@
   --thread-line-x: 17px;
   --thread-line: 1px solid var(--border-strong);
   position: relative;
-  padding-block: calc(2px + var(--row-padding-offset));
+  padding-block: calc(var(--space-2xs) + var(--row-padding-offset));
   padding-inline-start: calc(26px + var(--space-sm));
 }
 

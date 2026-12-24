@@ -79,6 +79,8 @@ export function trimSyncEvent(payload: SyncPayload): GatewayEvent | null {
       };
     case "pref_change":
       return { name: payload.name, type: payload.type, value: payload.value };
+    case "vip_users_updated":
+      return { type: payload.type };
     case "document_update":
       return { file_id: payload.file_id, type: payload.type };
     case "draft_create":

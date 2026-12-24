@@ -31,7 +31,7 @@
   flex: 1;
   min-width: 0;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-2xs);
   height: 28px;
   cursor: pointer;
   border-radius: var(--radius-sm);

@@ -1,6 +1,6 @@
 import { defineQuery } from "@slock/plugins/query/client/api";
 import { fetchChannelManagerIds, fetchChannelMembers } from "@slock/plugins/slack/client/api";
-import type { Channel, ChannelId, UserId } from "@slock/types";
+import type { Channel, ChannelId, User, UserId } from "@slock/types";
 import { fetchChannel } from "../requests/channels";
 
 const MISSING_RETRY_MS = 30_000;
@@ -13,21 +13,16 @@ export const channelLookup = defineQuery<ChannelId, Channel | null>({
   revalidates: false,
 });
 
-export const channelRosters = defineQuery<ChannelId, Set<UserId>>({
-  load: async (channelId, { signal }) => {
-    const ids = new Set<UserId>();
-    async function collect(filter: "everyone" | "apps") {
-      let cursor: string | undefined;
-      do {
-        const page = await fetchChannelMembers(channelId, filter, cursor, undefined, signal);
-        for (const member of page.members) ids.add(member.id);
-        cursor = page.nextCursor;
-      } while (cursor);
-    }
-    await Promise.all([collect("everyone"), collect("apps")]);
-    return ids;
+export const channelMemberSearch = defineQuery<
+  { channelId: ChannelId; term: string },
+  { complete: boolean; members: User[] }
+>({
+  load: async ({ channelId, term }, { signal }) => {
+    const page = await fetchChannelMembers(channelId, "everyone", undefined, term, signal);
+    return { complete: page.nextCursor === undefined, members: page.members };
   },
-  name: "channelRosters",
+  maxAgeMs: 30_000,
+  name: "channelMemberSearch",
 });
 
 export const channelManagers = defineQuery<ChannelId, Set<UserId>>({

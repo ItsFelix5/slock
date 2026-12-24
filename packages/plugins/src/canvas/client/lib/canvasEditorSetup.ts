@@ -40,12 +40,6 @@ export function bindFirst(
 export function bindCanvasKeys(quill: Quill) {
   bindFirst(quill, { collapsed: true, key: "ArrowDown" }, () => !enterNeighbour(quill, 1));
   bindFirst(quill, { collapsed: true, key: "ArrowUp" }, () => !enterNeighbour(quill, -1));
-  bindFirst(quill, { format: ["list"], key: "Enter", shortKey: true }, (range, context) => {
-    const { list } = context.format;
-    if (list !== "checked" && list !== "unchecked") return true;
-    quill.formatLine(range.index, 1, "list", list === "checked" ? "unchecked" : "checked", "user");
-    return false;
-  });
   bindFirst(
     quill,
     { collapsed: true, format: ["header"], key: "Enter", suffix: EMPTY_SUFFIX_RE },

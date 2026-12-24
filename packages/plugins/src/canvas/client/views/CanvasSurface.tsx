@@ -6,6 +6,7 @@ import { dispatchShortcut } from "@slock/ui";
 import QuillEditor from "@slock/ui/editor/QuillEditor";
 import type Quill from "@slock/ui/editor/quill";
 import type { Op } from "@slock/ui/editor/quill";
+import { quillTextEditor } from "@slock/ui/editor/quillTextEditor";
 import { onCleanup, onSettled } from "solid-js";
 import { bindCanvasKeys } from "../lib/canvasEditorSetup";
 import { pasteCanvasContent, pasteImageLinks, pasteTables } from "../lib/canvasPaste";
@@ -62,7 +63,7 @@ export default function CanvasSurface(props: CanvasSurfaceProps) {
     // Embeds are separate roots. The final save reads them during this teardown, so they go after it.
     if (editor) queueMicrotask(() => editor.scroll.detach());
   });
-  const resolveMention = useMentionResolution(() => quill);
+  const resolveMention = useMentionResolution(() => quill && quillTextEditor(quill));
   const mentionHover = createMentionHoverController();
 
   function resolveUnknownMentions(ops: Op[]) {
@@ -106,8 +107,8 @@ export default function CanvasSurface(props: CanvasSurfaceProps) {
     ignoreEmbedChurn(editor);
     disposers.push(
       scheduleDecorations(editor),
-      emojiAutoconvert(editor),
-      mentionHover.bind(editor),
+      emojiAutoconvert(quillTextEditor(editor)),
+      mentionHover.bind(quillTextEditor(editor)),
       services?.register(props.scope, editor) ?? (() => undefined),
     );
     editor.on("text-change", (_delta, _old, source) => {

@@ -1,9 +1,8 @@
 import { Delta, type Op, type Range } from "quill/core";
 import Clipboard from "quill/modules/clipboard";
 import { domToMarkdown } from "../markdown";
+import { DELTA_CLIPBOARD_TYPE } from "./clipboardTypes";
 import { quotedListRuns } from "./QuotableListItem";
-
-export const DELTA_CLIPBOARD_TYPE = "application/x-slock-delta";
 
 export type PasteFilter = (pasted: Delta, from: "editor" | "html") => Delta;
 

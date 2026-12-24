@@ -7,7 +7,7 @@ import {
   BarActions,
   defaultMessageLayout,
   MenuActions,
-} from "../../../../../packages/plugins/src/messages/client/api/MessageActions";
+} from "../../../../../packages/plugins/src/messages/client/api/messageActionSlots";
 import { simpleAction } from "../../../../../packages/plugins/src/messages/client/api/simpleAction";
 import { createFakeEnv } from "../../../../support/core";
 import { mount, unmountAll } from "../../../../support/dom";

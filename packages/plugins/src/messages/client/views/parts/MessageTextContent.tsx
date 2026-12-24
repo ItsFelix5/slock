@@ -1,4 +1,10 @@
-import { BlockKit, MessageAttachmentsContext, Mrkdwn, TimeAnchorContext } from "@slock/blockkit";
+import {
+  BlockKit,
+  ChannelScopeContext,
+  MessageAttachmentsContext,
+  Mrkdwn,
+  TimeAnchorContext,
+} from "@slock/blockkit";
 import { firstTruthy } from "@slock/core";
 import { Slot, service, usePoint } from "@slock/core/solid";
 import { encodeReplyLink, withReplyLink } from "@slock/plugins/message-links/client/api/replyLink";
@@ -85,57 +91,60 @@ export default function MessageTextContent(props: {
                 },
               ]}
             >
-              <MessageAttachmentsContext value={() => props.msg.attachments}>
-                <TimeAnchorContext
-                  value={{
-                    get ms() {
-                      return parseFloat(props.msg.ts) * 1000;
-                    },
-                    get tz() {
-                      return props.tz;
-                    },
-                  }}
-                >
-                  <Show
-                    fallback={
-                      <>
-                        <Mrkdwn text={props.messageText} />
-                        <Show when={props.msg.edited}>
-                          <EditedLabel msg={props.msg} />
-                        </Show>
-                      </>
-                    }
-                    when={shownBlocks()}
+              <ChannelScopeContext value={props.channelId}>
+                <MessageAttachmentsContext value={() => props.msg.attachments}>
+                  <TimeAnchorContext
+                    value={{
+                      get ms() {
+                        return parseFloat(props.msg.ts) * 1000;
+                      },
+                      get tz() {
+                        return props.tz;
+                      },
+                    }}
                   >
-                    {(blocks) => (
-                      <BlockKit
-                        blocks={blocks()}
-                        context={{
-                          botId: props.msg.botId,
-                          botTeamId: props.msg.botTeamId,
-                          botUserId: props.msg.userId,
-                          channelId: props.channelId,
-                          isEphemeral: props.msg.isEphemeral,
-                          messageTs: props.msg.ts,
-                          threadTs: props.msg.threadTs,
-                        }}
-                        onBlocksChange={
-                          props.msg.userId === usersStore.currentUserId() && !props.msg.isEphemeral
-                            ? (next) =>
-                                messagesStore.editMessageText(
-                                  props.channelId,
-                                  props.msg.ts,
-                                  props.msg.text,
-                                  [...next, ...hiddenBlocks()],
-                                )
-                            : undefined
-                        }
-                        trailing={props.msg.edited ? <EditedLabel msg={props.msg} /> : undefined}
-                      />
-                    )}
-                  </Show>
-                </TimeAnchorContext>
-              </MessageAttachmentsContext>
+                    <Show
+                      fallback={
+                        <>
+                          <Mrkdwn text={props.messageText} />
+                          <Show when={props.msg.edited}>
+                            <EditedLabel msg={props.msg} />
+                          </Show>
+                        </>
+                      }
+                      when={shownBlocks()}
+                    >
+                      {(blocks) => (
+                        <BlockKit
+                          blocks={blocks()}
+                          context={{
+                            botId: props.msg.botId,
+                            botTeamId: props.msg.botTeamId,
+                            botUserId: props.msg.userId,
+                            channelId: props.channelId,
+                            isEphemeral: props.msg.isEphemeral,
+                            messageTs: props.msg.ts,
+                            threadTs: props.msg.threadTs,
+                          }}
+                          onBlocksChange={
+                            props.msg.userId === usersStore.currentUserId() &&
+                            !props.msg.isEphemeral
+                              ? (next) =>
+                                  messagesStore.editMessageText(
+                                    props.channelId,
+                                    props.msg.ts,
+                                    props.msg.text,
+                                    [...next, ...hiddenBlocks()],
+                                  )
+                              : undefined
+                          }
+                          trailing={props.msg.edited ? <EditedLabel msg={props.msg} /> : undefined}
+                        />
+                      )}
+                    </Show>
+                  </TimeAnchorContext>
+                </MessageAttachmentsContext>
+              </ChannelScopeContext>
             </div>
           </Show>
         }

@@ -43,8 +43,10 @@ function mount(opts: { files?: File[]; links?: RawAttachment[] }) {
   store.set("draft", opts.files ?? []);
   dispose = render(() => {
     const pendingFiles = createPendingFileState({
+      attached: () => 0,
       disabled: () => false,
       draftKey: () => "draft",
+      feedbackKey: () => "draft",
       store,
     });
     return (

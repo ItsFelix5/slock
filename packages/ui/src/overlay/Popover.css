@@ -3,6 +3,6 @@
 }
 
 .popover {
-  z-index: 10;
+  z-index: var(--z-raised);
   padding: var(--space-xs);
 }

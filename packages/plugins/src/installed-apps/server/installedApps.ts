@@ -10,6 +10,8 @@ type RawApp = {
   is_certified?: boolean;
 };
 
+const MAX_PAGES = 3;
+
 type Page = { apps: RawApp[]; response_metadata?: { next_cursor?: string } };
 
 type InstalledApp = { id: string; name: string; icon?: string; official: boolean };
@@ -26,11 +28,11 @@ function toInstalledApp(app: RawApp): InstalledApp {
 export async function listInstalledApps(
   userId: UserId,
   creds: Credentials | null,
-): Promise<SlackReply<{ apps: InstalledApp[] }>> {
+): Promise<SlackReply<{ apps: InstalledApp[]; truncated: boolean }>> {
   const apps = new Map<string, InstalledApp>();
   const seen = new Set<string>();
   let cursor = "";
-  do {
+  for (let pages = 0; pages < MAX_PAGES; pages++) {
     const page = await callSlack<Page>(
       "admin.apps.installed.list",
       { legacy_integrations: "false", limit: "100", user_id: userId, ...(cursor && { cursor }) },
@@ -41,6 +43,7 @@ export async function listInstalledApps(
     cursor = page.response_metadata?.next_cursor ?? "";
     if (seen.has(cursor)) return { error: "repeated_cursor", ok: false };
     seen.add(cursor);
-  } while (cursor);
-  return { apps: [...apps.values()], ok: true };
+    if (!cursor) break;
+  }
+  return { apps: [...apps.values()], ok: true, truncated: !!cursor };
 }

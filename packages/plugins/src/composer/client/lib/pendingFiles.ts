@@ -1,7 +1,12 @@
+import { service } from "@slock/core/solid";
 import type { SlackFile } from "@slock/types";
 import { createSignal } from "solid-js";
 import { savedUpload, startUpload } from "./attachUpload";
 import { releasePreview } from "./inlineImages";
+
+const MAX_MESSAGE_FILES = 10;
+
+const feedback = service("feedback");
 
 export function createPendingFilesStore() {
   const byDraft = new Map<string, File[]>();
@@ -13,8 +18,10 @@ export function createPendingFilesStore() {
 }
 
 export function createPendingFileState(opts: {
+  attached: () => number;
   disabled: () => boolean;
   draftKey: () => string | undefined;
+  feedbackKey: () => string;
   store: ReturnType<typeof createPendingFilesStore>;
 }) {
   const [files, setFiles] = createSignal<File[]>(() => {
@@ -32,10 +39,19 @@ export function createPendingFileState(opts: {
     else opts.store.delete(key);
   };
 
+  const fit = <T>(picked: T[]) => {
+    const room = Math.max(0, MAX_MESSAGE_FILES - opts.attached() - files().length);
+    if (picked.length > room) {
+      const message = `Up to ${MAX_MESSAGE_FILES} files per message`;
+      feedback.flash(opts.feedbackKey(), message, "error");
+    }
+    return picked.slice(0, room);
+  };
+
   return {
     add(fileList: FileList | File[]) {
       if (opts.disabled()) return;
-      store([...files(), ...Array.from(fileList)]);
+      store([...files(), ...fit(Array.from(fileList))]);
     },
     clear(submittedKey: string) {
       opts.store.delete(submittedKey);
@@ -44,6 +60,7 @@ export function createPendingFileState(opts: {
       setFiles([]);
     },
     files,
+    fit,
     saved: (): SlackFile[] => files().flatMap((file) => savedUpload(file) ?? []),
     remove(target: File) {
       if (opts.disabled()) return;

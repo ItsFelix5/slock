@@ -1,6 +1,5 @@
-import { Delta } from "quill/core";
-
-type Attributes = Record<string, unknown>;
+import { fenceCode, looksLikeCode } from "./codePaste";
+import { type Attributes, type Op, OpList } from "./prose/opList";
 
 export interface MarkdownSupport {
   blocks: boolean;
@@ -32,7 +31,7 @@ const TAB_WIDTH = 4;
 const LINE_BREAK_RE = /\r\n?/g;
 const TRAILING_BREAKS_RE = /\n+$/;
 
-function inlineOps(delta: Delta, text: string, attributes: Attributes) {
+function inlineOps(delta: OpList, text: string, attributes: Attributes) {
   let lastIndex = 0;
   for (const match of text.matchAll(INLINE_RE)) {
     const index = match.index ?? 0;
@@ -58,8 +57,8 @@ function indentWidth(space: string) {
   return space.replaceAll("\t", " ".repeat(TAB_WIDTH)).length;
 }
 
-export function markdownToDelta(text: string, support: MarkdownSupport): Delta {
-  const delta = new Delta();
+export function markdownToOps(text: string, support: MarkdownSupport): Op[] {
+  const delta = new OpList();
   const lines = text.replace(LINE_BREAK_RE, "\n").replace(TRAILING_BREAKS_RE, "").split("\n");
   const widths: number[] = [];
   let inFence = false;
@@ -74,7 +73,8 @@ export function markdownToDelta(text: string, support: MarkdownSupport): Delta {
       continue;
     }
     if (inFence) {
-      delta.insert(raw).insert("\n", { "code-block": true });
+      delta.insert(raw);
+      delta.insert("\n", { "code-block": true });
       continue;
     }
     const list = support.blocks ? (BULLET_RE.exec(raw) ?? ORDERED_RE.exec(raw)) : null;
@@ -96,7 +96,12 @@ export function markdownToDelta(text: string, support: MarkdownSupport): Delta {
       line(raw.replace(QUOTE_RE, ""), { blockquote: true });
     else line(raw);
   }
-  return delta;
+  const last = delta.ops.at(-1);
+  if (typeof last?.insert === "string" && last.insert.endsWith("\n") && !last.attributes) {
+    last.insert = last.insert.slice(0, -1);
+    if (!last.insert) delta.ops.pop();
+  }
+  return delta.ops;
 }
 
 const MARKDOWN_SIGNS_RE =
@@ -104,4 +109,20 @@ const MARKDOWN_SIGNS_RE =
 
 export function looksLikeMarkdown(text: string) {
   return MARKDOWN_SIGNS_RE.test(text);
+}
+
+const SEMANTIC_HTML_RE = /<(?:strong|b|em|i|u|s|a|ul|ol|li|h[1-6]|blockquote|pre|code|table)[\s>]/i;
+
+export function isPlainPasteShortcut(event: KeyboardEvent) {
+  return event.key.toLowerCase() === "v" && event.shiftKey && (event.ctrlKey || event.metaKey);
+}
+
+export function markdownPasteOps(
+  text: string,
+  html: string,
+  support: MarkdownSupport,
+): Op[] | null {
+  const asCode = support.codeBlocks && looksLikeCode(text);
+  if (!(asCode || (looksLikeMarkdown(text) && !SEMANTIC_HTML_RE.test(html)))) return null;
+  return markdownToOps(asCode ? fenceCode(text) : text, support);
 }

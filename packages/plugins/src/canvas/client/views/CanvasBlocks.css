@@ -51,7 +51,7 @@
   z-index: 2;
   width: 8px;
   cursor: col-resize;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .canvas-column-handle:hover,

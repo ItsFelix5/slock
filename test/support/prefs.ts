@@ -21,5 +21,7 @@ export const userPrefs = (patch: Partial<UserPrefs> = {}): UserPrefs => ({
   sectionCollapsed: {},
   sectionSidebar: {},
   sectionSort: {},
+  vipOverridesDnd: false,
+  vipUserIds: [],
   ...patch,
 });

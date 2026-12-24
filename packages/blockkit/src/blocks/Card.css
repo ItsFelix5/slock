@@ -2,7 +2,6 @@
   overflow: hidden;
   width: min(360px, 100%);
   background: var(--composer-bg);
-  border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
 

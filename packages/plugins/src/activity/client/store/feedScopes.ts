@@ -29,7 +29,8 @@ export function createFeedScopes() {
       newest = false,
     ) {
       setScopes((draft) => {
-        draft[key] = { cursor: page.nextCursor, hasMore: hasMoreAfter(page, newest) };
+        const stuck = !newest && page.nextCursor === draft[key]?.cursor;
+        draft[key] = { cursor: page.nextCursor, hasMore: !stuck && hasMoreAfter(page, newest) };
       });
     },
   };

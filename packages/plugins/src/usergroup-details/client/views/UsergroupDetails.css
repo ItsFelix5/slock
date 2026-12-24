@@ -11,6 +11,7 @@
   gap: var(--space-lg);
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .usergroup-details-feedback {
@@ -79,6 +80,7 @@
   min-height: 0;
   padding: var(--space-lg) 20px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .usergroup-details-field {

@@ -9,6 +9,7 @@ export type { BlockKitResolver } from "./context";
 export {
   BlockKitConfirmContext,
   BlockKitResolverContext,
+  ChannelScopeContext,
   EmojiFreezeContext,
   HighlightWordsContext,
   MessageAttachmentsContext,

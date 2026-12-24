@@ -6,6 +6,7 @@
 .view-modal-content {
   padding: var(--space-lg) 20px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .view-modal-footer {
@@ -17,7 +18,7 @@
   position: fixed;
   bottom: var(--space-lg);
   left: 50%;
-  z-index: 1000;
+  z-index: var(--z-top);
   padding: var(--space-sm) var(--space-md);
   font-size: var(--font-size-control);
   color: var(--text-primary);

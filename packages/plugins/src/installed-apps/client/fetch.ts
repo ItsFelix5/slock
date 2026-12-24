@@ -5,17 +5,16 @@ import type { ChannelId, UserId } from "@slock/types";
 
 type InstalledApp = { id: string; name: string; icon?: string; official: boolean };
 
+type InstalledList = { apps: InstalledApp[]; truncated: boolean };
+
 type AppInstallers = { userIds: UserId[]; channelIds: ChannelId[]; hiddenChannels: number };
 
 type RawInstallers = { userIds: string[]; channelIds: string[]; hiddenChannels: number };
 
-async function fetchInstalledApps(userId: UserId, signal: AbortSignal): Promise<InstalledApp[]> {
-  const data = await apiGet<{ apps: InstalledApp[] }>(
-    `/api/users/${userId}/installed-apps`,
-    signal,
-  );
+async function fetchInstalledApps(userId: UserId, signal: AbortSignal): Promise<InstalledList> {
+  const data = await apiGet<InstalledList>(`/api/users/${userId}/installed-apps`, signal);
   if (!data.ok) throw replyError(data, "installed apps lookup failed");
-  return data.apps;
+  return { apps: data.apps, truncated: data.truncated };
 }
 
 async function fetchAppInstallers(appId: string, signal: AbortSignal): Promise<AppInstallers> {
@@ -28,7 +27,7 @@ async function fetchAppInstallers(appId: string, signal: AbortSignal): Promise<A
   };
 }
 
-export const installedApps = defineQuery<UserId, InstalledApp[]>({
+export const installedApps = defineQuery<UserId, InstalledList>({
   load: (userId, { signal }) => fetchInstalledApps(userId, signal),
   name: "installedApps",
 });

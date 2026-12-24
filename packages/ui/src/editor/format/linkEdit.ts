@@ -1,6 +1,6 @@
 import { createSignal, untrack } from "solid-js";
 import { handleLink } from "../../linkClick";
-import Quill from "../quill";
+import type { EditorTarget } from "../editorTarget";
 
 interface LinkEditState {
   anchorEl: HTMLElement;
@@ -11,27 +11,13 @@ interface LinkEditState {
   url: string;
 }
 
-function readLink(
-  quill: Quill,
-  node: HTMLElement,
-): { button: boolean; index: number; length: number; url: string } | undefined {
-  if (!node.isConnected) return;
-  const blot = Quill.find(node, true);
-  if (!(blot && "length" in blot)) return;
-  const index = quill.getIndex(blot);
-  const length = blot.length();
-  const format = quill.getFormat(index, length);
-  return typeof format.link === "string"
-    ? { button: !!format.link_button, index, length, url: format.link }
-    : undefined;
-}
-
 // Links in nested editors also sit inside the outer one, which must leave them alone.
-function ownLink(quill: Quill, target: EventTarget | Node | null) {
-  const element =
-    target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
+function ownLink(target: EditorTarget, node: EventTarget | Node | null) {
+  const element = node instanceof Element ? node : node instanceof Node ? node.parentElement : null;
   const link = element?.closest("a");
-  return link?.closest(".ql-editor") === quill.root && link.getAttribute("href") ? link : undefined;
+  return link?.closest(target.rootSelector) === target.root && link.getAttribute("href")
+    ? link
+    : undefined;
 }
 
 function openTab(link: HTMLAnchorElement, event?: MouseEvent) {
@@ -39,44 +25,42 @@ function openTab(link: HTMLAnchorElement, event?: MouseEvent) {
   window.open(link.href, "_blank", "noopener,noreferrer");
 }
 
-export function caretLink(quill: Quill) {
-  return ownLink(quill, window.getSelection()?.focusNode ?? null);
+export function caretLink(target: EditorTarget) {
+  return ownLink(target, window.getSelection()?.focusNode ?? null);
 }
 
-export function toggleLinkButton(quill: Quill, node: HTMLElement) {
-  const link = readLink(quill, node);
-  if (link) quill.formatText(link.index, link.length, "link_button", !link.button, "user");
+export function toggleLinkButton(target: EditorTarget, node: HTMLElement) {
+  const link = target.linkAt(node);
+  if (link) target.formatText(link, { link_button: !link.button }, "user");
 }
 
-export function followLink(quill: Quill, link: HTMLAnchorElement) {
-  if (quill.isEnabled()) openTab(link);
+export function followLink(target: EditorTarget, link: HTMLAnchorElement) {
+  if (target.isEnabled()) openTab(link);
   else link.click();
 }
 
-export function createLinkEditController(getQuill: () => Quill | undefined) {
+export function createLinkEditController(getTarget: () => EditorTarget | undefined) {
   const [state, setState] = createSignal<LinkEditState | undefined>(undefined);
 
   const close = () => setState(undefined);
 
-  const openFromNode = (node: HTMLElement) => {
-    const quill = getQuill();
-    const link = quill && readLink(quill, node);
-    if (!link) return;
-    setState({ anchorEl: node, ...link, text: node.textContent ?? "" });
+  const openFromNode = (target: EditorTarget, node: HTMLElement) => {
+    const link = target.linkAt(node);
+    if (link) setState({ anchorEl: node, ...link, text: node.textContent ?? "" });
   };
 
   const clicked = (event: MouseEvent) => {
-    const quill = getQuill();
-    const link = quill && ownLink(quill, event.target);
-    return link ? { link, quill } : undefined;
+    const target = getTarget();
+    const link = target && ownLink(target, event.target);
+    return link ? { link, target } : undefined;
   };
 
   const handleClick = (event: MouseEvent) => {
     const found = clicked(event);
     if (!found) return;
-    if (found.quill.isEnabled()) {
+    if (found.target.isEnabled()) {
       event.preventDefault();
-      openFromNode(found.link);
+      openFromNode(found.target, found.link);
     } else if (found.link.isContentEditable && window.getSelection()?.isCollapsed) {
       // Browsers do not follow links inside editable content.
       openTab(found.link, event);
@@ -85,16 +69,16 @@ export function createLinkEditController(getQuill: () => Quill | undefined) {
 
   const handleDoubleClick = (event: MouseEvent) => {
     const found = clicked(event);
-    if (!found?.quill.isEnabled()) return;
+    if (!found?.target.isEnabled()) return;
     event.preventDefault();
     openTab(found.link, event);
   };
 
   const revalidate = () => {
-    const quill = getQuill();
+    const target = getTarget();
     const current = untrack(state);
-    if (!(quill && current)) return;
-    const link = readLink(quill, current.anchorEl);
+    if (!(target && current)) return;
+    const link = target.linkAt(current.anchorEl);
     if (!link) {
       close();
       return;
@@ -109,31 +93,28 @@ export function createLinkEditController(getQuill: () => Quill | undefined) {
   };
 
   const toggleButton = () => {
-    const quill = getQuill();
+    const target = getTarget();
     const current = state();
-    if (!(quill && current)) return;
-    toggleLinkButton(quill, current.anchorEl);
+    if (target && current) toggleLinkButton(target, current.anchorEl);
   };
 
   const update = (url: string, text: string) => {
-    const quill = getQuill();
+    const target = getTarget();
     const current = state();
-    if (!(quill && current)) return;
+    if (!(target && current)) return;
     const cleanUrl = url.trim();
     const cleanText = text || cleanUrl;
-    if (!cleanText) return;
-    if (cleanUrl === current.url && cleanText === current.text) return;
-    const link = readLink(quill, current.anchorEl);
+    if (!cleanText || (cleanUrl === current.url && cleanText === current.text)) return;
+    const link = target.linkAt(current.anchorEl);
     if (!link) return;
-    const attrs = quill.getFormat(link.index, link.length);
-    attrs.link = cleanUrl || undefined;
     if (cleanText === current.text) {
-      quill.formatText(link.index, link.length, "link", cleanUrl, "api");
+      target.formatText(link, { link: cleanUrl }, "api");
       return;
     }
-    const Delta = Quill.import("delta");
-    quill.updateContents(
-      new Delta().retain(link.index).delete(link.length).insert(cleanText, attrs),
+    target.replaceText(
+      link,
+      cleanText,
+      { ...target.getFormat(link), link: cleanUrl || undefined },
       "api",
     );
   };

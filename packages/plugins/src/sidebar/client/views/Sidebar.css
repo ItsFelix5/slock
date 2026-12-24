@@ -13,6 +13,7 @@
   flex: 1;
   padding: var(--space-md);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .sidebar-top {
@@ -54,8 +55,8 @@
 
 .sidebar-nav {
   flex-shrink: 0;
-  gap: 2px;
-  margin: 10px 10px var(--space-xs);
+  gap: var(--space-2xs);
+  margin: var(--space-xs) 10px var(--space-xs);
   padding: 3px;
   background: var(--rail-bg);
   border-radius: var(--radius-pill);
@@ -128,11 +129,12 @@
   position: absolute;
   inset: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .sidebar-resource-error {
   gap: 6px;
-  margin: 6px 10px 2px;
+  margin: 6px 10px var(--space-2xs);
   padding: 7px var(--space-sm);
   font-size: var(--font-size-meta);
   color: var(--error-text);

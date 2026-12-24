@@ -67,7 +67,7 @@ export async function fetchChannelMembers(
   if (!data.ok) throw replyError(data, "edge users/list failed");
   return {
     members: (data.results ?? []).filter((u) => !u.deleted).map(mapUser),
-    nextCursor: data.next_marker || undefined,
+    nextCursor: data.next_marker && data.next_marker !== marker ? data.next_marker : undefined,
   };
 }
 export async function fetchChannelManagerIds(

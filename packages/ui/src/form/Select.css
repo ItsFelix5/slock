@@ -1,0 +1,41 @@
+.select {
+  display: inline-block;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+.select-trigger {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  cursor: pointer;
+}
+
+.select-trigger:disabled {
+  cursor: not-allowed;
+}
+
+.select-trigger.select-compact {
+  font-size: var(--font-size-meta);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.select-caret {
+  flex-shrink: 0;
+  color: var(--text-dim);
+}
+
+.select-menu {
+  min-width: 160px;
+  max-height: 280px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.select-note {
+  margin-left: auto;
+  font-size: var(--font-size-meta);
+}

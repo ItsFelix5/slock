@@ -3,5 +3,4 @@
   height: var(--header-action-size);
   padding: 0 var(--space-sm);
   font-size: var(--font-size-meta);
-  font-weight: 500;
 }

@@ -40,7 +40,7 @@ export default function ComposerAttachMenu(props: {
         <Slot
           addFiles={props.onFilesSelected}
           close={() => props.onOpenChange(false)}
-          quill={props.editor.quill}
+          editor={props.editor.editor}
           showPopover={props.editor.showPopover}
           pickFiles={() => fileInputRef?.click()}
           point="composer.attach"

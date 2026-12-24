@@ -7,6 +7,7 @@ import { SLASH_COMMAND_RE } from "@slock/plugins/slash-commands/client/api";
 import { broadcastRangeOf } from "@slock/slack";
 import { blockPreviewText } from "@slock/slack/client";
 import type { ChannelId, SlackFile, Ts } from "@slock/types";
+import type { Op } from "@slock/ui/editor/prose";
 import type { ComposerProps } from "./composerTypes";
 import { runAfterSend } from "./lib/afterSend";
 import { uploadAll, uploadForSend } from "./lib/attachUpload";
@@ -22,19 +23,19 @@ const messagesStore = service("messages");
 
 const slashCommands = service("slash-commands");
 
-interface SubmitEditor<Contents extends { ops: DeltaOp[] }> {
-  getContents(): Contents;
-  setText(text: string): unknown;
+interface SubmitEditor {
+  getOps(): DeltaOp[];
+  setOps(ops: Op[]): unknown;
 }
 
-export function createComposerSubmitHandler<Contents extends { ops: DeltaOp[] }>(deps: {
+export function createComposerSubmitHandler(deps: {
   channelId: () => ChannelId | undefined;
   clearDraftAfterSend: (postedDraftId: string | undefined, sharedFiles: boolean) => Promise<void>;
   draft: () => PostedDraft | undefined;
   editing: () => ComposerProps["editing"];
   existingFiles: () => SlackFile[];
   feedbackKey: () => string;
-  getQuill: () => SubmitEditor<Contents> | undefined;
+  getEditor: () => SubmitEditor | undefined;
   keepFailed: Services["drafts"]["keepFailed"];
   linkPreviews: {
     urlsToSend: () => Promise<string[]>;
@@ -52,16 +53,16 @@ export function createComposerSubmitHandler<Contents extends { ops: DeltaOp[] }>
 
   async function handleSubmit() {
     if (!deps.channelId()) return;
-    const quill = deps.getQuill();
-    if (!quill) return;
-    const rawText = mrkdwnText(quill.getContents().ops);
+    const editor = deps.getEditor();
+    if (!editor) return;
+    const rawText = mrkdwnText(editor.getOps());
     const text = rawText.trim();
     const hasFiles = deps.pendingFiles.files().length > 0 || deps.existingFiles().length > 0;
     const editing = deps.editing();
     if (!(text || hasFiles || editing)) return;
     if (editing) {
       if (deps.sending()) return;
-      const built = buildRichTextBlocks(quill.getContents().ops);
+      const built = buildRichTextBlocks(editor.getOps());
       const { attached: newFiles } = splitInline(built, deps.pendingFiles.files());
       if (editing.newFilesError && newFiles.length > 0) {
         feedback.flash(deps.feedbackKey(), editing.newFilesError, "error");
@@ -89,13 +90,13 @@ export function createComposerSubmitHandler<Contents extends { ops: DeltaOp[] }>
     if (submitting) return;
     submitting = true;
     try {
-      await send(quill, rawText, text);
+      await send(editor, rawText, text);
     } finally {
       submitting = false;
     }
   }
 
-  async function send(quill: SubmitEditor<Contents>, rawText: string, text: string) {
+  async function send(editor: SubmitEditor, rawText: string, text: string) {
     const channelId = deps.channelId();
     if (!channelId) return;
     const threadTs = deps.threadTs();
@@ -106,7 +107,7 @@ export function createComposerSubmitHandler<Contents extends { ops: DeltaOp[] }>
     const builtBlocks =
       (isSlashAttempt && pendingFiles.length + savedFiles.length === 0) || !text
         ? undefined
-        : buildRichTextBlocks(quill.getContents().ops);
+        : buildRichTextBlocks(editor.getOps());
     const isBroadcast = !!broadcastRangeOf({ blocks: builtBlocks, text });
     const typedBlocks =
       isBroadcast && builtBlocks ? withoutPendingImages(builtBlocks) : builtBlocks;
@@ -141,17 +142,17 @@ export function createComposerSubmitHandler<Contents extends { ops: DeltaOp[] }>
       }
     }
     const previewUrls = await deps.linkPreviews.urlsToSend();
-    const unfurl = replyTo ? [...previewUrls, replyTo.permalink] : previewUrls;
+    const unfurl = replyTo ? [...new Set([...previewUrls, replyTo.permalink])] : previewUrls;
     const postsDraft = !((isSlashAttempt && !hasFiles) || isBroadcast);
     const draft = postsDraft ? deps.draft() : undefined;
-    const submittedContents = quill.getContents();
+    const submittedOps = editor.getOps();
     await submitComposerPayload({
       blocks,
       hasFiles,
       isSlashAttempt,
       onError: (err) => {
         const returned = deps.keepFailed({
-          blocks: withoutPendingImages(buildRichTextBlocks(submittedContents.ops)),
+          blocks: withoutPendingImages(buildRichTextBlocks(submittedOps)),
           channelId,
           draft,
           files: { attached: pendingFiles, saved: savedFiles },
@@ -164,7 +165,7 @@ export function createComposerSubmitHandler<Contents extends { ops: DeltaOp[] }>
         feedback.flash(deps.feedbackKey(), shown, "error");
       },
       onSuccess: () => {
-        quill.setText("\n");
+        editor.setOps([{ insert: "\n" }]);
         deps.setExistingFiles([]);
         void deps.clearDraftAfterSend(draft?.id, hasFiles && !isBroadcast);
         deps.onSent();

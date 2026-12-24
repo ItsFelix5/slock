@@ -1,0 +1,92 @@
+.disclosure-row {
+  padding: calc(var(--space-md) + var(--row-padding-offset)) 0;
+}
+
+.disclosure-row + .disclosure-row {
+  border-top: 1px solid var(--border);
+}
+
+.disclosure-head {
+  gap: var(--space-md);
+}
+
+.disclosure-toggle {
+  flex: 1;
+  gap: var(--space-sm);
+  min-width: 0;
+  text-align: left;
+  color: var(--text-secondary);
+}
+
+.disclosure-text {
+  min-width: 0;
+}
+
+.disclosure-title {
+  font-size: var(--font-size-control);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.disclosure-toggle:hover .disclosure-title {
+  text-decoration: underline;
+}
+
+.disclosure-summary {
+  font-size: var(--font-size-meta);
+  color: var(--text-dim);
+}
+
+.disclosure-body {
+  gap: var(--space-sm);
+  padding: var(--space-md) 0 0 var(--space-2xl);
+}
+
+.disclosure-field {
+  display: flex;
+  gap: var(--space-md);
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--space-3xl);
+}
+
+.disclosure-label {
+  margin-top: var(--space-sm);
+  font-size: var(--font-size-meta);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.disclosure-empty {
+  font-size: var(--font-size-meta);
+  color: var(--text-dim);
+}
+
+.disclosure-action {
+  align-self: flex-start;
+}
+
+.disclosure-picker {
+  position: relative;
+}
+
+.disclosure-picker .compose-picker {
+  top: 0;
+  right: auto;
+  left: 0;
+  width: 100%;
+}
+
+.disclosure-end {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+.disclosure-form {
+  gap: var(--space-sm);
+}
+
+.disclosure-body > .btn-danger {
+  margin-left: calc(var(--space-md) * -1);
+}

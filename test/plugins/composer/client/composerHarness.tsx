@@ -2,7 +2,7 @@ import { createHost } from "@slock/core";
 import { setHost, solidReactive } from "@slock/core/solid";
 import { parseChannelId } from "@slock/slack";
 import type { Block } from "@slock/types";
-import Quill, { Delta } from "@slock/ui/editor/quill";
+import type { ProseEditor } from "@slock/ui/editor/prose";
 import { render } from "@solidjs/web";
 import type { ComposerProps } from "../../../../packages/plugins/src/composer/client/composerTypes";
 import {
@@ -12,13 +12,12 @@ import {
 import { buildRichTextBlocks } from "../../../../packages/plugins/src/composer/client/lib/richTextBuild";
 import Composer from "../../../../packages/plugins/src/composer/client/views/Composer";
 import { createFakeEnv } from "../../../support/core";
+import { type Modifiers, pressKey, typeText } from "../../../support/prose";
 import { fakeDraftServer } from "../../drafts/client/fakeDraftServer";
-import { composerServices, type Outbox, type SentMessage } from "./composerServices";
-
-type Modifiers = { shift?: boolean; mod?: boolean };
+import { composerServices, editorIn, type Outbox, type SentMessage } from "./composerServices";
 
 export interface ComposerFixture {
-  quill: Quill;
+  editor: ProseEditor;
   sent: SentMessage[];
   server: Awaited<ReturnType<typeof fakeDraftServer>>;
   blocks(): Block[];
@@ -51,13 +50,6 @@ export async function bootComposerHost() {
   await host.register(...composerServices(outbox));
 }
 
-function findQuill(host: HTMLElement): Quill {
-  const container = host.querySelector(".ql-editor-root");
-  const found = container && Quill.find(container);
-  if (!(found instanceof Quill)) throw new Error("composer did not mount an editor");
-  return found;
-}
-
 export async function mountComposer(
   props: Partial<ComposerProps> = {},
   View = Composer,
@@ -68,30 +60,20 @@ export async function mountComposer(
   document.body.append(host);
   const dispose = render(() => <View channelId={parseChannelId("C1")} {...props} />, host);
   await settle();
-  const quill = findQuill(host);
-  quill.focus();
+  const editor = editorIn(host);
+  editor.focus();
 
   const dispatchClipboard = (type: "copy" | "cut" | "paste", data = new DataTransfer()) => {
-    quill.root.dispatchEvent(
+    editor.root.dispatchEvent(
       new ClipboardEvent(type, { bubbles: true, cancelable: true, clipboardData: data }),
     );
     return data;
   };
 
-  const press = (key: string, modifiers: Modifiers = {}) => {
-    const event = new KeyboardEvent("keydown", {
-      bubbles: true,
-      cancelable: true,
-      ctrlKey: modifiers.mod,
-      key,
-      shiftKey: modifiers.shift,
-    });
-    quill.root.dispatchEvent(event);
-    return event;
-  };
+  const press = (key: string, modifiers?: Modifiers) => pressKey(editor, key, modifiers);
 
   return {
-    blocks: () => buildRichTextBlocks(quill.getContents().ops),
+    blocks: () => buildRichTextBlocks(editor.getOps()),
     copy: () => dispatchClipboard("copy"),
     cut: () => dispatchClipboard("cut"),
     dispose() {
@@ -103,18 +85,19 @@ export async function mountComposer(
       outbox.failNext = true;
     },
     fill(ops) {
-      quill.setContents(new Delta(ops.length ? [...ops] : [{ insert: "\n" }]), "api");
-      quill.history.clear();
-      quill.setSelection(quill.getLength() - 1, 0, "silent");
+      editor.focus();
+      editor.setOps(ops.length ? ops : [{ insert: "\n" }]);
+      editor.clearHistory();
+      editor.setSelection(editor.getLength() - 1, 0, "silent");
     },
-    mrkdwn: () => mrkdwnText(quill.getContents().ops),
+    mrkdwn: () => mrkdwnText(editor.getOps()),
     paste: (data) => {
       dispatchClipboard("paste", data);
     },
+    editor,
     press,
-    quill,
-    select: (index, length = 0) => quill.setSelection(index, length, "user"),
-    selectAll: () => quill.setSelection(0, quill.getLength() - 1, "user"),
+    select: (index, length = 0) => editor.setSelection(index, length, "user"),
+    selectAll: () => editor.setSelection(0, editor.getLength() - 1, "user"),
     async send() {
       const before = outbox.sent.length;
       press("Enter");
@@ -125,21 +108,6 @@ export async function mountComposer(
     },
     sent: outbox.sent,
     server,
-    type(text) {
-      for (const char of text) {
-        if (press(char).defaultPrevented) continue;
-        const range = quill.getSelection(true);
-        const caret = range.index + char.length;
-        const moveCaret = (event: string) => {
-          if (event === "text-change") quill.setSelection(caret, 0, "silent");
-        };
-        quill.on("editor-change", moveCaret);
-        quill.updateContents(
-          new Delta().retain(range.index).delete(range.length).insert(char),
-          "user",
-        );
-        quill.off("editor-change", moveCaret);
-      }
-    },
+    type: (text) => typeText(editor, text),
   };
 }

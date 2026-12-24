@@ -38,6 +38,20 @@ describe("listInstalledApps", () => {
     expect(reply.ok && reply.apps.map((a) => a.id)).toEqual(["A1", "A2"]);
   });
 
+  test("stops at the page cap and reports truncation", async () => {
+    env.fetch.respond(/admin\.apps\.installed\.list/, ({ init }) => {
+      const cursor = new URLSearchParams(String(init?.body)).get("cursor") ?? "";
+      return Response.json({
+        apps: [app(`A${cursor}`)],
+        ok: true,
+        response_metadata: { next_cursor: `${cursor}x` },
+      });
+    });
+    const reply = await listInstalledApps(uid("U1"), creds);
+    expect(reply.ok && reply.truncated).toBe(true);
+    expect(env.fetch.calls.length).toBe(3);
+  });
+
   test("stops when Slack repeats a cursor", async () => {
     env.fetch.respond(/admin\.apps\.installed\.list/, () =>
       Response.json({ apps: [app("A1")], ok: true, response_metadata: { next_cursor: "same" } }),

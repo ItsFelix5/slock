@@ -5,6 +5,7 @@ import type { DeviceKind } from "../call/devices";
 import "./Controls.css";
 import { DeviceList } from "./deviceMenus";
 import type { Lobby } from "./lobby";
+import MicMeter from "./MicMeter";
 import VideoView from "./VideoView";
 
 const huddles = service("huddles");
@@ -51,9 +52,7 @@ export default function HuddlePeekDevices(props: { devices: MediaDeviceInfo[]; l
         />
         <div class="huddle-peek-picker flex-col grow">
           <DevicePicker devices={props.devices} kind="audioinput" />
-          <div class={["huddle-meter", { muted: lobby.muted() }]}>
-            <div class="huddle-meter-fill" style={{ width: `${lobby.level() * 100}%` }} />
-          </div>
+          <MicMeter level={lobby.level()} muted={lobby.muted()} />
         </div>
       </div>
       <div class="flex-align-center gap-sm">

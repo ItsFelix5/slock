@@ -60,22 +60,12 @@
   background: var(--active-bg);
 }
 
-.files-links-sort-select {
-  flex-shrink: 0;
-  padding: 6px var(--space-sm);
-  font-size: var(--font-size-meta);
-  font-weight: 600;
-  color: var(--text-dim);
-  background: var(--composer-bg);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-}
-
 .files-links-body {
   flex: 1;
   min-height: 0;
   padding: 0 var(--space-lg) 20px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .files-links-empty {
@@ -152,7 +142,7 @@
 }
 
 .files-links-card-body {
-  gap: 2px;
+  gap: var(--space-2xs);
   padding: var(--space-sm) 10px;
 }
 

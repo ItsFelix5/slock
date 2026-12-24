@@ -1,6 +1,6 @@
 import { service } from "@slock/core/solid";
 import type { MessageAuthorBadgeProps } from "@slock/plugins/messages/client/api";
-import AuthorHoverCard from "@slock/plugins/messages/client/views/parts/AuthorHoverCard";
+import AuthorHoverCard from "@slock/plugins/messages/client/api/AuthorHoverCard";
 import { Avatar, DEFAULT_AVATAR_COLOR } from "@slock/ui";
 import { Show } from "solid-js";
 import { type SenderApp, senderApp } from "../senderApp";

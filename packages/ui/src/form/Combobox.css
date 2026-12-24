@@ -16,7 +16,7 @@
 .combobox-input {
   flex: 1;
   min-width: 80px;
-  padding: 2px 0;
+  padding: var(--space-2xs) 0;
   font: inherit;
   color: inherit;
   background: none;
@@ -50,6 +50,7 @@
   max-height: 240px;
   padding: var(--space-xs);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .combobox-empty {

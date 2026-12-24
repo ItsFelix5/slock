@@ -1,7 +1,7 @@
 .resize-handle {
   position: absolute;
   top: 0;
-  z-index: 10;
+  z-index: var(--z-raised);
   width: 5px;
   height: 100%;
   padding: 0;

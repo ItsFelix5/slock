@@ -2,6 +2,8 @@ import type { CycleTarget } from "@slock/plugins/sidebar/client/api";
 import type { ChannelId } from "@slock/types";
 import type { Accessor, Component } from "solid-js";
 
+export const UNREAD_MARKS = "unread-marks";
+
 export type HomeSectionProps = { unreadsOnly: Accessor<boolean> };
 
 type HomeChannelRows = {

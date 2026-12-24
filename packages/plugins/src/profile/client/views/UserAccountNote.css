@@ -1,7 +1,7 @@
 .user-account-note {
   width: fit-content;
   max-width: 100%;
-  padding: 2px var(--space-sm);
+  padding: var(--space-2xs) var(--space-sm);
   margin: var(--space-xs) 0 0;
   font-size: var(--font-size-secondary);
   font-weight: 600;

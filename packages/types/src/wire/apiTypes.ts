@@ -128,6 +128,8 @@ export type UserPrefs = {
   frecency: Record<string, { count: number; lastVisit: number }>;
   channelNotifications: Record<ChannelId, ChannelNotify>;
   highlightWords: string[];
+  vipOverridesDnd: boolean;
+  vipUserIds: UserId[];
   sectionSort: Record<string, SectionSort>;
   sectionSidebar: Record<string, "hid" | "active" | "all">;
   sectionCollapsed: Record<string, boolean>;

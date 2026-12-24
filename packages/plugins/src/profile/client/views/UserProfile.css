@@ -11,6 +11,7 @@
   min-height: 0;
   padding: 20px 20px var(--space-2xl);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .user-profile-feedback {
@@ -79,8 +80,8 @@ button.user-profile-avatar:disabled {
 
 .user-profile-presence {
   position: absolute;
-  right: -4px;
-  bottom: -4px;
+  right: calc(-1 * var(--space-xs));
+  bottom: calc(-1 * var(--space-xs));
   width: 18px;
   height: 18px;
   background: var(--presence-active);
@@ -98,12 +99,10 @@ button.user-profile-presence {
   appearance: none;
 }
 
-button.user-profile-presence:not(.away) {
-  background-color: var(--presence-active);
-}
-
-button.user-profile-presence.away {
-  background-color: var(--presence-away);
+.pronouns {
+  font-size: 0.9em;
+  font-weight: 400;
+  color: var(--text-dim);
 }
 
 .user-profile-name {
@@ -117,39 +116,33 @@ button.user-profile-presence.away {
   white-space: nowrap;
 }
 
-.user-profile-title {
-  margin: 2px 0 0;
+.user-profile-name .pronouns {
   font-size: var(--font-size-secondary);
 }
 
-.user-profile-original-name {
-  margin: 2px 0 0;
+.user-profile-title {
+  margin: var(--space-2xs) 0 0;
+  font-size: var(--font-size-secondary);
+  color: var(--text-secondary);
+}
+
+.user-profile-sublines {
+  margin-top: var(--space-2xs);
+  font-size: var(--font-size-meta);
+  color: var(--text-dim);
+}
+
+.user-profile-sublines > p {
+  margin: 0;
 }
 
 .user-profile-meta {
   margin: 10px 0 0;
 }
 
-.user-profile-actions {
-  display: flex;
-  gap: var(--space-sm);
+.user-profile-message {
+  width: 100%;
   margin-top: var(--space-lg);
-}
-
-.user-profile-message-btn {
-  flex: 1;
-  gap: 6px;
-  padding: 9px var(--space-md);
-  font-size: var(--font-size-secondary);
-  font-weight: 700;
-  color: var(--text-on-accent);
-  background: var(--accent);
-  border: none;
-  border-radius: var(--radius-control);
-}
-
-.user-profile-message-btn:hover:not(:disabled) {
-  background: var(--accent-hover);
 }
 
 .user-profile-section {
@@ -189,12 +182,6 @@ button.user-profile-presence.away {
   text-decoration: underline;
 }
 
-.pronouns {
-  font-size: 0.9em;
-  font-weight: 400;
-  color: var(--text-dim);
-}
-
 .user-profile-edit-name {
   gap: 2px;
   margin-top: var(--space-md);
@@ -224,15 +211,6 @@ button.user-profile-presence.away {
 .user-profile-pronouns-input {
   font-size: var(--font-size-secondary);
   color: var(--text-secondary);
-}
-
-textarea.user-profile-title-input {
-  display: block;
-  width: 100%;
-  overflow: hidden;
-  field-sizing: content;
-  line-height: 1.35;
-  resize: none;
 }
 
 .user-profile-field-input {
@@ -271,4 +249,13 @@ textarea.user-profile-title-input {
 .user-profile-field-input:disabled {
   cursor: wait;
   opacity: 0.65;
+}
+
+textarea.user-profile-title-input {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  field-sizing: content;
+  line-height: 1.35;
+  resize: none;
 }

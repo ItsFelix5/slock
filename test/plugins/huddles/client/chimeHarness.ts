@@ -43,6 +43,7 @@ export const server = {
         uint(2, 25),
       ),
     ),
+  leaveAck: () => frame(10),
   ping: (id: number) => frame(19, nested(20, uint(1, 1), uint(2, id))),
   subscribeAck: () => frame(4, nested(7, text(3, "v=0\r\n"))),
 };

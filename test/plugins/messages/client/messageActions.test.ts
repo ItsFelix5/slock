@@ -30,9 +30,9 @@ async function startActions(confirm: () => Promise<boolean>) {
       ctx.provide(
         "messages",
         partialService<Services["messages"]>({
-          deleteMessageAt: async (_channelId, ts) => {
+          deleteMessageAt: (_channelId, ts) => {
             deleted.push(ts);
-            return true;
+            return Promise.resolve(true);
           },
           dismissMessage: (_channelId, ts) => void dismissed.push(ts),
         }),

@@ -1,24 +1,27 @@
 import { getHost } from "@slock/core/solid";
-import type Quill from "@slock/ui/editor/quill";
+import type { ProseEditor } from "@slock/ui/editor/prose";
 import type { JSX } from "@solidjs/web";
 import { createSignal, Show } from "solid-js";
 import type { ComposerEditor, ComposerProps } from "../api";
 
-export function createEditorPlugins(getQuill: () => Quill | undefined, props?: ComposerProps) {
+export function createEditorPlugins(
+  getEditor: () => ProseEditor | undefined,
+  props?: ComposerProps,
+) {
   const [popover, setPopover] = createSignal<(close: () => void) => JSX.Element>();
-  const editor: ComposerEditor = {
+  const host: ComposerEditor = {
+    editor: getEditor,
     props,
-    quill: getQuill,
     showPopover: (render) => setPopover(() => render),
   };
 
   return {
-    bind(quill: Quill): Array<() => void> {
+    bind(editor: ProseEditor): Array<() => void> {
       return getHost()
         .items("composer.editor")
-        .flatMap((bind) => bind(quill, editor) ?? []);
+        .flatMap((bind) => bind(editor, host) ?? []);
     },
-    editor,
+    editor: host,
     popover: () => (
       <Show when={popover()}>
         {(render) => <div class="composer-popover">{render()(() => setPopover(undefined))}</div>}

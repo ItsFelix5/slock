@@ -21,25 +21,19 @@
 .bk-table th {
   padding: 4px var(--space-sm);
   vertical-align: top;
-  border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
 }
 
 .bk-table th {
   font-weight: 700;
+  color: var(--text-secondary);
+  border-bottom-color: var(--border-strong);
 }
 
-.bk-table .bk-rt-section,
-.bk-table .bk-quote,
-.bk-table .bk-codeblock {
+.bk-table :is(.bk-rt-section, .bk-quote, .bk-codeblock) {
   word-break: normal;
 }
 
 .bk-table tbody tr:last-child :is(td, th) {
   border-bottom: 0;
-}
-
-.bk-table td:last-child,
-.bk-table th:last-child {
-  border-right: 0;
 }

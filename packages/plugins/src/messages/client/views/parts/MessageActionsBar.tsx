@@ -1,7 +1,7 @@
 import type { Ts } from "@slock/types";
 import { IconButton, Menu } from "@slock/ui";
 import type { MessageBarProps } from "../../api";
-import { BarActions, MenuActions } from "../../api/MessageActions";
+import { BarActions, MenuActions } from "../../api/messageActionSlots";
 
 export default function MessageActionsBar(
   props: MessageBarProps & {

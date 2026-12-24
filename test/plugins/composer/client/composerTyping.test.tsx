@@ -15,7 +15,7 @@ beforeEach(() => composer.fill([]));
 
 afterAll(() => composer.dispose());
 
-const ops = () => composer.quill.getContents().ops;
+const ops = () => composer.editor.getOps();
 
 describe("inline marks while typing", () => {
   test.each([
@@ -52,7 +52,7 @@ describe("line prefixes", () => {
     ["### title", { header: 3 }],
   ])("%s", (typed, attributes) => {
     composer.type(typed);
-    const [text] = typed.split(" ").slice(1);
+    const text = typed.slice(typed.indexOf(" ") + 1);
     expect(ops()).toEqual([{ insert: text }, { attributes, insert: "\n" }]);
   });
 
@@ -118,12 +118,12 @@ describe("undo", () => {
 
   test("redo brings an undone edit back", async () => {
     composer.type("one");
-    composer.quill.history.cutoff();
+    composer.editor.endHistoryGroup();
     composer.type(" two");
     composer.press("z", { mod: true });
-    expect(composer.quill.getText()).toBe("one\n");
+    expect(composer.editor.getText()).toBe("one\n");
     composer.press("z", { mod: true, shift: true });
-    expect(composer.quill.getText()).toBe("one two\n");
+    expect(composer.editor.getText()).toBe("one two\n");
     await settle();
   });
 });
@@ -132,7 +132,7 @@ describe("custom suggestions", () => {
   test("a date suggestion becomes a date embed", () => {
     const insert = "<!date^1700000000^{date_pretty}|Nov 14th, 2023>";
     insertSuggestionAt(
-      composer.quill,
+      composer.editor,
       0,
       0,
       { description: "", id: "d", insert, kind: "custom", name: "Nov 14th" },
@@ -183,11 +183,11 @@ describe("format shortcuts", () => {
 describe("tag format", () => {
   test("applies a color, recolors and removes it", () => {
     composer.fill([{ insert: "word\n" }]);
-    composer.quill.formatText(0, 4, "tag", "red", "user");
+    composer.editor.formatText(0, 4, { tag: "red" }, "user");
     expect(ops()).toEqual([{ attributes: { tag: "red" }, insert: "word" }, { insert: "\n" }]);
-    composer.quill.formatText(0, 4, "tag", "blue", "user");
+    composer.editor.formatText(0, 4, { tag: "blue" }, "user");
     expect(ops()).toEqual([{ attributes: { tag: "blue" }, insert: "word" }, { insert: "\n" }]);
-    composer.quill.formatText(0, 4, "tag", false, "user");
+    composer.editor.formatText(0, 4, { tag: false }, "user");
     expect(ops()).toEqual([{ insert: "word\n" }]);
   });
 

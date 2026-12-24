@@ -2,6 +2,6 @@
   "id": "sidebar-typing",
   "category": "Looks and layout",
   "name": "Typing in sidebar",
-  "requires": ["home", "typing"],
+  "requires": ["conversations", "focus", "home", "prefs", "typing"],
   "boot": true
 }

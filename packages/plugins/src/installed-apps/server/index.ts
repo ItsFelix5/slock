@@ -13,7 +13,7 @@ const setup: Setup = (ctx) => {
       route("GET", "users/:id/installed-apps", async (request) => {
         const reply = await listInstalledApps(request.params.id, request.creds);
         if (!reply.ok) return errorResponse(reply.error, 502);
-        return jsonResponse({ apps: reply.apps });
+        return jsonResponse({ apps: reply.apps, truncated: reply.truncated });
       }),
       route("GET", "apps/:id/installers", async (request) => {
         if (!APP_ID_RE.test(request.params.id)) return errorResponse("invalid_app", 400);

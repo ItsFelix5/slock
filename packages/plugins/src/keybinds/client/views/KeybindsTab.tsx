@@ -1,8 +1,8 @@
 import { service } from "@slock/core/solid";
 import {
   ariaBoolean,
+  Button,
   comboLabel,
-  Icon,
   inside,
   KeybindField,
   listNavigationIndex,
@@ -167,9 +167,7 @@ export default function KeybindsTab() {
     <>
       <div class="settings-row flex-between">
         <h2>Keybinds</h2>
-        <button class="settings-status-clear btn-reset busy" onClick={resetAll} type="button">
-          Reset all
-        </button>
+        <Button onClick={resetAll}>Reset all</Button>
       </div>
 
       <div class="settings-add-row flex-align-center">
@@ -182,15 +180,13 @@ export default function KeybindsTab() {
           type="text"
           value={query()}
         />
-        <button
+        <Button
           aria-pressed={ariaBoolean(finder.recording())}
-          class="settings-status-clear settings-keybind-find btn-reset flex-align-center busy"
+          class={["settings-keybind-find", { active: finder.recording() }]}
           onClick={finder.start}
-          type="button"
         >
-          <Icon name="keyboard" size={14} />
           Find by keys
-        </button>
+        </Button>
       </div>
 
       <div onFocusIn={onListFocusIn} onKeyDown={redirectTypingToSearch} ref={listRef}>

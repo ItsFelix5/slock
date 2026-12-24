@@ -1,6 +1,6 @@
 import { defined, narrowByType } from "@slock/core";
 import type { Block, ImageBlock } from "@slock/types";
-import type Quill from "@slock/ui/editor/quill";
+import type { ProseEditor } from "@slock/ui/editor/prose";
 import { uploadAll } from "./attachUpload";
 import type { DeltaOp } from "./deltaLines";
 import { type ImageValue, imageValue } from "./embedValues";
@@ -10,14 +10,13 @@ export const INLINE_IMAGE_TYPE = "application/x-slock-inline-image";
 const INLINE_IMAGE_MIME = /^image\/(?:png|jpe?g|gif)$/;
 const keys = new WeakMap<File, string>();
 const previews = new WeakMap<File, string>();
-let keyCount = 0;
 
 export const isInlinable = (file: File) => INLINE_IMAGE_MIME.test(file.type);
 
 export function fileKey(file: File): string {
   let key = keys.get(file);
   if (!key) {
-    key = `pending-${++keyCount}`;
+    key = `pending-${crypto.randomUUID()}`;
     keys.set(file, key);
   }
   return key;
@@ -39,10 +38,9 @@ export function releasePreview(file: File) {
   previews.delete(file);
 }
 
-export function insertInlineImage(quill: Quill, index: number, file: File) {
+export function insertInlineImage(editor: ProseEditor, index: number, file: File) {
   const value: ImageValue = { key: fileKey(file), name: file.name, src: previewUrl(file) };
-  quill.insertEmbed(index, "inlineImage", value, "user");
-  quill.setSelection(index + 1, 0, "silent");
+  editor.replaceOps(index, 0, [{ insert: { inlineImage: value } }]);
 }
 
 export function inlineImageKeys(ops: readonly DeltaOp[]): Set<string> {

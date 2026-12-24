@@ -15,6 +15,8 @@ describe("safeUrl", () => {
     ["mailto:felix@example.com", "mailto:felix@example.com"],
     ["tel:+32123456", "tel:+32123456"],
     ["slack://channel?team=T1&id=C1", "slack://channel?team=T1&id=C1"],
+    ["forms.k.hackclub.dev", "https://forms.k.hackclub.dev"],
+    ["example.com:8080/a?b=1", "https://example.com:8080/a?b=1"],
   ])("keeps %p", (input, expected) => {
     expect(safeUrl(input)).toBe(expected);
   });
@@ -26,7 +28,8 @@ describe("safeUrl", () => {
     "vbscript:msgbox",
     "file:///etc/passwd",
     "//example.com",
-    "example.com",
+    "/relative/path",
+    "example",
     "",
     "   ",
   ])("rejects %p", (input) => {

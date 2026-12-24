@@ -9,6 +9,7 @@ import { useSuggestShortcuts } from "@slock/plugins/composer/client/api/editor/u
 import { useSuggestUi } from "@slock/plugins/composer/client/api/editor/useSuggestUi";
 import type { CanvasAccess, FileId } from "@slock/types";
 import type Quill from "@slock/ui/editor/quill";
+import { quillTextEditor } from "@slock/ui/editor/quillTextEditor";
 import { createEffect, createSignal, onCleanup, Show, untrack } from "solid-js";
 import { type DiffEntry, newSectionId } from "../../protocol/api";
 import { createCanvasCommandContext } from "../lib/canvasCommandContext";
@@ -135,7 +136,7 @@ export default function CanvasEditor(props: {
         return;
       }
       caretIndex = insertSuggestionAt(
-        quill,
+        quillTextEditor(quill),
         state.start,
         caretIndex - state.start,
         item,
@@ -173,7 +174,7 @@ export default function CanvasEditor(props: {
       if (!canComment) return;
       sync.markDirty();
       outline.schedule();
-      syncSuggestionsAfterChange(quill, suggestions, (index) => {
+      syncSuggestionsAfterChange(quillTextEditor(quill), suggestions, (index) => {
         caretIndex = index;
       });
     },

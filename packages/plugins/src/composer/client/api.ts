@@ -1,6 +1,6 @@
 import type { Block, ChannelId, SlackFile, Ts } from "@slock/types";
 import type { IconName, useHoverIntent } from "@slock/ui";
-import type Quill from "@slock/ui/editor/quill";
+import type { ProseEditor } from "@slock/ui/editor/prose";
 import type { JSX } from "@solidjs/web";
 import type { Component } from "solid-js";
 import type { MentionTarget } from "./api/editor/mentionTarget";
@@ -11,7 +11,7 @@ export type { ComposerProps } from "./composerTypes";
 
 export type ComposerEditor = {
   props?: ComposerProps;
-  quill(): Quill | undefined;
+  editor(): ProseEditor | undefined;
   showPopover(render: (close: () => void) => JSX.Element): void;
 };
 
@@ -23,7 +23,7 @@ export type ComposerAttachProps = ComposerEditor & {
   pickFiles(): void;
 };
 
-export type BindEditor = (quill: Quill, editor: ComposerEditor) => (() => void) | undefined;
+export type BindEditor = (editor: ProseEditor, host: ComposerEditor) => (() => void) | undefined;
 
 export { type DateValue, dateValue } from "./lib/embedValues";
 export { type LineBlock, registerLineBlock } from "./lib/lineBlocks";

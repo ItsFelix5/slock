@@ -5,7 +5,15 @@ import {
 } from "@slock/plugins/channels/client/api/sectionMutations";
 import { defineMutation } from "@slock/plugins/query/client/api";
 import type { ChannelId } from "@slock/types";
-import { Icon, IconButton, InlineFeedback, Menu, MenuItem, useEditShortcuts } from "@slock/ui";
+import {
+  Button,
+  Icon,
+  IconButton,
+  InlineFeedback,
+  Menu,
+  MenuItem,
+  useEditShortcuts,
+} from "@slock/ui";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import "./ChannelMoveMenu.css";
 
@@ -208,13 +216,13 @@ export default function ChannelMoveMenu(props: ChannelMoveMenuProps) {
             ref={newSectionInputRef}
             value={newSectionName()}
           />
-          <button
-            class="channel-move-menu-create btn-reset"
+          <Button
             disabled={!newSectionName().trim() || creatingSection()}
             type="submit"
+            variant="primary"
           >
             {creatingSection() ? "Creating…" : "Create"}
-          </button>
+          </Button>
         </form>
       </Show>
     </Menu>

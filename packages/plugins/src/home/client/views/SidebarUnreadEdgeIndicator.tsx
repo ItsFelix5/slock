@@ -2,7 +2,7 @@ import { parseChannelId } from "@slock/slack";
 import type { ChannelId } from "@slock/types";
 import { Icon } from "@slock/ui";
 import { createSignal, onSettled, Show } from "solid-js";
-import UnreadEdgeContent from "./UnreadEdgeTarget";
+import UnreadEdgeContent from "./UnreadEdgeContent";
 import "./SidebarUnreadEdgeIndicator.css";
 
 type Edge = { ids: ChannelId[]; mention: boolean };

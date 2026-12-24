@@ -3,7 +3,7 @@
 }
 
 .channel-notice-bar .btn {
-  margin-right: 2px;
+  margin-right: var(--space-2xs);
 }
 
 .channel-notice-bar-text {

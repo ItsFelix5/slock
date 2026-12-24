@@ -22,6 +22,7 @@ const TYPES = {
   join: 1,
   joinAck: 2,
   leave: 9,
+  leaveAck: 10,
   pingPong: 19,
   subscribe: 3,
   subscribeAck: 4,
@@ -71,6 +72,7 @@ export type ServerFrame =
   | { type: "error"; status: number }
   | { type: "index"; sources: VideoSource[] }
   | { type: "joinAck"; turn: TurnServer; videoLimit: number }
+  | { type: "leaveAck" }
   | { type: "ping"; id: number }
   | { type: "pong"; id: number }
   | { type: "subscribeAck"; sdpAnswer: string };
@@ -241,6 +243,8 @@ export function decodeFrame(raw: Uint8Array): ServerFrame | undefined {
         videoLimit: ack?.uint(2) ?? 0,
       };
     }
+    case TYPES.leaveAck:
+      return { type: "leaveAck" };
     case TYPES.subscribeAck:
       return { sdpAnswer: message.child(7)?.text(3) ?? "", type: "subscribeAck" };
     case TYPES.index: {

@@ -14,7 +14,6 @@ export function createLobby(channelId: ChannelId) {
   const [devices, setDevices] = createSignal<MediaDeviceInfo[] | undefined>(undefined, {
     ownedWrite: true,
   });
-  const [wantsMuted, setWantsMuted] = createSignal(() => huddles.joinsMuted(channelId));
   const [wantsCamera, setWantsCamera] = createSignal(false, { ownedWrite: true });
 
   void Promise.all(KINDS.map(listDevices)).then(
@@ -22,15 +21,20 @@ export function createLobby(channelId: ChannelId) {
     () => {},
   );
 
-  // Device names only appear once the browser has granted access, so this never prompts
-  const granted = () => !!devices()?.some(({ kind, label }) => kind === "audioinput" && label);
+  const [wantsMuted, setWantsMuted] = createSignal(true, { ownedWrite: true });
   const muted = () => (joined() ? call.muted() || !call.microphoneAvailable() : wantsMuted());
 
   return {
     camera: () => (joined() ? call.cameraOn() : wantsCamera()),
     choices: () => ({ camera: wantsCamera(), muted: wantsMuted() }),
     devices,
-    level: createMicLevel(() => joined() || granted()),
+    level: createMicLevel(
+      () => joined() || !wantsMuted(),
+      (message) => {
+        huddles.problem(message);
+        setWantsMuted(true);
+      },
+    ),
     muted,
     preview: createCameraPreview(
       () => !joined() && wantsCamera(),

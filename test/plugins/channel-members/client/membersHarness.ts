@@ -47,7 +47,7 @@ export async function startMembers(
     failManagers ? refusal("no_permission") : json({ userIds: [] }),
   );
   const host = await startQueryHost(env);
-  const { channelManagers } = await import(
+  const { channelManagers, channelMemberSearch } = await import(
     "../../../../packages/plugins/src/channels/client/store/queries"
   );
   await host.register({
@@ -62,7 +62,9 @@ export async function startMembers(
         partialService<Services["channels"]>({
           channelManagersState: (id) => channelManagers.state(id),
           ensureChannelManagers: (id) => channelManagers.ensure(id),
-          invalidateChannelRoster: (id) => void rosters.push(id),
+          ensureChannelMemberMatches: (channelId, term) =>
+            channelMemberSearch.ensure({ channelId, term }),
+          invalidateChannelMemberMatches: (id) => void rosters.push(id),
           updateChannelManagers: (id, change) => channelManagers.overlay(id, change).commit(),
         }),
       );

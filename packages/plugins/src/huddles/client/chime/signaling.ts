@@ -6,11 +6,13 @@ const env = service("env");
 const PING_MS = 10_000;
 const MISSED_PONGS = 3;
 const REPLY_TIMEOUT_MS = 15_000;
+const LEAVE_ACK_MS = 2000;
 
 type FrameOf<Type extends ServerFrame["type"]> = Extract<ServerFrame, { type: Type }>;
 
 export interface Signaling {
   close(): void;
+  leave(frame: Uint8Array<ArrayBuffer>): void;
   opened: Promise<void>;
   reply<Type extends ServerFrame["type"]>(type: Type): Promise<FrameOf<Type>>;
   send(frame: Uint8Array<ArrayBuffer>): void;
@@ -42,6 +44,7 @@ export function openSignaling(
   let unanswered = 0;
   let pingId = 0;
   let closed = false;
+  let leaveTimer: ReturnType<typeof env.setTimeout> | undefined;
 
   const pings = env.setInterval(() => {
     if (socket.readyState !== WebSocket.OPEN) return;
@@ -57,6 +60,7 @@ export function openSignaling(
   function shutDown() {
     closed = true;
     env.clearInterval(pings);
+    env.clearTimeout(leaveTimer);
     for (const waiter of [...waiting]) waiter.fail();
     socket.close();
   }
@@ -76,6 +80,7 @@ export function openSignaling(
   socket.addEventListener("message", (event) => {
     const frame = decodeFrame(new Uint8Array(event.data));
     if (!frame || closed) return;
+    if (frame.type === "leaveAck") return shutDown();
     if (frame.type === "ping") return send(pongFrame(env.now(), frame.id));
     if (frame.type === "pong") {
       unanswered = 0;
@@ -88,6 +93,10 @@ export function openSignaling(
   return {
     close: () => {
       if (!closed) shutDown();
+    },
+    leave: (frame) => {
+      send(frame);
+      leaveTimer = env.setTimeout(shutDown, LEAVE_ACK_MS);
     },
     opened,
     reply: (type) =>

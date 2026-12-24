@@ -9,11 +9,14 @@ export default function UserInstalledApps(props: ProfileMetaProps) {
   return (
     <Errored fallback={null}>
       <Loading>
-        <Show when={installed()?.length}>
+        <Show when={installed()?.apps.length}>
           <div class="user-profile-section">
-            <h3 class="user-profile-section-title">Installed apps ({installed()?.length})</h3>
+            <h3 class="user-profile-section-title">
+              Installed apps ({installed()?.apps.length}
+              {installed()?.truncated ? "+" : ""})
+            </h3>
             <ul class="installed-apps flex-col">
-              <For each={installed()}>
+              <For each={installed()?.apps}>
                 {(app) => (
                   <li class="installed-app flex-align-center">
                     <Show

@@ -5,11 +5,14 @@ import {
   isNearScrollEnd,
   isOneOf,
   paintHighlight,
+  Select,
   useShortcut,
 } from "@slock/ui";
 import { createEffect, For, Show } from "solid-js";
+import type { SearchRow } from "../engine/rows";
 import type { SearchSession } from "../engine/session";
 import { isFileScope, SORT_MODES, type SortMode } from "../searchQuery";
+import type { RowAction } from "./openRow";
 import ResultRow from "./rows/ResultRow";
 
 const HIGHLIGHT = "search-match";
@@ -20,6 +23,8 @@ const SORT_LABELS: Record<SortMode, string> = {
   oldest: "Oldest",
   relevant: "Most relevant",
 };
+
+const SORT_OPTIONS = SORT_MODES.map((mode) => ({ label: SORT_LABELS[mode], value: mode }));
 
 function highlightTerms(root: HTMLElement) {
   const ranges: Range[] = [];
@@ -34,6 +39,7 @@ function highlightTerms(root: HTMLElement) {
 
 export default function SearchList(props: {
   ref: (element: HTMLDivElement) => void;
+  rowAction: (row: SearchRow) => RowAction | undefined;
   session: SearchSession;
   target: (element: Element) => boolean;
 }) {
@@ -91,18 +97,14 @@ export default function SearchList(props: {
       <Show when={sortable()}>
         <div class="search-toolbar flex-align-center">
           <span class="search-label">{count()}</span>
-          <select
-            class="search-sort input-reset"
-            onChange={(event) => {
-              const { value } = event.currentTarget;
+          <Select
+            compact
+            onChange={(value) => {
               if (isOneOf(value, SORT_MODES)) props.session.update({ sort: value });
             }}
+            options={SORT_OPTIONS}
             value={request().sort}
-          >
-            <For each={SORT_MODES}>
-              {(mode) => <option value={mode}>{SORT_LABELS[mode]}</option>}
-            </For>
-          </select>
+          />
         </div>
       </Show>
       <div
@@ -117,7 +119,14 @@ export default function SearchList(props: {
         }}
       >
         <For each={props.session.rows()}>
-          {(row, index) => <ResultRow index={index()} row={row} session={props.session} />}
+          {(row, index) => (
+            <ResultRow
+              action={props.rowAction(row)}
+              index={index()}
+              row={row}
+              session={props.session}
+            />
+          )}
         </For>
         <Show when={status()}>
           <div class="search-status empty-state">{status()}</div>

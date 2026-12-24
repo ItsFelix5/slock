@@ -1,0 +1,7 @@
+{
+  "id": "notification-groups",
+  "category": "Notifications",
+  "name": "Notification groups",
+  "requires": ["bootstrap", "channels", "prefs", "query", "shell", "users"],
+  "boot": true
+}

@@ -1,6 +1,6 @@
 .bk-root {
   min-width: 0;
-  margin-top: 2px;
+  margin-top: var(--space-2xs);
   overflow-wrap: break-word;
   word-break: normal;
 }

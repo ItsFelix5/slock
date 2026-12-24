@@ -19,12 +19,11 @@ import type {
   RichTextStyle,
   RichTextSubBlock,
 } from "@slock/types";
-import { INLINE_STYLE_FORMATS } from "@slock/ui/editor/inlineFormats";
-import type Quill from "@slock/ui/editor/quill";
-import { Delta } from "@slock/ui/editor/quill";
+import { INLINE_STYLE_FORMATS } from "@slock/ui/editor/formats";
+import type { ProseEditor, TextEditor } from "@slock/ui/editor/prose";
 import { emojiTextOps, type InsertOp, loadLineBlock } from "./lineBlocks";
 import { loadLinkButtons } from "./linkButtons";
-import { linkMentionValue, stripLeadingAt } from "./quillMentions";
+import { linkMentionValue, stripLeadingAt } from "./mentions";
 
 const titles = service("titles");
 const usersStore = service("users");
@@ -218,30 +217,20 @@ export function richTextDeltaOps(
   return ops;
 }
 
-export function loadRichTextIntoQuill(
-  quill: Quill,
+export function loadRichTextIntoEditor(
+  editor: ProseEditor,
   blocks: readonly Block[],
   onUnresolvedUser?: (id: string) => void,
 ): void {
-  const ops = richTextDeltaOps(blocks, onUnresolvedUser);
-  quill.setContents(new Delta(ops.length ? ops : [{ insert: "\n" }]));
+  editor.setOps(richTextDeltaOps(blocks, onUnresolvedUser));
 }
 
 export function insertRichTextAt(
-  quill: Quill,
+  editor: TextEditor,
   start: number,
   deleteCount: number,
   blocks: readonly Block[],
   onUnresolvedUser?: (id: string) => void,
 ): number {
-  const ops = richTextDeltaOps(blocks, onUnresolvedUser);
-  const insertDelta = new Delta(ops.length ? ops : [{ insert: "\n" }]);
-  quill.updateContents(new Delta().retain(start).delete(deleteCount).concat(insertDelta), "user");
-  const length = ops.reduce(
-    (n, op) => n + (typeof op.insert === "string" ? op.insert.length : 1),
-    0,
-  );
-  const end = start + length;
-  quill.setSelection(end, 0);
-  return end;
+  return editor.replaceOps(start, deleteCount, richTextDeltaOps(blocks, onUnresolvedUser));
 }

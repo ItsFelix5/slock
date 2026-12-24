@@ -90,7 +90,9 @@ export type PrefsReply = {
     frecency?: string;
     frecency_ent_jumper?: string;
     frecency_jumper?: string;
+    priority_dnd_override?: boolean;
     time24?: boolean;
+    vip_users?: string;
   };
 };
 

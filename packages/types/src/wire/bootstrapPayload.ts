@@ -20,11 +20,13 @@ export interface BootstrapPayload {
   mpims?: RawChannel[];
   notification_prefs?: string;
   notifications?: Record<string, number>;
+  priority_dnd_override?: boolean;
   retry_after?: Record<string, string>;
   self?: RawUser;
   starred?: (string | { channel?: string; id?: string })[];
   subteams?: { all?: string[]; self?: string[] };
   time24?: boolean;
+  vip_users?: string;
   unreads?: {
     channels?: RawCountGroup[];
     ims?: RawCountGroup[];

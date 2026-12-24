@@ -1,0 +1,171 @@
+.rich-editor {
+  box-sizing: border-box;
+  font: inherit;
+  counter-reset: list-0 list-1 list-2 list-3 list-4 list-5 list-6 list-7 list-8;
+  line-height: 1.46;
+  outline: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  position: relative;
+  tab-size: 4;
+  text-align: left;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+.rich-editor.is-blank::before {
+  color: var(--text-dim);
+  content: attr(data-placeholder);
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 15px;
+}
+
+.rich-editor > * {
+  cursor: text;
+}
+
+.rich-editor > :not([data-list]) {
+  counter-set: list-0 list-1 list-2 list-3 list-4 list-5 list-6 list-7 list-8;
+}
+
+.rich-editor .line {
+  position: relative;
+}
+
+.rich-editor .line[data-header] {
+  font-weight: 800;
+}
+.rich-editor .line[data-header="1"] {
+  font-size: 2em;
+}
+.rich-editor .line[data-header="2"] {
+  font-size: 1.5em;
+}
+.rich-editor .line[data-header="3"] {
+  font-size: 1.17em;
+}
+
+.rich-editor .line[data-context] {
+  font-size: var(--font-size-control);
+  color: var(--text-secondary);
+}
+
+.rich-editor .line[data-container] {
+  padding-bottom: var(--space-xs);
+  font-weight: 700;
+  border-bottom: 1px solid var(--border);
+}
+
+.rich-editor .bk-mention,
+.rich-editor .bk-composer-emoji,
+.rich-editor .bk-date {
+  cursor: text;
+}
+
+.rich-editor a {
+  color: var(--link-color);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.rich-editor a:hover {
+  text-decoration: underline;
+}
+
+.rich-editor a.link-button {
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--composer-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+
+.rich-editor hr {
+  height: 0;
+  margin: var(--space-xs) 0;
+  border: none;
+  border-top: 1px solid var(--border-strong);
+}
+
+.rich-editor column-break {
+  display: block;
+  height: 0;
+  margin: var(--space-xs) 0;
+  border-top: 1px dashed var(--border-strong);
+}
+
+.rich-editor mark {
+  color: inherit;
+  background: var(--highlight-bg);
+  border-radius: var(--radius-sm);
+}
+
+.rich-editor code {
+  padding: 1px 5px;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 0.9em;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.rich-editor .line[data-code] {
+  padding-inline: 10px;
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: var(--font-size-control);
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-block: none;
+}
+.rich-editor > :not([data-code]) + .line[data-code],
+.rich-editor > .line[data-code]:first-child {
+  padding-top: var(--space-sm);
+  margin-top: var(--space-xs);
+  border-top: 1px solid var(--border);
+  border-top-left-radius: var(--radius-control);
+  border-top-right-radius: var(--radius-control);
+}
+.rich-editor > .line[data-code]:has(+ :not([data-code])),
+.rich-editor > .line[data-code]:last-child {
+  padding-bottom: var(--space-sm);
+  margin-bottom: var(--space-xs);
+  border-bottom: 1px solid var(--border);
+  border-bottom-left-radius: var(--radius-control);
+  border-bottom-right-radius: var(--radius-control);
+}
+
+.rich-editor .line[data-quote] {
+  padding-block: 2px;
+  padding-left: var(--space-md);
+}
+.rich-editor .line[data-quote]::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--text-dim);
+  border-radius: var(--radius-pill);
+}
+.rich-editor .line[data-quote]:has(+ .line[data-quote]) {
+  padding-bottom: 0;
+}
+.rich-editor .line[data-quote]:has(+ .line[data-quote])::after {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.rich-editor .line[data-quote] + .line[data-quote] {
+  padding-top: 0;
+}
+.rich-editor .line[data-quote] + .line[data-quote]::after {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.rich-editor-root {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  position: relative;
+  font-size: inherit;
+}

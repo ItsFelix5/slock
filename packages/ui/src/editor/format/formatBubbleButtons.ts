@@ -1,11 +1,16 @@
 import type { ShortcutInfo } from "../../hooks/shortcutRegistry";
 import type { IconName } from "../../media/Icon";
-import type { InlineFormat } from "../inlineFormats";
-import type Quill from "../quill";
+import type { EditorTarget } from "../editorTarget";
+import type { InlineFormat } from "../formats";
 
 export type BubbleButton = { icon: IconName; format: string } & (
   | { kind: "inline"; format: InlineFormat }
-  | { kind: "block"; format: "blockquote" | "list"; value: string | true; label: string }
+  | {
+      kind: "block";
+      format: "blockquote" | "code-block" | "list";
+      value: string | true;
+      label: string;
+    }
   | { kind: "link"; format: "link" }
   | { kind: "tag"; format: "tag" }
 );
@@ -28,6 +33,7 @@ export const BUBBLE_BUTTONS: BubbleButton[] = [
   },
   { format: "list", icon: "check-list", kind: "block", label: "Checklist", value: "unchecked" },
   { format: "blockquote", icon: "quote", kind: "block", label: "Quote", value: true },
+  { format: "code-block", icon: "code-block", kind: "block", label: "Code block", value: true },
 ];
 
 export function buttonHint(button: BubbleButton, shortcuts: ShortcutInfo[]) {
@@ -48,18 +54,16 @@ export function isButtonActive(button: BubbleButton, format: Record<string, unkn
 }
 
 export function toggleBlockFormat(
-  quill: Quill,
+  target: EditorTarget,
   button: Extract<BubbleButton, { kind: "block" }>,
-  active: boolean,
 ) {
-  const range = quill.getSelection();
-  if (range) {
-    quill.formatLine(
-      range.index,
-      range.length,
-      button.format,
-      active ? false : button.value,
-      "user",
-    );
-  }
+  const range = target.getSelection();
+  if (!range) return;
+  const active = isButtonActive(button, target.getFormat(range));
+  target.formatLine(range, button.format, active ? false : button.value, "user");
+}
+
+export function toggleCodeBlock(target: EditorTarget) {
+  const button = BUBBLE_BUTTONS.find((entry) => entry.format === "code-block");
+  if (button?.kind === "block") toggleBlockFormat(target, button);
 }

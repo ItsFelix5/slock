@@ -1,26 +1,7 @@
-import { INLINE_STYLE_FORMATS } from "./inlineFormats";
+import { EXIT_ON_BACKSPACE_FORMATS, EXTENDED_FORMATS, INLINE_STYLE_FORMATS } from "./formats";
 import { listAutofillBinding, listIndentBindings } from "./listOffset";
 import type Quill from "./quill";
 import { getEmbedBlot } from "./quill";
-
-export const BASE_FORMATS = [...INLINE_STYLE_FORMATS, "tag", "link", "mention", "emoji"];
-export const EXTENDED_FORMATS = [
-  "blockquote",
-  "container",
-  "columnBreak",
-  "context",
-  "header",
-  "indent",
-  "list",
-  "listOffset",
-  "code-block",
-  "divider",
-  "date",
-  "inlineImage",
-];
-
-export const SINGLE_LINE_FORMATS = ["container", "context", "header"];
-export const EXIT_ON_BACKSPACE_FORMATS = [...SINGLE_LINE_FORMATS, "blockquote", "code-block"];
 
 function tagExitBindings(getEditor: () => Quill) {
   const tagAt = (editor: Quill, index: number) => !!editor.getFormat(index, 1).tag;

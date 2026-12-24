@@ -7,7 +7,7 @@ import type { OpenThreadHandler } from "../api/messageFocus";
 import { isMessageBackgroundContextMenu } from "../messageContextMenuTarget";
 import RowReferences from "./parts/RowReferences";
 import "./MessageList.css";
-import { MenuActions } from "../api/MessageActions";
+import { MenuActions } from "../api/messageActionSlots";
 import { resolveAuthorDisplayName, resolveProfileUserId } from "../api/messageAuthor";
 import { resolveMessageContent, resolveMessageNeighbors } from "../lib/messageRenderState";
 import { createRowEngagement } from "./createRowEngagement";

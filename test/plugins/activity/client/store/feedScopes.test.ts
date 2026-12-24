@@ -49,4 +49,16 @@ describe("createFeedScopes", () => {
     expect(scopes.cursor("x")).toBeUndefined();
     dispose();
   });
+
+  test("an older page that repeats the cursor ends pagination", () => {
+    const { value: scopes, dispose } = inRoot(createFeedScopes);
+    scopes.record("x", { entries: [1], nextCursor: "c" }, true);
+    scopes.record("x", { entries: [1], nextCursor: "d" });
+    flush();
+    expect(scopes.hasMore("x")).toBe(true);
+    scopes.record("x", { entries: [1], nextCursor: "d" });
+    flush();
+    expect(scopes.hasMore("x")).toBe(false);
+    dispose();
+  });
 });

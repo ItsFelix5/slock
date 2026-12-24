@@ -7,7 +7,7 @@
 }
 .composer-drafts-name-form {
   gap: 6px;
-  padding: 2px;
+  padding: var(--space-2xs);
 }
 .composer-drafts-name-form input {
   flex: 1;
@@ -28,5 +28,5 @@
   background: var(--hover-bg);
 }
 .composer-drafts-name-submit:disabled {
-  opacity: 0.5;
+  opacity: var(--disabled-opacity);
 }

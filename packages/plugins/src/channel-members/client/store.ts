@@ -44,7 +44,7 @@ interface MemberSearch {
 
 async function searchChannel(channelId: ChannelId, term: string, signal: AbortSignal) {
   try {
-    return (await fetchChannelMembers(channelId, "everyone", undefined, term, signal)).members;
+    return (await channelsStore.ensureChannelMemberMatches(channelId, term))?.members ?? [];
   } catch (error) {
     if (!signal.aborted) feedback.caught(channelId, error, "Failed to search members.");
     throw error;
@@ -98,7 +98,7 @@ export const adding = memberMutation(
         members.some((member) => member.id === user.id) ? members : [user, ...members],
       );
     if (user.isBot) memberPages.invalidate({ channelId, filter: "apps" });
-    channelsStore.invalidateChannelRoster(channelId);
+    channelsStore.invalidateChannelMemberMatches(channelId);
   },
 );
 
@@ -116,7 +116,7 @@ export const removing = memberMutation(
       channelId,
       (ids) => new Set([...ids].filter((id) => id !== user.id)),
     );
-    channelsStore.invalidateChannelRoster(channelId);
+    channelsStore.invalidateChannelMemberMatches(channelId);
   },
 );
 

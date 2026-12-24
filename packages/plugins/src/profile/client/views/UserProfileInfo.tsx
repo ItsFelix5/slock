@@ -1,7 +1,7 @@
 import { Mrkdwn } from "@slock/blockkit";
 import { Slot, service } from "@slock/core/solid";
 import type { User } from "@slock/types";
-import { Icon } from "@slock/ui";
+import { Button } from "@slock/ui";
 import { Show } from "solid-js";
 import { AppBadge } from "../api/AppBadge";
 import type { ProfileForm } from "./profileForm";
@@ -47,10 +47,10 @@ export default function UserProfileInfo(props: {
           <Show when={u().isBot}>
             <AppBadge />
           </Show>
+          <Show when={u().pronouns}>
+            <span class="pronouns truncate">{u().pronouns}</span>
+          </Show>
         </div>
-        <Show when={nickname().trim() && nickname().trim() !== realName()}>
-          <p class="user-profile-original-name text-dim text-sm">{realName()}</p>
-        </Show>
         <Show when={u().title || props.botBio}>
           <p class="user-profile-title">
             <Show fallback={<Mrkdwn text={props.botBio ?? ""} />} when={u().title}>
@@ -58,15 +58,15 @@ export default function UserProfileInfo(props: {
             </Show>
           </p>
         </Show>
-        <UserAccountNote user={u()} />
-        <Show when={u().isWorkspaceAdmin}>
-          <p class="user-profile-title text-muted">
-            Workspace {u().isWorkspaceOwner ? "Owner" : "Admin"}
-          </p>
-        </Show>
-        <Show when={u().pronouns}>
-          <p class="user-profile-title pronouns truncate">{u().pronouns}</p>
-        </Show>
+        <div class="user-profile-sublines">
+          <Show when={nickname().trim() && nickname().trim() !== realName()}>
+            <p>{realName()}</p>
+          </Show>
+          <Show when={u().isWorkspaceAdmin}>
+            <p>Workspace {u().isWorkspaceOwner ? "Owner" : "Admin"}</p>
+          </Show>
+          <UserAccountNote user={u()} />
+        </div>
       </Show>
       <UserProfileStatus
         form={props.form}
@@ -81,17 +81,14 @@ export default function UserProfileInfo(props: {
       </Show>
       <Slot point="profile.meta" user={u()} />
       <Show when={!props.isSelf}>
-        <div class="user-profile-actions">
-          <button
-            class="user-profile-message-btn flex-center busy"
-            disabled={dmsStore.isOpenDmPending(u().id)}
-            onClick={(e) => dmsStore.openDmWithUser(u().id, { split: e.shiftKey })}
-            type="button"
-          >
-            <Icon name="direct-messages-filled" size={15} />
-            {dmsStore.isOpenDmPending(u().id) ? "Opening…" : "Message"}
-          </button>
-        </div>
+        <Button
+          class="user-profile-message busy"
+          disabled={dmsStore.isOpenDmPending(u().id)}
+          onClick={(e) => dmsStore.openDmWithUser(u().id, { split: e.shiftKey })}
+          variant="primary"
+        >
+          {dmsStore.isOpenDmPending(u().id) ? "Opening…" : "Message"}
+        </Button>
       </Show>
     </>
   );

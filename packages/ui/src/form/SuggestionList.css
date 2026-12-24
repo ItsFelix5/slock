@@ -29,7 +29,6 @@
 .suggestion-label {
   flex-shrink: 0;
   font-size: var(--font-size-control);
-  font-weight: 500;
 }
 .suggestion-desc {
   min-width: 0;

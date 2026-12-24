@@ -5,6 +5,7 @@ import { createContext, useContext } from "solid-js";
 interface BlockKitMentionInfo {
   isSelf?: boolean;
   name: string;
+  outsideChannel?: boolean;
 }
 
 interface BlockKitChannelInfo {
@@ -21,7 +22,7 @@ export interface BlockKitResolver {
   onUsergroupClick(id: string): void;
   resolveCanvasTitle(fileId: FileId): string | undefined;
   resolveChannel(id: ChannelId): BlockKitChannelInfo;
-  resolveUser(id: UserId): BlockKitMentionInfo | undefined;
+  resolveUser(id: UserId, channelId?: ChannelId): BlockKitMentionInfo | undefined;
   resolveUsergroup(id: string): BlockKitMentionInfo | undefined;
 
   wrapChannelMention?(id: ChannelId, trigger: JSX.Element): JSX.Element;
@@ -109,4 +110,10 @@ export const ChecklistContext = createContext<ChecklistControl | null>(null);
 
 export function useChecklist(): ChecklistControl | undefined {
   return useContext(ChecklistContext) ?? undefined;
+}
+
+export const ChannelScopeContext = createContext<ChannelId | null>(null);
+
+export function useChannelScope(): ChannelId | undefined {
+  return useContext(ChannelScopeContext) ?? undefined;
 }

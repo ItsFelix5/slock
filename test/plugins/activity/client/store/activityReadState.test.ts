@@ -252,6 +252,17 @@ describe("unread counts", () => {
     expect(state.unreadPingCount()).toBe(2);
   });
 
+  test.each([
+    "channel_mention",
+    "channel_all",
+    "thread_reply",
+  ] as const)("a hidden %s is taken off the gateway count", (kind) => {
+    const { state } = setup([item("a", { kind })], { hidden: ["a"] });
+    state.setGatewayActivityBadgeCounts({ at_channel: 1 });
+    flushSolid();
+    expect(state.unreadPingCount()).toBe(0);
+  });
+
   test("a hidden-only feed has nothing unread", () => {
     const { state } = setup([item("a")], { hidden: ["a"] });
     expect(state.hasUnreadActivity()).toBe(false);

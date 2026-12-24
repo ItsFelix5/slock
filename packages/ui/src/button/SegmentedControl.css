@@ -2,7 +2,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-xs);
-  padding: 2px;
+  padding: var(--space-2xs);
   background: var(--hover-bg);
   border-radius: var(--radius-control);
 }
@@ -22,7 +22,6 @@
 }
 
 .segmented-control-btn.active {
-  font-weight: 500;
   color: var(--text-primary);
   background: var(--active-bg);
 }

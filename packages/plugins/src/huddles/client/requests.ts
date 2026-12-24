@@ -64,6 +64,8 @@ export const renameRoom = (roomId: string, topic: string) =>
 
 export const setRoomCaptions = (roomId: string, on: boolean) =>
   succeed(
-    (on ? apiPut : apiDelete)(`/api/huddles/rooms/${roomId}/captions`),
+    on
+      ? apiPut(`/api/huddles/rooms/${roomId}/captions`)
+      : apiDelete(`/api/huddles/rooms/${roomId}/captions`, undefined, { keepalive: true }),
     "Couldn't change captions",
   );

@@ -41,18 +41,3 @@
   gap: var(--space-xs);
   justify-content: flex-end;
 }
-
-.keycap {
-  min-width: 22px;
-  padding: 1px 6px;
-  font-family: inherit;
-  font-size: var(--font-size-meta);
-  font-weight: 500;
-  line-height: 1.5;
-  color: var(--text-secondary);
-  text-align: center;
-  background: var(--hover-bg);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  box-shadow: 0 1px 0 var(--border-strong);
-}

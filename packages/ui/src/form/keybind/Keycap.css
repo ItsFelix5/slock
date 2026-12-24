@@ -1,0 +1,22 @@
+.keycap {
+  min-width: 22px;
+  padding: 1px 6px;
+  font-family: inherit;
+  font-size: var(--font-size-meta);
+  line-height: 1.5;
+  color: var(--text-secondary);
+  text-align: center;
+  background: var(--hover-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 1px 0 var(--border-strong);
+}
+
+.key-hint {
+  position: fixed;
+  z-index: var(--z-top);
+  translate: -40% -40%;
+  color: var(--text-primary);
+  background: var(--main-bg);
+  pointer-events: none;
+}

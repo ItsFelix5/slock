@@ -9,6 +9,7 @@
   max-height: 260px;
   padding: var(--space-xs);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .transcript-popover-status {

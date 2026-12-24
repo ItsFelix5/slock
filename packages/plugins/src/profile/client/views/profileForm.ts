@@ -154,6 +154,9 @@ export function createProfileForm(deps: {
     });
   }
 
+  const isLocked = (key: keyof typeof SELF_FIELD_UPDATES) =>
+    deps.fieldDefs()?.some((def) => def.fieldName === key && def.readOnly) ?? false;
+
   const saveStatus = () => usersStore.updateMyStatus(inputs.statusText, inputs.statusEmoji, 0);
 
   const clearStatus = async () => {
@@ -174,6 +177,7 @@ export function createProfileForm(deps: {
     commitSelfField,
     customValues,
     inputs,
+    isLocked,
     isSavingField: (field: string) => fieldSave.pending(field),
     saveStatus,
     setCustomValue,

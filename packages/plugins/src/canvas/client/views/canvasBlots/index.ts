@@ -1,4 +1,4 @@
-import Quill from "@slock/ui/editor/quill";
+import Quill, { registerQuillEmbed } from "@slock/ui/editor/quill";
 import CodeBlock from "quill/formats/code";
 import AnnotationBlot from "./annotationBlot";
 import CanvasControlBlot from "./canvasControlBlot";
@@ -11,6 +11,10 @@ import {
   LAYOUT_ATTRIBUTE,
   SECTION_ID_ATTRIBUTE,
 } from "./formats";
+
+registerQuillEmbed("mention", "bk-mention");
+registerQuillEmbed("emoji", "bk-composer-emoji");
+registerQuillEmbed("date", "bk-date");
 
 const Parchment = Quill.import("parchment");
 

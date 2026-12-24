@@ -71,7 +71,7 @@ export default function DebugPane(props: { pane: Pane<DebugPaneContent> }) {
               {data().error
                 ? errorMessage(data().error)
                 : isWaiting(data())
-                  ? "Loading..."
+                  ? "Loading…"
                   : "Not stored"}
             </span>
           }

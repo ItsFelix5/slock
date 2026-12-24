@@ -7,7 +7,7 @@ import {
 } from "@slock/plugins/conversations/client/api/nav";
 import MessageReferenceSnippet from "@slock/plugins/messages/client/api/cards/MessageReferenceSnippet";
 import ResultMessageCard from "@slock/plugins/messages/client/api/cards/ResultMessageCard";
-import { MenuActions } from "@slock/plugins/messages/client/api/MessageActions";
+import { MenuActions } from "@slock/plugins/messages/client/api/messageActionSlots";
 import {
   resolveAuthorAvatarUrl,
   resolveAuthorDisplayName,

@@ -46,7 +46,7 @@
 
 .thread-panel-messages {
   flex: 1;
-  padding: 10px 0 calc(var(--composer-overlay-h, 48px) + 12px);
+  padding: 10px 0 calc(var(--composer-overlay-h, 48px) + var(--space-md));
   overflow: hidden auto;
   overflow-anchor: none;
   outline: none;
@@ -96,5 +96,5 @@
 }
 
 .thread-panel-jump-bottom {
-  bottom: calc(var(--composer-overlay-h, 48px) + 12px);
+  bottom: calc(var(--composer-overlay-h, 48px) + var(--space-md));
 }

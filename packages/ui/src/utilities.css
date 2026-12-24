@@ -115,7 +115,7 @@ label:has(> .sr-input:focus-visible) {
 }
 .divider {
   height: 1px;
-  margin: var(--space-xs) 2px;
+  margin: var(--space-xs) var(--space-2xs);
   background: var(--border);
 }
 .surface-card,
@@ -157,21 +157,6 @@ label:has(> .sr-input:focus-visible) {
   font: inherit;
   font-size: var(--font-size-control);
   color: var(--text-primary);
-}
-.select-field {
-  appearance: none;
-  padding-right: 28px;
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--text-dim) 50%),
-    linear-gradient(135deg, var(--text-dim) 50%, transparent 50%);
-  background-position:
-    calc(100% - 15px) center,
-    calc(100% - 10px) center;
-  background-repeat: no-repeat;
-  background-size: 5px 5px;
-}
-.select-field:disabled {
-  background-image: none;
 }
 .field-surface:focus-visible,
 .text-field:focus-visible {
@@ -267,7 +252,7 @@ label:has(> .sr-input:focus-visible) {
   --surface-radius: var(--composer-radius);
   --field-radius: var(--composer-radius);
   flex-shrink: 0;
-  padding: 2px var(--space-xs);
+  padding: var(--space-2xs) var(--space-xs);
   margin: 0 var(--composer-frame-inline) var(--composer-frame-block-end);
 }
 .tabular-nums {

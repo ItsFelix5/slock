@@ -244,7 +244,9 @@ export function createSession(
   return {
     connect,
     leave() {
-      signaling?.send(leaveFrame(env.now()));
+      const link = signaling;
+      signaling = undefined;
+      link?.leave(leaveFrame(env.now()));
       end("left");
     },
     sendData: (topic: string, data: Uint8Array) =>

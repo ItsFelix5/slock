@@ -114,7 +114,7 @@ export const BUILTIN_THEME_COLORS: ThemeColorDefinition[] = [
     key: "sidebarBg",
     label: "Sidebar background",
   },
-  { derive: "@textPrimary -37%L 0.4%C", key: "textDim", label: "Text (dim)" },
+  { derive: "@textPrimary -26%L 0.4%C", key: "textDim", label: "Text (dim)" },
   { derive: "@textPrimary", key: "textOnAvatar", label: "Text on avatar" },
   { derive: "@codeBg 100%", key: "textOnDanger", label: "Text on danger" },
   { derive: "@codeBg 100%", key: "textOnSuccess", label: "Text on success" },

@@ -157,13 +157,22 @@ export async function restoreCanvasVersion(fileId: FileId, version: CanvasVersio
   if (!data.ok) throw replyError(data, "Couldn't restore this version");
 }
 
+export type CommentStream = "archived" | "latest_reply";
+
 export async function fetchCanvasComments(
   fileId: FileId,
+  stream: CommentStream,
+  cursor?: string,
   signal?: AbortSignal,
-): Promise<CanvasCommentThread[]> {
-  const data = await apiGet<{ threads: RawMessage[] }>(`/api/canvases/${fileId}/comments`, signal);
+): Promise<{ items: CanvasCommentThread[]; next?: string }> {
+  const query = new URLSearchParams({ stream });
+  if (cursor) query.set("cursor", cursor);
+  const data = await apiGet<{ nextCursor?: string; threads: RawMessage[] }>(
+    `/api/canvases/${fileId}/comments?${query}`,
+    signal,
+  );
   if (!data.ok) throw replyError(data, "Canvas comments failed");
-  return data.threads.flatMap((message) => {
+  const items = data.threads.flatMap((message) => {
     const threadId = message.document_comment?.thread_id;
     if (!threadId) return [];
     return [
@@ -177,6 +186,7 @@ export async function fetchCanvasComments(
       },
     ];
   });
+  return { items, next: data.nextCursor };
 }
 
 export async function openCanvasComment(fileId: FileId, annotationId: string): Promise<Ts> {

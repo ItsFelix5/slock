@@ -5,6 +5,7 @@ import {
   initRovingTabIndexDefault,
   isNearScrollEnd,
   isOneOf,
+  Select,
   useEscapeClose,
 } from "@slock/ui";
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
@@ -25,6 +26,12 @@ const filesPanel = service("files-panel");
 const searchStore = service("search");
 
 const SCROLL_LOAD_THRESHOLD = 160;
+
+const SORT_OPTIONS = [
+  { label: "Newest", value: "newest" },
+  { label: "Oldest", value: "oldest" },
+  { label: "Name", value: "name" },
+];
 
 const FILTER_MODIFIERS = ["from", "type", "after", "before", "during"];
 
@@ -103,18 +110,14 @@ export default function FilesLinksPanel() {
                   )}
                 </For>
               </fieldset>
-              <select
-                class="files-links-sort-select input-reset"
-                onChange={(e) => {
-                  const { value } = e.currentTarget;
+              <Select
+                compact
+                onChange={(value) => {
                   if (isOneOf(value, SORT_MODES)) setSortMode(value);
                 }}
+                options={SORT_OPTIONS}
                 value={sortMode()}
-              >
-                <option value="newest">Newest</option>
-                <option value="oldest">Oldest</option>
-                <option value="name">Name</option>
-              </select>
+              />
             </Show>
           </div>
           <div

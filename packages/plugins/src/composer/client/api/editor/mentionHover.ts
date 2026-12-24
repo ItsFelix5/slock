@@ -1,5 +1,5 @@
 import { useHoverIntent } from "@slock/ui";
-import type Quill from "@slock/ui/editor/quill";
+import type { TextEditor } from "@slock/ui/editor/prose";
 import { createSignal } from "solid-js";
 import { type MentionTarget, mentionTarget } from "./mentionTarget";
 
@@ -35,14 +35,14 @@ export function createMentionHoverController() {
     hoverIntent.scheduleClose();
   };
 
-  const bind = (quill: Quill) => {
-    quill.root.addEventListener("mouseover", handleMouseOver);
-    quill.root.addEventListener("mouseout", handleMouseOut);
-    quill.root.addEventListener("pointerdown", hoverIntent.close);
+  const bind = ({ root }: Pick<TextEditor, "root">) => {
+    root.addEventListener("mouseover", handleMouseOver);
+    root.addEventListener("mouseout", handleMouseOut);
+    root.addEventListener("pointerdown", hoverIntent.close);
     return () => {
-      quill.root.removeEventListener("mouseover", handleMouseOver);
-      quill.root.removeEventListener("mouseout", handleMouseOut);
-      quill.root.removeEventListener("pointerdown", hoverIntent.close);
+      root.removeEventListener("mouseover", handleMouseOver);
+      root.removeEventListener("mouseout", handleMouseOut);
+      root.removeEventListener("pointerdown", hoverIntent.close);
       hoverEl = undefined;
       hoverIntent.close();
     };

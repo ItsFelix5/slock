@@ -1,3 +1,4 @@
+import type { Sample } from "@slock/plugins/notification-groups/client/api";
 import { createLocalPref } from "@slock/plugins/slack/client/api/localPref";
 import { isChannelId, isTs } from "@slock/slack";
 import type {
@@ -10,14 +11,11 @@ import type {
 } from "@slock/types";
 import { createSignal } from "solid-js";
 import { classifyNotification } from "./classify";
-import type { Sample, Verdict } from "./rules/decide";
 
 type Deps = {
   activeView: () => { kind: string; id: string } | null;
-  decide: (sample: Sample) => Verdict;
-  isChannelMuted: (id: ChannelId) => boolean;
+  allows: (sample: Sample) => boolean;
   isChannelNotifyAll: (id: ChannelId) => boolean;
-  isDndActive: () => boolean;
   matchingHighlightWord: (text: string) => string | undefined;
   openChannelMessage: (channelId: ChannelId, ts: Ts, threadTs?: Ts) => void;
   resolveChannel: (id: ChannelId) => Promise<Pick<Channel, "canvasFileId" | "name"> | undefined>;
@@ -54,7 +52,6 @@ export function createDesktopNotificationsStore(deps: Deps) {
     supported &&
     permission() === "granted" &&
     enabled() &&
-    !deps.isDndActive() &&
     !(document.hasFocus() && document.visibilityState === "visible");
 
   function notify(
@@ -74,7 +71,7 @@ export function createDesktopNotificationsStore(deps: Deps) {
     if (!canNotify()) return;
     const link = parseSlackDeepLink(payload.launchUri);
     const channelId = payload.channel ?? link.get("id");
-    if (!(channelId && isChannelId(channelId)) || deps.isChannelMuted(channelId)) return;
+    if (!(channelId && isChannelId(channelId))) return;
     if (deps.activeView()?.id === channelId) return;
 
     const text = payload.content ?? "";
@@ -85,7 +82,7 @@ export function createDesktopNotificationsStore(deps: Deps) {
     });
     const ts = payload.msg;
     const userId = ts && isTs(ts) ? deps.senderOf(channelId, ts) : undefined;
-    if (deps.decide({ channelId, kind, text, userId }) !== "show") return;
+    if (!deps.allows({ channelId, kind, text, userId })) return;
 
     const body = text.slice(0, 200);
     const channel = await deps.resolveChannel(channelId);

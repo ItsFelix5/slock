@@ -55,7 +55,7 @@ export function isMentionKind(kind: unknown): kind is MentionValue["kind"] {
   return MENTION_KINDS.some((candidate) => candidate === kind);
 }
 
-function mentionValue(value: unknown): MentionValue | undefined {
+export function mentionValue(value: unknown): MentionValue | undefined {
   if (!(value && typeof value === "object" && "kind" in value && "id" in value && "name" in value))
     return;
   const { kind, id, name } = value;
@@ -90,7 +90,7 @@ export function imageValue(value: unknown): ImageValue | undefined {
   return { id, key, name, src };
 }
 
-function emojiValue(value: unknown): string | undefined {
+export function emojiValue(value: unknown): string | undefined {
   if (!(value && typeof value === "object" && "name" in value)) return;
   return typeof value.name === "string" ? value.name : undefined;
 }

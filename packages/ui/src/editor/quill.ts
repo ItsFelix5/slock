@@ -12,6 +12,7 @@ import Underline from "quill/formats/underline";
 import ClientHighlightBlot from "./ClientHighlightBlot";
 import DeltaClipboard, { type PasteFilter } from "./deltaClipboard";
 import LinkButtonBlot from "./LinkButtonBlot";
+import { embedSpec } from "./prose/embeds";
 import QuotableBlockquote from "./QuotableBlockquote";
 import QuotableListItem from "./QuotableListItem";
 import TagBlot from "./TagBlot";
@@ -35,7 +36,7 @@ Quill.register({
 });
 
 export { Delta, default, type Op, Parchment, type Range } from "quill/core";
-export { DELTA_CLIPBOARD_TYPE } from "./deltaClipboard";
+export { DELTA_CLIPBOARD_TYPE } from "./clipboardTypes";
 
 export function filterPastes(quill: Quill, filter: PasteFilter) {
   if (quill.clipboard instanceof DeltaClipboard) quill.clipboard.filter = filter;
@@ -63,6 +64,24 @@ document.addEventListener("selectionchange", () => {
 
 export function getEmbedBlot(): typeof EmbedBlot {
   return EmbedBlot;
+}
+
+export function registerQuillEmbed(kind: string, className: string) {
+  Quill.register(
+    class SharedEmbed extends EmbedBlot {
+      static override blotName = kind;
+      static override className = className;
+      static override tagName = "span";
+
+      static override create(value: unknown) {
+        return embedSpec(kind).render(value);
+      }
+
+      static override value(node: HTMLElement) {
+        return embedSpec(kind).read(node);
+      }
+    },
+  );
 }
 
 export function getBlockEmbedBlot(): typeof BlockEmbed {

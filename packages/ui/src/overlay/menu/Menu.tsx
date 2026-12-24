@@ -9,7 +9,7 @@ import { createMenuRovingFocus } from "./rovingMenuFocus";
 interface MenuProps {
   align?: FloatingAlign;
   children: JSX.Element;
-  class?: string;
+  class?: JSX.ClassValue;
   onClose: () => void;
   onOpen?: () => void;
   open: boolean;

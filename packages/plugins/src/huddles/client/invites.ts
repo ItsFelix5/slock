@@ -15,7 +15,10 @@ export interface Invite {
   senderId?: UserId;
 }
 
-export function createInvites(deps: { audible: () => boolean; onRing: (invite: Invite) => void }) {
+export function createInvites(deps: {
+  audible: (invite: Invite) => boolean;
+  onRing: (invite: Invite) => void;
+}) {
   const [invites, setInvites] = createSignal<Invite[]>([]);
   const ringing = new Map<ChannelId, () => void>();
 
@@ -29,7 +32,7 @@ export function createInvites(deps: { audible: () => boolean; onRing: (invite: I
     remove(invite.channelId);
     setInvites((current) => [...current, invite]);
     const ring = () => {
-      if (deps.audible()) playSound("ring");
+      if (deps.audible(invite)) playSound("ring");
     };
     ring();
     const repeat = env.setInterval(ring, RING_EVERY_MS);

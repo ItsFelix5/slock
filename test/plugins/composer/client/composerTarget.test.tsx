@@ -12,7 +12,7 @@ const open = async (ts: string) => {
   flush();
   await settle();
 };
-const shownText = () => document.querySelector(".ql-editor")?.textContent;
+const shownText = () => document.querySelector(".rich-editor")?.textContent;
 const typeAndRender = async (text: string) => {
   composer.type(text);
   await settle();

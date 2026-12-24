@@ -55,6 +55,7 @@ export default function RemindMenu(props: {
       </For>
       <form class="custom-reminder-time" onSubmit={remindAtCustomTime}>
         <input
+          class="text-field"
           id="custom-reminder-time"
           min={toLocalInputValue(env.now())}
           onInput={(event) => setCustomTime(event.currentTarget.value)}

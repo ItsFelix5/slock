@@ -1,8 +1,8 @@
 import { service } from "@slock/core/solid";
 import type { User, UserId } from "@slock/types";
 import { Show } from "solid-js";
+import AuthorHoverCard from "../../api/AuthorHoverCard";
 import { MessageAvatarButton } from "../MessageAvatarButton";
-import AuthorHoverCard from "./AuthorHoverCard";
 
 const usersStore = service("users");
 

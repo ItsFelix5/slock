@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { BASE_FORMATS } from "../../../packages/ui/src/editor/formats";
 import Quill, { type Op } from "../../../packages/ui/src/editor/quill";
-import { BASE_FORMATS, quillKeyboardBindings } from "../../../packages/ui/src/editor/quillKeyboard";
+import { quillKeyboardBindings } from "../../../packages/ui/src/editor/quillKeyboard";
 
 function mount(ops: Op[]) {
   const quill: Quill = new Quill(document.body.appendChild(document.createElement("div")), {

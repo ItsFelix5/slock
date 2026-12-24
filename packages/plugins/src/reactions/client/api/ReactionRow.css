@@ -6,7 +6,7 @@
 }
 .reaction-pill {
   gap: 5px;
-  padding: 2px var(--space-sm);
+  padding: var(--space-2xs) var(--space-sm);
   font-size: var(--font-size-meta);
   color: var(--text-secondary);
   background: var(--hover-bg);

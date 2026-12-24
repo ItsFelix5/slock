@@ -14,7 +14,7 @@ export const FILLET_INDIGO: ThemePreset = {
     mentionText: "oklch(76% 0.12 277)",
     railBg: "@sidebarBg",
     sidebarBg: "@mainBg -3%L",
-    textDim: "@textPrimary -40%L",
+    textDim: "@textPrimary -35%L",
     textOnAccent: "oklch(99% 0 0)",
     textPrimary: "oklch(95% 0.004 272)",
     textSecondary: "@textPrimary -27%L",

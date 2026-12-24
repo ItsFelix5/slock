@@ -34,7 +34,7 @@ describe("send", () => {
         const message = await composer.send();
         expect(message.blocks).toEqual(blocks);
         expect(message.channelId).toBe("C1");
-        expect(composer.quill.getText()).toBe("\n");
+        expect(composer.editor.getText()).toBe("\n");
       },
       100,
     );
@@ -46,14 +46,14 @@ describe("send", () => {
       async (ops) => {
         composer.fill(ops);
         if (isBlank()) return;
-        const before = composer.quill.getContents().ops;
+        const before = composer.editor.getOps();
         const blocks = composer.blocks();
         const count = composer.sent.length;
         composer.failNextSend();
         composer.press("Enter");
         await settle();
         expect(composer.sent.length).toBe(count);
-        expect(composer.quill.getContents().ops).toEqual(before);
+        expect(composer.editor.getOps()).toEqual(before);
         expect((await composer.send()).blocks).toEqual(blocks);
       },
       60,
@@ -64,7 +64,7 @@ describe("send", () => {
     const channelId = parseChannelId("C2");
     service("composer").pendingFiles.set(channelId, [new File(["hi"], "lost.txt")]);
     const other = await mountComposer({ channelId });
-    const root = other.quill.root.closest(".composer");
+    const root = other.editor.root.closest(".composer");
     other.failNextSend();
     other.press("Enter");
     await settle();
@@ -94,7 +94,7 @@ describe("send", () => {
     composer.press("Enter", { shift: true });
     await settle();
     expect(composer.sent.length).toBe(count);
-    expect(composer.quill.getText()).toBe("hello\n\n");
+    expect(composer.editor.getText()).toBe("hello\n\n");
   });
 
   test("a whitespace-only message is not sent", async () => {

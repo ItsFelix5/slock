@@ -3,6 +3,7 @@
   min-height: 0;
   padding: var(--space-lg);
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: var(--main-bg);
 }
 

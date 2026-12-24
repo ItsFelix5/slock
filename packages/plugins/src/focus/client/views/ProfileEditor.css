@@ -1,0 +1,4 @@
+.profile-emoji {
+  width: calc(var(--space-3xl) * 3);
+  flex-shrink: 0;
+}

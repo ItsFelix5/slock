@@ -224,7 +224,6 @@ export default function UsergroupDetails(props: { pane: Pane<UsergroupDetailsPan
                       Description
                     </label>
                     <MrkdwnComposer
-                      ariaLabel="Description"
                       disabled={saving()}
                       id="usergroup-details-description"
                       multiline

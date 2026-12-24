@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Block } from "@slock/types";
-import { INLINE_STYLE_FORMATS } from "@slock/ui/editor/inlineFormats";
+import { INLINE_STYLE_FORMATS } from "@slock/ui/editor/formats";
 import type { DeltaOp } from "../../../../../packages/plugins/src/composer/client/lib/deltaLines";
 import { buildRichTextBlocks } from "../../../../../packages/plugins/src/composer/client/lib/richTextBuild";
 import { richTextDeltaOps } from "../../../../../packages/plugins/src/composer/client/lib/richTextLoad";

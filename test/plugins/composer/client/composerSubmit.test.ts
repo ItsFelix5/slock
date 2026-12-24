@@ -121,17 +121,18 @@ function mountHandler({
   const previewsDone = new Promise<void>((resolve) => {
     releasePreviews = resolve;
   });
-  const quill = {
-    getContents: () => ({ ops: [...mentions, { insert: text }] }),
-    setContents: () => {},
-    setText: (next: string) => {
-      text = next;
+  const editor = {
+    getOps: () => [...mentions, { insert: text }],
+    setOps: (ops: { insert: unknown }[]) => {
+      text = typeof ops[0]?.insert === "string" ? ops[0].insert : "";
     },
   };
   const pendingFiles = createRoot(() =>
     createPendingFileState({
+      attached: () => 0,
       disabled: () => false,
       draftKey: () => "C1",
+      feedbackKey: () => "C1",
       store: createPendingFilesStore(),
     }),
   );
@@ -145,7 +146,7 @@ function mountHandler({
     editing: () => editing,
     existingFiles: () => saved,
     feedbackKey: () => "k",
-    getQuill: () => quill,
+    getEditor: () => editor,
     keepFailed: () => false,
     linkPreviews: {
       urlsToSend: async () => {

@@ -1,14 +1,10 @@
 import type { Setup } from "@slock/core";
-import { service } from "@slock/core/solid";
 import type { MessageBodyProps } from "@slock/plugins/messages/client/api";
 import { definePluginSettings } from "@slock/plugins/plugins/client/api";
-import { useShortcut } from "@slock/ui";
 import { Show } from "solid-js";
 import MessageAttachmentList from "./api/MessageAttachmentList";
 import MessageFiles from "./api/MessageFiles";
 import PendingFiles from "./views/PendingFiles";
-
-const messageFocus = service("messages.focus");
 
 const setup: Setup = (ctx) => {
   const setting = definePluginSettings(ctx, {
@@ -41,21 +37,6 @@ const setup: Setup = (ctx) => {
   }
 
   ctx.add("messages.body", MediaBody, { order: 10 });
-  useShortcut({
-    combo: { key: "o" },
-    enabled: () => messageFocus.active()?.focusedTs() != null,
-    group: "Message actions",
-    handler: ({ target }) => {
-      const row = target instanceof Element ? target.closest("[data-message-ts]") : null;
-      const opener =
-        row?.querySelector<HTMLElement>(".zoomable-image-trigger, video, .audio-file-play") ??
-        row?.querySelector<HTMLElement>("a[data-link-url]");
-      opener?.click();
-    },
-    id: "messages.open",
-    label: "Open media or link",
-    scope: "messages",
-  });
 };
 
 export default setup;

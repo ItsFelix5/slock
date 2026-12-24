@@ -34,7 +34,16 @@ function focusedRowQuote() {
 
 test("resolving from the keyboard moves on to the next comment", async () => {
   const [threads, setThreads] = createSignal([thread("1"), thread("2")]);
+  const stream = (archived: boolean) => ({
+    hasMore: () => false,
+    loadingMore: () => false,
+    more: () => {},
+    status: (): "ready" => "ready",
+    threads: () => threads().filter((entry) => entry.archived === archived),
+  });
   const comments: CanvasCommentsController = {
+    ...stream(false),
+    createResolved: () => stream(true),
     markedIds: () => [],
     openAnnotation: () => {},
     openThread: () => {},
@@ -45,8 +54,6 @@ test("resolving from the keyboard moves on to the next comment", async () => {
         all.map((entry) => (entry.ts === ts ? { ...entry, archived } : entry)),
       ),
     resolving: () => false,
-    started: threads,
-    status: () => "ready",
   };
   const host = document.body.appendChild(document.createElement("div"));
   dispose = render(

@@ -1,11 +1,12 @@
 import { service } from "@slock/core/solid";
-import { defineMutation, defineQuery } from "@slock/plugins/query/client/api";
+import { defineMutation, definePagedQuery } from "@slock/plugins/query/client/api";
 import { isReactionSettled, toggleReaction } from "@slock/plugins/slack/client/api";
 import { hostedChannelId, hostedFileId, withReaction } from "@slock/slack";
 import type { CanvasCommentThread, ChannelId, FileId, Ts, UserId } from "@slock/types";
 import { createSignal } from "solid-js";
 import { isThreadAnnotation } from "../../protocol/api";
 import {
+  type CommentStream,
   fetchCanvasComments,
   openCanvasComment,
   resolveCanvasComment,
@@ -16,10 +17,32 @@ const feedback = service("feedback");
 const messageLinks = service("message-links");
 const usersStore = service("users");
 
-const canvasComments = defineQuery<FileId, CanvasCommentThread[]>({
-  load: (fileId, { signal }) => fetchCanvasComments(fileId, signal),
+interface StreamKey {
+  fileId: FileId;
+  stream: CommentStream;
+}
+
+const canvasComments = definePagedQuery<StreamKey, CanvasCommentThread>({
+  itemKey: (thread) => thread.ts,
+  load: ({ fileId, stream }, cursor, { signal }) =>
+    fetchCanvasComments(fileId, stream, cursor, signal),
   name: "canvasComments",
 });
+
+const openStream = (fileId: FileId): StreamKey => ({ fileId, stream: "latest_reply" });
+const resolvedStream = (fileId: FileId): StreamKey => ({ fileId, stream: "archived" });
+const bothStreams = (fileId: FileId) => [openStream(fileId), resolvedStream(fileId)];
+const invalidateStreams = (fileId: FileId) =>
+  canvasComments.invalidateWhere((key) => key.fileId === fileId);
+
+type Threads = { items: CanvasCommentThread[] };
+
+function mapThreads<T extends Threads>(
+  paged: T,
+  change: (threads: CanvasCommentThread[]) => CanvasCommentThread[],
+): T {
+  return { ...paged, items: change(paged.items) };
+}
 
 type ThreadTarget = Pick<CanvasCommentThread, "reactions" | "ts">;
 
@@ -28,25 +51,23 @@ interface ThreadWrite {
   ts: Ts;
 }
 
-function patchThread(
-  threads: CanvasCommentThread[],
-  ts: Ts,
-  change: (thread: CanvasCommentThread) => Partial<CanvasCommentThread>,
-) {
-  return threads.map((thread) => (thread.ts === ts ? { ...thread, ...change(thread) } : thread));
-}
-
 const reaction = defineMutation<ThreadWrite & { name: string; reacted: boolean; userId: UserId }>({
   key: ({ fileId, name, ts }) => `${fileId}:${ts}:${name}`,
   mode: "single",
   onError: (error, { fileId }) => feedback.caught(fileId, error, "Couldn't update the reaction"),
-  onSuccess: (_, { fileId }) => canvasComments.invalidate(fileId),
-  optimistic: ({ fileId, name, reacted, ts, userId }, transaction) =>
-    transaction.apply(canvasComments, fileId, (threads) =>
-      patchThread(threads, ts, (thread) => ({
-        reactions: withReaction(thread.reactions, name, userId, reacted),
-      })),
-    ),
+  onSuccess: (_, { fileId }) => invalidateStreams(fileId),
+  optimistic: ({ fileId, name, reacted, ts, userId }, transaction) => {
+    for (const key of bothStreams(fileId))
+      transaction.apply(canvasComments, key, (paged) =>
+        mapThreads(paged, (threads) =>
+          threads.map((thread) =>
+            thread.ts === ts
+              ? { ...thread, reactions: withReaction(thread.reactions, name, userId, reacted) }
+              : thread,
+          ),
+        ),
+      );
+  },
   run: async ({ fileId, name, reacted, ts }) => {
     await toggleReaction(hostedChannelId(fileId), ts, name, !reacted);
   },
@@ -64,11 +85,19 @@ const resolution = defineMutation<ThreadWrite & { resolved: boolean }>({
       error,
       resolved ? "Couldn't resolve the comment" : "Couldn't reopen the comment",
     ),
-  onSuccess: (_, { fileId }) => canvasComments.invalidate(fileId),
-  optimistic: ({ fileId, resolved, ts }, transaction) =>
-    transaction.apply(canvasComments, fileId, (threads) =>
-      patchThread(threads, ts, () => ({ archived: resolved })),
-    ),
+  onSuccess: (_, { fileId }) => invalidateStreams(fileId),
+  optimistic: ({ fileId, resolved, ts }, transaction) => {
+    const from = resolved ? openStream(fileId) : resolvedStream(fileId);
+    const to = resolved ? resolvedStream(fileId) : openStream(fileId);
+    const moved = canvasComments.read(from)?.items.find((thread) => thread.ts === ts);
+    transaction.apply(canvasComments, from, (paged) =>
+      mapThreads(paged, (threads) => threads.filter((thread) => thread.ts !== ts)),
+    );
+    if (moved)
+      transaction.apply(canvasComments, to, (paged) =>
+        mapThreads(paged, (threads) => [{ ...moved, archived: resolved }, ...threads]),
+      );
+  },
   run: ({ fileId, resolved, ts }) => resolveCanvasComment(fileId, ts, resolved),
 });
 
@@ -84,12 +113,15 @@ const creation = defineMutation<{
   run: async ({ annotationId, fileId, use }) => {
     const ts = await openCanvasComment(fileId, annotationId);
     use({ reactions: [], ts });
-    canvasComments.invalidate(fileId);
+    invalidateStreams(fileId);
   },
 });
 
+const findThread = (key: StreamKey, ts: Ts) =>
+  canvasComments.peek(key)?.items.find((thread) => thread.ts === ts);
+
 export const peekCommentThread = (fileId: FileId, ts: Ts) =>
-  canvasComments.peek(fileId)?.find((thread) => thread.ts === ts);
+  findThread(openStream(fileId), ts) ?? findThread(resolvedStream(fileId), ts);
 
 export const setCommentResolved = (fileId: FileId, ts: Ts, resolved: boolean) =>
   void resolution.run({ fileId, resolved, ts });
@@ -100,34 +132,40 @@ export const commentResolving = (fileId: FileId, ts: Ts) =>
 // Slack only refreshes a thread's canvas state when the client asks after replying.
 export function noteCommentActivity(channelId: ChannelId, myReplyTo?: Ts) {
   const fileId = hostedFileId(channelId);
-  const threads = canvasComments.read(fileId);
-  if (!threads) return;
-  if (myReplyTo && threads.some((thread) => thread.ts === myReplyTo))
+  if (!canvasComments.read(openStream(fileId))) return;
+  if (myReplyTo)
     syncCanvasComment(fileId, myReplyTo).catch((error: unknown) =>
       feedback.caught(myReplyTo, error, "Couldn't sync the comment"),
     );
-  canvasComments.invalidate(fileId);
+  invalidateStreams(fileId);
+}
+
+const isStarted = (thread: CanvasCommentThread) =>
+  thread.replyCount > 0 || thread.reactions.length > 0;
+
+function streamView(key: () => StreamKey) {
+  const query = canvasComments.state(key);
+  return {
+    hasMore: () => query().data?.next !== undefined,
+    loadingMore: () => canvasComments.loadingMore(key()),
+    more: () => {
+      void canvasComments.more(key());
+    },
+    status: () => query().status,
+    threads: () => (query().data?.items ?? []).filter(isStarted),
+  };
 }
 
 export type CanvasCommentsController = ReturnType<typeof createCanvasComments>;
 
 export function createCanvasComments(fileId: () => FileId) {
-  const query = canvasComments.state(fileId);
-  const threads = () => query().data ?? [];
+  const open = streamView(() => openStream(fileId()));
   const [created, setCreated] = createSignal<string[]>([]);
 
   const threadFor = (annotationId: string) =>
-    threads().find((thread) => isThreadAnnotation(annotationId, thread.threadId));
+    open.threads().find((thread) => isThreadAnnotation(annotationId, thread.threadId));
 
-  const started = () =>
-    threads().filter((thread) => thread.replyCount > 0 || thread.reactions.length > 0);
-
-  const markedIds = () => [
-    ...started()
-      .filter((thread) => !thread.archived)
-      .map((thread) => thread.threadId),
-    ...created().filter((id) => !threadFor(id)?.archived),
-  ];
+  const markedIds = () => [...open.threads().map((thread) => thread.threadId), ...created()];
 
   const openThread = (thread: ThreadTarget, compose?: boolean) =>
     messageLinks.openThread(hostedChannelId(fileId()), thread.ts, undefined, { compose });
@@ -147,6 +185,8 @@ export function createCanvasComments(fileId: () => FileId) {
   }
 
   return {
+    ...open,
+    createResolved: () => streamView(() => resolvedStream(fileId())),
     markedIds,
     openAnnotation: (annotationId: string, compose?: boolean) =>
       withThread(annotationId, "Couldn't open the comment", (thread) =>
@@ -161,7 +201,5 @@ export function createCanvasComments(fileId: () => FileId) {
     resolve: (thread: ThreadTarget, resolved: boolean) =>
       setCommentResolved(fileId(), thread.ts, resolved),
     resolving: (thread: ThreadTarget) => commentResolving(fileId(), thread.ts),
-    started,
-    status: () => query().status,
   };
 }

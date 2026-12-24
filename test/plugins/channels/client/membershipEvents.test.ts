@@ -8,7 +8,7 @@ function setup(currentUserId: string | undefined = "UME") {
   const handle = createMembershipHandler(
     {
       addJoinedChannel: (channel: Channel) => calls.push(`join:${channel.id}:${channel.name}`),
-      invalidateChannelRoster: (id) => calls.push(`roster:${id}`),
+      invalidateChannelMemberMatches: (id) => calls.push(`matches:${id}`),
       markChannelLeft: (id) => calls.push(`left:${id}`),
       patchChannel: (id, patch) => calls.push(`patch:${id}:${JSON.stringify(patch)}`),
     },
@@ -38,10 +38,10 @@ describe("membership events", () => {
     expect(calls).toEqual(["left:C1"]);
   });
 
-  test("another user leaving only refreshes the roster", () => {
+  test("another user leaving only refreshes member matches", () => {
     const { calls, handle } = setup();
     handle({ channel: "C1", type: "member_left_channel", user: "UOTHER" });
-    expect(calls).toEqual(["roster:C1"]);
+    expect(calls).toEqual(["matches:C1"]);
   });
 
   test("the current user leaving marks the channel left", () => {
@@ -50,10 +50,10 @@ describe("membership events", () => {
     expect(calls).toEqual(["left:C1"]);
   });
 
-  test("someone joining refreshes the roster", () => {
+  test("someone joining refreshes member matches", () => {
     const { calls, handle } = setup();
     handle({ channel: "C1", type: "member_joined_channel", user: "UOTHER" });
-    expect(calls).toEqual(["roster:C1"]);
+    expect(calls).toEqual(["matches:C1"]);
   });
 
   test("renames patch the name and skip payloads without an id", () => {
@@ -91,6 +91,6 @@ describe("membership events", () => {
   test("a leave without a known current user does not mark the channel left", () => {
     const { calls, handle } = setup(undefined);
     handle({ channel: "C1", type: "member_left_channel", user: "UOTHER" });
-    expect(calls).toEqual(["roster:C1"]);
+    expect(calls).toEqual(["matches:C1"]);
   });
 });

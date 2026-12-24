@@ -9,13 +9,16 @@ import {
   openSlackPermalinkInSplit,
 } from "@slock/plugins/message-links/client/api/slackPermalink";
 import type { ChannelId, SearchResult, SlackFile } from "@slock/types";
-import type { OpenableRow } from "../engine/rows";
+import type { IconName } from "@slock/ui";
+import type { OpenableRow, SearchRow } from "../engine/rows";
 
 const dmsStore = service("dms");
 const drafts = service("drafts");
 const files = service("files");
 const messageLinks = service("message-links");
+const search = service("search");
 const share = service("message-links.share");
+const usersStore = service("users");
 
 const canvas = maybeService("canvas");
 const usergroupDetails = maybeService("usergroup-details");
@@ -40,6 +43,23 @@ function openMessage({ channelId, threadTs, ts }: SearchResult, split: boolean) 
   const target = { channelId, messageTs: ts, threadTs: threadTs ?? ts };
   if (split) openSlackPermalinkInSplit(target, messageLinks);
   else navigateToSlackPermalink(target, messageLinks);
+}
+
+export interface RowAction {
+  icon: IconName;
+  run: () => void;
+}
+
+export function rowAction(row: SearchRow): RowAction | undefined {
+  switch (row.kind) {
+    case "person":
+      return { icon: "user", run: () => usersStore.openUserProfile(row.user.id) };
+    case "channel":
+    case "dm":
+      return { icon: "search", run: () => search.openSearch("", { inChannelId: row.id }) };
+    default:
+      return;
+  }
 }
 
 export async function openRow(row: OpenableRow, split: boolean): Promise<boolean> {

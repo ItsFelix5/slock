@@ -10,7 +10,7 @@ const setup: Setup = (ctx) => {
       route("GET", "users/:id/memberships", async (request) => {
         const reply = await listMemberships(request.params.id, request.creds);
         if (!reply.ok) return errorResponse(reply.error, 502);
-        return jsonResponse({ memberships: reply.memberships });
+        return jsonResponse({ memberships: reply.memberships, truncated: reply.truncated });
       }),
     ]),
   );

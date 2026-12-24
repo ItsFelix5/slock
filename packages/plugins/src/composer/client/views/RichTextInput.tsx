@@ -1,33 +1,32 @@
 import type { RichTextInputProps } from "@slock/blockkit";
 import { narrowByType } from "@slock/core";
 import type { Block, RichTextBlock } from "@slock/types";
-import { INLINE_STYLE_FORMATS } from "@slock/ui/editor/inlineFormats";
-import QuillEditor from "@slock/ui/editor/QuillEditor";
-import type Quill from "@slock/ui/editor/quill";
+import { INLINE_STYLE_FORMATS } from "@slock/ui/editor/formats";
+import type { ProseEditor } from "@slock/ui/editor/prose";
+import RichEditor from "@slock/ui/editor/RichEditor";
 import { createSignal } from "solid-js";
 import "../api/MrkdwnComposer.css";
-import { useQuillEnabled } from "../api/editor/useQuillEnabled";
+import { useEditorEnabled } from "../api/editor/useEditorEnabled";
 import { buildRichTextBlocks } from "../lib/richTextBuild";
-import { loadRichTextIntoQuill } from "../lib/richTextLoad";
+import { loadRichTextIntoEditor } from "../lib/richTextLoad";
 
 const FORMATS = [...INLINE_STYLE_FORMATS, "link", "blockquote", "list", "listOffset", "code-block"];
 
 export default function RichTextInput(props: RichTextInputProps) {
-  const [editor, setEditor] = createSignal<Quill>();
+  const [editor, setEditor] = createSignal<ProseEditor>();
 
-  useQuillEnabled(editor, () => props.disabled);
+  useEditorEnabled(editor, () => props.disabled);
 
   return (
     <div class={["mrkdwn-composer multiline", { disabled: props.disabled }]}>
-      <QuillEditor
-        ariaMultiline
+      <RichEditor
         checklists
         formats={FORMATS}
-        onReady={(q) => {
-          if (props.initial) loadRichTextIntoQuill(q, [props.initial]);
-          setEditor(q);
-          q.on("text-change", () => {
-            const value = buildRichTextBlocks(q.getContents().ops)
+        onReady={(e) => {
+          if (props.initial) loadRichTextIntoEditor(e, [props.initial]);
+          setEditor(e);
+          e.onChange(() => {
+            const value = buildRichTextBlocks(e.getOps())
               .map((block) => narrowByType<Block, RichTextBlock>(block, "rich_text"))
               .find(Boolean);
             if (value) props.onChange(value);

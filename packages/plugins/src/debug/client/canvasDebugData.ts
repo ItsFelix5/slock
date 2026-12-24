@@ -26,7 +26,7 @@ export async function loadCanvasDebug(fileId: string) {
   const [raw, file, comments, versions] = await Promise.all([
     settle(fetchCanvasRaw(fileId)),
     settle(resolveCanvasFile(fileId)),
-    settle(fetchCanvasComments(fileId)),
+    settle(fetchCanvasComments(fileId, "latest_reply")),
     settle(fetchCanvasVersions(fileId)),
   ]);
   const decoded = "bytes" in raw ? decodeLoadData(raw.bytes) : null;

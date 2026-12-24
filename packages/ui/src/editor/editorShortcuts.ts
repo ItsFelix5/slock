@@ -1,80 +1,40 @@
 import { useShortcut } from "../hooks/useShortcut";
+import type { EditorTarget } from "./editorTarget";
+import { toggleCodeBlock } from "./format/formatBubbleButtons";
 import { caretLink, followLink, toggleLinkButton } from "./format/linkEdit";
 import { toggleUnicodeFont, type UnicodeFontKey } from "./format/unicodeFonts";
-import type { InlineFormat } from "./inlineFormats";
-import { linkifyBeforeSubmit } from "./linkAutolink";
-import type Quill from "./quill";
-import { SINGLE_LINE_FORMATS } from "./quillKeyboard";
-
-const CONTINUED_BLOCK_FORMATS = ["blockquote", "list", "code-block"];
-const EXITABLE_BLOCK_FORMATS = ["blockquote", "list"];
-
-export function toggleInlineFormat(quill: Quill, name: InlineFormat) {
-  quill.format(name, !quill.getFormat()[name], "user");
-  quill.root.classList.toggle("ql-blank", quill.editor.isBlank());
-}
-
-function insertNewline(quill: Quill, extendedFormats: boolean, lineFormats: string[]) {
-  const singleLine = [...SINGLE_LINE_FORMATS, ...lineFormats];
-  const range = quill.getSelection();
-  if (!range) return;
-  const [, offset] = quill.getLine(range.index);
-  if (
-    extendedFormats &&
-    range.length === 0 &&
-    quill.getText(range.index - offset, offset) === "```"
-  ) {
-    const at = range.index - 3;
-    quill.deleteText(at, 3);
-    quill.formatLine(at, 1, "code-block", true, "user");
-    quill.setSelection(at, 0, "silent");
-    return;
-  }
-  const [line] = quill.getLine(range.index);
-  const exitable = EXITABLE_BLOCK_FORMATS.filter((name) => quill.getFormat(range)[name]);
-  if (line && line.length() === 1 && exitable.length) {
-    for (const name of [...exitable, "indent"])
-      quill.formatLine(range.index, 1, name, false, "user");
-    return;
-  }
-  const format = Object.fromEntries(
-    Object.entries(quill.getFormat(range)).filter(([name]) =>
-      [...CONTINUED_BLOCK_FORMATS, ...singleLine].includes(name),
-    ),
-  );
-  quill.deleteText(range.index, range.length, "user");
-  quill.insertText(range.index, "\n", format, "user");
-  for (const name of singleLine) {
-    if (name in format) quill.formatLine(range.index + 1, 1, name, false, "user");
-  }
-  quill.setSelection(range.index + 1, 0, "silent");
-}
+import { type InlineFormat, toggledCheck } from "./formats";
 
 export function useEditorShortcuts(
-  getQuill: () => Quill | undefined,
+  getTarget: () => EditorTarget | undefined,
   options: {
-    extendedFormats: boolean;
-    lineFormats: () => string[];
+    codeBlocks: () => boolean;
     linkButtons: () => boolean;
     onSubmit: () => (() => void) | undefined;
   },
 ) {
   // hasFocus() is also true for an outer editor while a nested one has the caret.
-  const focused = () => getQuill()?.root === document.activeElement;
-  const format = (name: InlineFormat) => () => {
-    const quill = getQuill();
-    if (quill) toggleInlineFormat(quill, name);
+  const focused = () => {
+    const target = getTarget();
+    return !!target && target.root === document.activeElement;
   };
+  const format = (name: InlineFormat) => () => getTarget()?.toggleInline(name);
   const unicodeFont = (font: UnicodeFontKey) => () => {
-    const quill = getQuill();
-    if (!quill) return;
-    const range = quill.getSelection();
-    if (!range || range.length === 0) return;
-    const styled = toggleUnicodeFont(quill.getText(range.index, range.length), font);
-    const formats = quill.getFormat(range);
-    quill.deleteText(range.index, range.length, "user");
-    quill.insertText(range.index, styled, formats, "user");
-    quill.setSelection(range.index, styled.length, "silent");
+    const target = getTarget();
+    const range = target?.getSelection();
+    if (!(target && range) || range.length === 0) return;
+    const styled = toggleUnicodeFont(target.getText(range), font);
+    target.replaceText(range, styled, target.getFormat(range), "user");
+    target.setSelection({ index: range.index, length: styled.length }, "silent");
+  };
+  const checkToggle = () => {
+    const target = getTarget();
+    const range = target?.getSelection();
+    if (!(target && range)) return;
+    const next = toggledCheck(target.getFormat(range).list);
+    return (
+      next && (() => target.formatLine({ index: range.index, length: 1 }, "list", next, "user"))
+    );
   };
   const shared = {
     allowInInputs: true,
@@ -87,8 +47,7 @@ export function useEditorShortcuts(
     combo: { key: "Enter" },
     enabled: () => focused() && !!options.onSubmit(),
     handler: () => {
-      const quill = getQuill();
-      if (quill) linkifyBeforeSubmit(quill);
+      getTarget()?.linkifyBeforeSubmit();
       options.onSubmit()?.();
     },
     id: "composer.send",
@@ -99,25 +58,31 @@ export function useEditorShortcuts(
     ...shared,
     combo: { key: "Enter", shift: true },
     enabled: focused,
-    handler: () => {
-      const quill = getQuill();
-      if (quill) insertNewline(quill, options.extendedFormats, options.lineFormats());
-    },
+    handler: () => getTarget()?.newline(),
     id: "composer.newline",
     group: "Message box",
     label: "Insert a new line",
   });
   useShortcut({
     ...shared,
+    combo: { key: "Enter", mod: true },
+    enabled: () => focused() && !!checkToggle(),
+    handler: () => checkToggle()?.(),
+    id: "composer.toggleCheck",
+    group: "Formatting",
+    label: "Toggle checklist item",
+  });
+  useShortcut({
+    ...shared,
     combo: { alt: true, key: "Enter" },
     enabled: () => {
-      const quill = getQuill();
-      return focused() && !!quill && !!caretLink(quill);
+      const target = getTarget();
+      return focused() && !!target && !!caretLink(target);
     },
     handler: () => {
-      const quill = getQuill();
-      const link = quill && caretLink(quill);
-      if (link) followLink(quill, link);
+      const target = getTarget();
+      const link = target && caretLink(target);
+      if (target && link) followLink(target, link);
     },
     id: "composer.openLink",
     group: "Formatting",
@@ -127,13 +92,13 @@ export function useEditorShortcuts(
     ...shared,
     combo: { key: "l", mod: true, shift: true },
     enabled: () => {
-      const quill = getQuill();
-      return focused() && options.linkButtons() && !!quill && !!caretLink(quill);
+      const target = getTarget();
+      return focused() && options.linkButtons() && !!target && !!caretLink(target);
     },
     handler: () => {
-      const quill = getQuill();
-      const link = quill && caretLink(quill);
-      if (link) toggleLinkButton(quill, link);
+      const target = getTarget();
+      const link = target && caretLink(target);
+      if (target && link) toggleLinkButton(target, link);
     },
     id: "composer.linkButton",
     group: "Formatting",
@@ -192,6 +157,18 @@ export function useEditorShortcuts(
     id: "composer.code",
     group: "Formatting",
     label: "Inline code",
+  });
+  useShortcut({
+    ...shared,
+    combo: { alt: true, key: "c", mod: true, shift: true },
+    enabled: () => focused() && options.codeBlocks(),
+    handler: () => {
+      const target = getTarget();
+      if (target) toggleCodeBlock(target);
+    },
+    id: "composer.codeBlock",
+    group: "Formatting",
+    label: "Code block",
   });
   useShortcut({
     ...shared,

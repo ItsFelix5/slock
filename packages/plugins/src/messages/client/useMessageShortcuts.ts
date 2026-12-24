@@ -6,6 +6,7 @@ import { hasReplies } from "./api/deletedMessages";
 import { resolveProfileUserId } from "./api/messageAuthor";
 import { type ActiveMessageFocus, threadRootTs } from "./api/messageFocus";
 import { copyMessageText, deleteOrDismissMessage } from "./messageActions";
+import { openMessageItem } from "./openMessageItem";
 
 const usersStore = service("users");
 const messagesStore = service("messages");
@@ -142,6 +143,19 @@ export function useMessageShortcuts() {
     }),
     id: "messages.delete",
     label: "Delete message",
+    scope: "messages",
+    group: "Message actions",
+  });
+
+  useShortcut({
+    combo: { key: "o" },
+    enabled,
+    handler: ({ target }) => {
+      const row = target instanceof Element ? target.closest("[data-message-ts]") : null;
+      if (row) openMessageItem(row);
+    },
+    id: "messages.open",
+    label: "Open link, mention or file",
     scope: "messages",
     group: "Message actions",
   });

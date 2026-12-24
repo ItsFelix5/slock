@@ -9,7 +9,7 @@ import type { ChannelId, Ts } from "@slock/types";
 import { narrowPaneContent, type Pane } from "@slock/ui";
 import { createSignal, Show } from "solid-js";
 import { isShown } from "./api/deletedMessages";
-import { defaultMessageLayout } from "./api/MessageActions";
+import { defaultMessageLayout } from "./api/messageActionSlots";
 import { createMessageFocusRegistry } from "./api/messageFocus";
 import { PREVIOUS_MATCH_SHORTCUT } from "./api/pane/InPaneSearchBar";
 import { createScrollAnchors } from "./api/pane/scroll/rememberedAnchors";

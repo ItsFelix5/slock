@@ -6,6 +6,7 @@ import { SplitNavigation } from "@slock/plugins/shell/client/api/SplitNavigation
 import type { Channel } from "@slock/types";
 import { ContextMenu, Icon, InlineFeedback, useContextMenu } from "@slock/ui";
 import { createMemo } from "solid-js";
+import { UNREAD_MARKS } from "../../api";
 import SidebarRowEnd from "./SidebarRowEnd";
 import "./SidebarRow.css";
 
@@ -15,6 +16,7 @@ const sidebarStore = service("sidebar");
 
 const conversationsStore = service("conversations");
 const prefsStore = service("prefs");
+const focusStore = service("focus");
 
 export default function ChannelRow(props: { channel: Channel; unread: boolean }) {
   const ctxMenu = useContextMenu();
@@ -36,7 +38,7 @@ export default function ChannelRow(props: { channel: Channel; unread: boolean })
               {
                 active: isActive(),
                 muted: muted(),
-                unread: props.unread && !muted(),
+                unread: props.unread && !muted() && !focusStore.has(UNREAD_MARKS),
               },
             ]}
             data-channel-id={props.channel.id}

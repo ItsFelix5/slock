@@ -5,7 +5,7 @@ import type { createChannelsStore } from "./store";
 
 type MembershipTarget = Pick<
   ReturnType<typeof createChannelsStore>,
-  "addJoinedChannel" | "invalidateChannelRoster" | "markChannelLeft" | "patchChannel"
+  "addJoinedChannel" | "invalidateChannelMemberMatches" | "markChannelLeft" | "patchChannel"
 >;
 
 export const MEMBERSHIP_EVENTS = [
@@ -43,14 +43,14 @@ export function createMembershipHandler(
       }
       case "member_joined_channel": {
         const id = ifPresent(parseChannelId, payload.channel);
-        if (id) channels.invalidateChannelRoster(id);
+        if (id) channels.invalidateChannelMemberMatches(id);
         break;
       }
       case "member_left_channel": {
         const id = ifPresent(parseChannelId, payload.channel);
         if (!id) break;
         if (payload.user === currentUser()?.id) channels.markChannelLeft(id);
-        else channels.invalidateChannelRoster(id);
+        else channels.invalidateChannelMemberMatches(id);
         break;
       }
       case "channel_rename":

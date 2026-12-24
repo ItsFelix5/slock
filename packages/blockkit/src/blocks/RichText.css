@@ -47,7 +47,7 @@
 }
 
 .bk-rt-list {
-  margin: 2px 0;
+  margin: var(--space-2xs) 0;
 }
 
 .bk-rt-list li {
@@ -57,12 +57,7 @@
 .bk-rt-check-item {
   display: flex;
   gap: var(--space-sm);
-  align-items: baseline;
-}
-
-.bk-rt-check-item input {
-  flex-shrink: 0;
-  margin: 0;
+  align-items: flex-start;
 }
 
 .bk-rt-check-text {

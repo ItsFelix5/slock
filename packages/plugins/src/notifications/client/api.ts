@@ -1,9 +1,11 @@
-import type { createRuleStore } from "./rules/ruleStore";
+import type { Component } from "solid-js";
 import type { createDesktopNotificationsStore } from "./store";
 
 declare module "@slock/core/types" {
+  interface Points {
+    "notifications.section": Component;
+  }
   interface Services {
-    "notification-rules": ReturnType<typeof createRuleStore>;
     notifications: ReturnType<typeof createDesktopNotificationsStore>;
   }
 }

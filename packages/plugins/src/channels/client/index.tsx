@@ -50,7 +50,7 @@ const setup: Setup = (ctx) => {
     "realtime.handler",
     gatewayHandler(["channel_changed"], (event) => {
       const id = ifPresent(parseChannelId, event.channel);
-      if (id) store.invalidateChannelRoster(id);
+      if (id) store.invalidateChannelMemberMatches(id);
     }),
   );
   ctx.add(

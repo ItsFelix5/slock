@@ -2,7 +2,7 @@ import { service } from "@slock/core/solid";
 import { isWaiting } from "@slock/resource";
 import { isSlackError } from "@slock/slack";
 import type { ChannelId } from "@slock/types";
-import { Button } from "@slock/ui";
+import { Button, Select } from "@slock/ui";
 import { createMemo, createSignal, Show } from "solid-js";
 import { retention, savingRetention } from "../store";
 import SettingsLoadError from "./SettingsLoadError";
@@ -15,6 +15,11 @@ const feedback = service("feedback");
 const DEFAULT_RETENTION_DAYS = 90;
 
 type Choice = "" | "default" | "delete";
+
+const OPTIONS = [
+  { label: "Workspace default", value: "default" },
+  { label: "Delete after…", value: "delete" },
+];
 
 function asChoice(value: string): Choice {
   return value === "default" || value === "delete" ? value : "";
@@ -81,19 +86,15 @@ export default function ChannelRetention(props: { channelId: ChannelId }) {
             Keep messages
           </label>
           <div class="channel-details-retention-row flex-align-center">
-            <select
-              class="text-field select-field channel-details-setting-select"
+            <Select
+              class="channel-details-setting-select"
               disabled={!saved() || saving()}
               id="channel-retention-policy"
-              onChange={(event) => setChoice(asChoice(event.currentTarget.value))}
+              onChange={(value) => setChoice(asChoice(value))}
+              options={OPTIONS}
+              placeholder={isWaiting(policy()) ? "Loading…" : "Choose a policy…"}
               value={choice()}
-            >
-              <option disabled value="">
-                {isWaiting(policy()) ? "Loading…" : "Choose a policy…"}
-              </option>
-              <option value="default">Workspace default</option>
-              <option value="delete">Delete after…</option>
-            </select>
+            />
             <Show when={choice() === "delete"}>
               <input
                 class="text-field channel-details-retention-input"

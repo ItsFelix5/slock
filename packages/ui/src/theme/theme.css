@@ -89,7 +89,7 @@
   --palette-charcoal-800: oklch(0.24 0.013 255);
   --palette-charcoal-700: oklch(0.33 0.012 255);
   --palette-charcoal-500: oklch(0.52 0.01 255);
-  --palette-charcoal-400: oklch(0.61 0.009 255);
+  --palette-charcoal-400: oklch(0.63 0.009 255);
   --palette-charcoal-300: oklch(0.7 0.008 255);
   --palette-charcoal-100: oklch(0.89 0.006 255);
   --palette-charcoal-50: oklch(0.97 0.003 255);
@@ -115,7 +115,7 @@
   --border-strong: rgb(from var(--palette-charcoal-300) r g b / 18%);
   --text-primary: var(--palette-charcoal-100);
   --text-secondary: var(--palette-charcoal-300);
-  --text-dim: var(--palette-charcoal-500);
+  --text-dim: var(--palette-charcoal-400);
   --text-on-avatar: var(--palette-charcoal-50);
   --text-on-danger: var(--palette-charcoal-1000);
   --text-on-success: var(--palette-charcoal-1000);
@@ -153,7 +153,7 @@
   --mention-self-text: var(--warning);
   --mention-self-bg: rgb(from var(--mention-self-text) r g b / 20%);
   --mention-self-hover-bg: rgb(from var(--mention-self-text) r g b / 34%);
-  --mention-inaccessible-text: var(--palette-charcoal-400);
+  --mention-inaccessible-text: var(--text-dim);
   --mention-inaccessible-bg: rgb(from var(--mention-inaccessible-text) r g b / 14%);
   --mention-inaccessible-hover-bg: rgb(from var(--mention-inaccessible-text) r g b / 24%);
 
@@ -162,6 +162,13 @@
   --embedded-content-bg: var(--palette-charcoal-50);
   --media-lens-border: rgb(from var(--palette-charcoal-50) r g b / 88%);
   --media-editor-control: var(--palette-charcoal-50);
+  --on-media: var(--palette-charcoal-50);
+  --on-media-soft: rgb(from var(--on-media) r g b / 18%);
+  --on-media-hover: rgb(from var(--on-media) r g b / 28%);
+  --on-media-strong: rgb(from var(--on-media) r g b / 42%);
+  --media-bg: var(--palette-charcoal-1000);
+  --media-scrim: rgb(from var(--media-bg) r g b / 55%);
+  --media-scrim-strong: rgb(from var(--media-bg) r g b / 70%);
   --media-editor-shadow: rgb(from var(--palette-charcoal-1000) r g b / 35%);
   --control-contrast-border: rgb(from var(--palette-charcoal-400) r g b / 42%);
 
@@ -178,13 +185,18 @@
 
   --block-kit-button-primary: oklch(from var(--presence-active) calc(l - 0.08) c h);
   --block-kit-button-danger: oklch(from var(--badge-bg) calc(l - 0.08) c h);
+  --disabled-opacity: 0.5;
   --font-size-caption: 11px;
   --font-size-meta: 12px;
   --font-size-control: 13px;
   --font-size-secondary: 14px;
   --font-size-body: 15px;
   --font-size-heading-xs: 16px;
+  --font-size-heading: 20px;
   --font-size-display: 32px;
+  --z-raised: 10;
+  --z-top: 1000;
+  --space-2xs: calc(var(--space-xs) / 2);
   --space-xs: 4px;
   --space-sm: 8px;
   --space-md: 12px;
@@ -193,9 +205,10 @@
   --space-3xl: 32px;
   --radius-circle: 50%;
   --icon-optical-shift: 1px;
+  --check-size: 16px;
   --focus-ring-width: 2px;
   --focus-ring-color: var(--accent);
-  --header-height: 48px;
+  --header-height: 44px;
   --header-padding-inline: var(--space-md);
   --header-action-size: 24px;
   --header-divider-width: 1px;

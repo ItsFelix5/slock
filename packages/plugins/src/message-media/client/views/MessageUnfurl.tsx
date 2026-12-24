@@ -94,7 +94,7 @@ export default function MessageUnfurl(props: { attachment: Attachment }) {
           onClick={openAuthorProfile}
           truncate
         />
-        <span class="attachment-header-time">{a.ts && formatDayTime(a.ts, env.now())}</span>
+        <span class="attachment-header-time">{a.ts ? formatDayTime(a.ts, env.now()) : null}</span>
       </div>
       <AttachmentContent attachment={a} context={blockContext()} />
       <For each={a.children}>{(child) => <MessageUnfurl attachment={child} />}</For>

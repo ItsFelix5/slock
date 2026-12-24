@@ -1,6 +1,6 @@
 import type { ChannelId } from "@slock/types";
-import QuillEditor from "@slock/ui/editor/QuillEditor";
-import type Quill from "@slock/ui/editor/quill";
+import type { ProseEditor } from "@slock/ui/editor/prose";
+import RichEditor from "@slock/ui/editor/RichEditor";
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { mrkdwnText } from "../lib/deltaLines";
 import { createEditorPlugins } from "../lib/editorPlugins";
@@ -10,7 +10,7 @@ import { createMentionHoverController } from "./editor/mentionHover";
 import { useMentionResolution } from "./editor/mentionResolution";
 import {
   insertSuggestionAt,
-  loadMrkdwnIntoQuill,
+  loadMrkdwnIntoEditor,
   pasteBlocksClipboard,
 } from "./editor/mrkdwnInsert";
 import {
@@ -19,7 +19,7 @@ import {
 } from "./editor/suggestionController";
 import type { SuggestState } from "./editor/suggestTypes";
 import { suggestOpen } from "./editor/suggestTypes";
-import { useQuillEnabled } from "./editor/useQuillEnabled";
+import { useEditorEnabled } from "./editor/useEditorEnabled";
 import { useSuggestShortcuts } from "./editor/useSuggestShortcuts";
 import { useSuggestUi } from "./editor/useSuggestUi";
 import "./MrkdwnComposer.css";
@@ -30,13 +30,11 @@ export default function MrkdwnComposer(props: {
   onInput: (value: string) => void;
   onBlur?: () => void;
   placeholder?: string;
-  ariaLabel: string;
   disabled?: boolean;
   multiline?: boolean;
-  ariaBusy?: boolean;
   channelId?: ChannelId;
 }) {
-  const [editor, setEditor] = createSignal<Quill>();
+  const [editor, setEditor] = createSignal<ProseEditor>();
   let caretIndex = 0;
   let lastEmitted: string | undefined;
   const [suggest, setSuggest] = createSignal<SuggestState | null>(null);
@@ -54,16 +52,16 @@ export default function MrkdwnComposer(props: {
 
   const suggestions = createSuggestionController({
     applyTextSuggestion: (item, state) => {
-      const quill = editor();
-      if (!quill) return;
+      const current = editor();
+      if (!current) return;
       caretIndex = insertSuggestionAt(
-        quill,
+        current,
         state.start,
         caretIndex - state.start,
         item,
         state.kind,
       );
-      quill.setSelection(caretIndex, 0);
+      current.setSelection(caretIndex, 0, "silent");
     },
     channelId: () => props.channelId,
     includeBroadcastMentions: false,
@@ -75,15 +73,15 @@ export default function MrkdwnComposer(props: {
   useSuggestUi(() => suggestPopoverRef, suggest, setSuggest);
 
   createEffect(
-    () => ({ quill: editor(), value: props.value }),
-    ({ quill, value }) => {
-      if (!quill || value === lastEmitted) return;
+    () => ({ current: editor(), value: props.value }),
+    ({ current, value }) => {
+      if (!current || value === lastEmitted) return;
       lastEmitted = value;
-      loadMrkdwnIntoQuill(quill, value, resolveMention);
+      loadMrkdwnIntoEditor(current, value, resolveMention);
     },
   );
 
-  useQuillEnabled(editor, () => props.disabled);
+  useEditorEnabled(editor, () => props.disabled);
 
   const onFocusOut = () => {
     queueMicrotask(() => {
@@ -101,25 +99,26 @@ export default function MrkdwnComposer(props: {
       onFocusOut={onFocusOut}
       ref={rootRef}
     >
-      <QuillEditor
-        ariaLabel={props.ariaLabel}
-        ariaMultiline={props.multiline ?? false}
+      <RichEditor
         extendedFormats={false}
         id={props.id}
-        onPasteText={(q, event) => pasteBlocksClipboard(q, event, resolveMention)}
-        onReady={(q) => {
-          loadMrkdwnIntoQuill(q, props.value, resolveMention);
+        onPasteText={(e, event) => pasteBlocksClipboard(e, event, resolveMention)}
+        onReady={(e) => {
+          loadMrkdwnIntoEditor(e, props.value, resolveMention);
           lastEmitted = props.value;
-          disposers.push(mentionHover.bind(q), ...editorPlugins.bind(q));
-          setEditor(q);
-          q.on("text-change", () => {
-            const next = mrkdwnText(q.getContents().ops);
-            lastEmitted = next;
-            props.onInput(next);
-            syncSuggestionsAfterChange(q, suggestions, (index) => {
-              caretIndex = index;
-            });
-          });
+          disposers.push(
+            mentionHover.bind(e),
+            ...editorPlugins.bind(e),
+            e.onChange(() => {
+              const next = mrkdwnText(e.getOps());
+              lastEmitted = next;
+              props.onInput(next);
+              syncSuggestionsAfterChange(e, suggestions, (index) => {
+                caretIndex = index;
+              });
+            }),
+          );
+          setEditor(e);
         }}
         onSubmit={props.multiline ? undefined : () => editor()?.root.blur()}
         placeholder={props.placeholder}

@@ -12,7 +12,7 @@ const METER_GAIN = 1.8;
 
 const meterLevel = (rms: number) => Math.min(1, Math.sqrt(rms) * METER_GAIN);
 
-export function createMicLevel(enabled: () => boolean) {
+export function createMicLevel(enabled: () => boolean, onFailed: (message: string) => void) {
   const { preferences } = huddles;
   const [level, setLevel] = createSignal(0, { ownedWrite: true });
   createEffect(
@@ -40,7 +40,7 @@ export function createMicLevel(enabled: () => boolean) {
             track.stop();
           };
         },
-        () => {},
+        (error) => onFailed(errorMessage(error, "Couldn't start the microphone")),
       );
       return () => {
         closed = true;

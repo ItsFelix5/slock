@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { parseTs } from "@slock/slack";
+import { concatOps } from "../../../../packages/ui/src/editor/prose/opsEdit";
 import { forAll } from "../../../support/core";
 import { bootComposerHost, type ComposerFixture, mountComposer, settle } from "./composerHarness";
 import { editorState } from "./editorStates";
@@ -13,7 +14,7 @@ beforeAll(async () => {
 
 afterAll(() => composer.dispose());
 
-const ops = () => composer.quill.getContents().ops;
+const ops = () => composer.editor.getOps();
 
 function html(markup: string): DataTransfer {
   const data = new DataTransfer();
@@ -34,20 +35,20 @@ describe("move whole lines", () => {
       (random) => ({ ops: editorState(random), pick: random() }),
       ({ ops: state, pick }) => {
         composer.fill(state);
-        const lines = composer.quill.getLines();
+        const lines = composer.editor.getLines();
         const line = lines[Math.floor(pick * (lines.length - 1))];
         if (!line || lines.length < 2) return;
-        const start = composer.quill.getIndex(line);
-        const length = line.length();
-        const moved = composer.quill.getContents(start, length);
-        const rest = composer.quill
-          .getContents(0, start)
-          .concat(composer.quill.getContents(start + length));
+        const { index: start, length } = line;
+        const moved = composer.editor.getOps(start, length);
+        const rest = concatOps(
+          composer.editor.getOps(0, start),
+          composer.editor.getOps(start + length),
+        );
         composer.select(start, length);
         const data = composer.cut();
         composer.select(0);
         composer.paste(data);
-        expect(ops()).toEqual(moved.concat(rest).ops);
+        expect(ops()).toEqual(concatOps(moved, rest));
       },
       150,
     );
@@ -100,14 +101,14 @@ describe("paste from outside", () => {
   test("plain text keeps its line breaks", () => {
     composer.fill([]);
     composer.paste(plain("one\ntwo\n\nthree"));
-    expect(composer.quill.getText()).toBe("one\ntwo\n\nthree\n");
+    expect(composer.editor.getText()).toBe("one\ntwo\n\nthree\n");
   });
 
   test("headings from a web page become plain lines", () => {
     composer.fill([]);
     composer.paste(html("<h1>Title</h1><p>body</p>"));
     expect(ops().some((op) => op.attributes?.header)).toBe(false);
-    expect(composer.quill.getText()).toBe("Title\nbody\n");
+    expect(composer.editor.getText()).toBe("Title\nbody\n");
   });
 
   test("inline styles and lists survive", () => {
@@ -138,14 +139,14 @@ describe("paste from outside", () => {
   test("tracking params are stripped from a pasted url", () => {
     composer.fill([]);
     composer.paste(plain("https://example.com/p?utm_source=mail&id=7"));
-    expect(composer.quill.getText()).toBe("https://example.com/p?id=7\n");
+    expect(composer.editor.getText()).toBe("https://example.com/p?id=7\n");
   });
 
   test("pasting over a selection replaces it once", () => {
     composer.fill([{ insert: "keep drop keep\n" }]);
     composer.select(5, 4);
     composer.paste(plain("new"));
-    expect(composer.quill.getText()).toBe("keep new keep\n");
+    expect(composer.editor.getText()).toBe("keep new keep\n");
   });
 });
 

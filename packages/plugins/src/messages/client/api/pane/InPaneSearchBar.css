@@ -24,7 +24,7 @@
 .in-pane-search-input {
   flex: 0 1 180px;
   min-width: 0;
-  padding: var(--space-xs) 2px;
+  padding: var(--space-xs) var(--space-2xs);
   font-size: var(--font-size-control);
   color: var(--text-primary);
   background: transparent;
@@ -32,7 +32,7 @@
   outline: none;
 }
 .in-pane-search-count {
-  padding: 0 2px;
+  padding: 0 var(--space-2xs);
   font-size: var(--font-size-control);
   white-space: nowrap;
 }

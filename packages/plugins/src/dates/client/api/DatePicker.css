@@ -65,7 +65,7 @@
 button.compose-date-relative-option {
   display: grid;
   width: 28px;
-  margin: 2px;
+  margin: var(--space-2xs);
   color: var(--text-secondary);
   border-radius: var(--radius-sm);
   place-items: center;
@@ -88,21 +88,7 @@ button.compose-date-relative-option.active {
 }
 .compose-date-footer {
   min-height: 32px;
-  padding: var(--space-sm) 2px 0;
+  padding: var(--space-sm) var(--space-2xs) 0;
   margin-top: 6px;
   border-top: 1px solid var(--border);
-}
-.compose-date-insert {
-  padding: 5px 10px;
-  font: inherit;
-  font-size: var(--font-size-meta);
-  font-weight: 600;
-  color: var(--text-on-accent);
-  background: var(--accent);
-  border: 0;
-  border-radius: var(--radius-control);
-}
-.compose-date-insert:disabled {
-  cursor: default;
-  opacity: 0.5;
 }

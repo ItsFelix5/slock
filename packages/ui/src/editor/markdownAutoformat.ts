@@ -1,16 +1,9 @@
 import { defined, escapeRegExp } from "@slock/core";
 import { WHITESPACE_RE } from "../textHighlight";
+import { EXIT_ON_BACKSPACE_FORMATS, INLINE_MARKS } from "./formats";
 import type Quill from "./quill";
 import type { Op, Range } from "./quill";
-import { EXIT_ON_BACKSPACE_FORMATS } from "./quillKeyboard";
 import { textBefore } from "./quillText";
-
-export const INLINE_MARKS: [char: string, format: "bold" | "italic" | "strike" | "code"][] = [
-  ["*", "bold"],
-  ["_", "italic"],
-  ["~", "strike"],
-  ["`", "code"],
-];
 
 const MARK_PATTERNS = INLINE_MARKS.map(([char, format]) => {
   const escaped = escapeRegExp(char);

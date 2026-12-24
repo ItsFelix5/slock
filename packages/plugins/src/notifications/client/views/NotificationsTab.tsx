@@ -1,9 +1,8 @@
-import { service } from "@slock/core/solid";
+import { Slot, service } from "@slock/core/solid";
 import { Button, InlineFeedback, Switch } from "@slock/ui";
 import { Show } from "solid-js";
 import "./NotificationsTab.css";
 import RowAction from "./RowAction";
-import RulesSection from "./RulesSection";
 
 const feedback = service("feedback");
 
@@ -72,8 +71,7 @@ export default function NotificationsTab() {
           </Show>
         </div>
       </Show>
-
-      <RulesSection />
+      <Slot point="notifications.section" />
     </>
   );
 }

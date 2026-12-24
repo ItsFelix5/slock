@@ -3,9 +3,9 @@ import { Slot, usePoint } from "@slock/core/solid";
 import type { ChannelId, Message, Ts, User, UserId } from "@slock/types";
 import { Icon, Tooltip, useElementVisible } from "@slock/ui";
 import { type Accessor, mapArray, Show } from "solid-js";
+import AuthorHoverCard from "../api/AuthorHoverCard";
 import { MessageAuthorButton } from "../api/cards/MessageAuthorButton";
 import { isRealUserId } from "../api/messageAuthor";
-import AuthorHoverCard from "./parts/AuthorHoverCard";
 import MessageTime from "./parts/MessageTime";
 
 export default function MessageMeta(props: {

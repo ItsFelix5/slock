@@ -49,5 +49,5 @@
 
 .account-switcher-actions {
   flex-shrink: 0;
-  gap: 2px;
+  gap: var(--space-2xs);
 }

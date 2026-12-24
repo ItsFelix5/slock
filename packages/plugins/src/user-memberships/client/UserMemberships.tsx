@@ -10,6 +10,7 @@ import {
   MEMBERSHIPS_STALE_MS,
   type Membership,
   type MembershipKind,
+  type MembershipList,
 } from "./fetch";
 import "./UserMemberships.css";
 
@@ -21,7 +22,7 @@ const FILTERS: { label: string; kinds: MembershipKind[] }[] = [
   { kinds: ["mpim", "im"], label: "DMs" },
 ];
 
-const membershipsQuery = defineQuery<UserId, Membership[]>({
+const membershipsQuery = defineQuery<UserId, MembershipList>({
   load: (userId, { signal }) => fetchMemberships(userId, signal),
   maxAgeMs: MEMBERSHIPS_STALE_MS,
   name: "memberships",
@@ -44,16 +45,19 @@ export default function UserMemberships(props: ProfileMetaProps) {
   const memberships = membershipsQuery.state(() => (props.user.isBot ? undefined : props.user.id));
   const visible = createMemo(() => {
     const kinds = FILTERS[filterIndex()]?.kinds ?? [];
-    return (memberships().data ?? []).filter((m) => kinds.includes(m.kind));
+    return (memberships().data?.memberships ?? []).filter((m) => kinds.includes(m.kind));
   });
   const select = (index: number) => {
     setFilterIndex(index);
     setLimit(PAGE_SIZE);
   };
   return (
-    <Show when={memberships().data?.length}>
+    <Show when={memberships().data?.memberships.length}>
       <div class="user-profile-section">
-        <h3 class="user-profile-section-title">Conversations ({memberships().data?.length})</h3>
+        <h3 class="user-profile-section-title">
+          Conversations ({memberships().data?.memberships.length}
+          {memberships().data?.truncated ? "+" : ""})
+        </h3>
         <SegmentedControl class="user-memberships-filter">
           <For each={FILTERS}>
             {(filter, index) => (

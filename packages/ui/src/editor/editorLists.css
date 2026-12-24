@@ -164,32 +164,3 @@
 .ql-editor li[data-list="bullet"].ql-indent-8 > .ql-ui::before {
   content: "\25AA";
 }
-
-.ql-editor li:is([data-list="checked"], [data-list="unchecked"]) > .ql-ui {
-  cursor: pointer;
-}
-
-.ql-editor li:is([data-list="checked"], [data-list="unchecked"]) > .ql-ui::before {
-  display: inline-block;
-  box-sizing: border-box;
-  width: 14px;
-  height: 14px;
-  margin-top: var(--space-xs);
-  vertical-align: top;
-  content: "";
-  background: transparent;
-  border: 1px solid var(--text-secondary);
-  border-radius: 2px;
-}
-
-.ql-editor li[data-list="unchecked"] > .ql-ui:hover::before {
-  border-color: var(--text-primary);
-}
-
-.ql-editor li[data-list="checked"] > .ql-ui::before {
-  background:
-    var(--presence-active)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
-    center / 12px no-repeat;
-  border-color: var(--presence-active);
-}

@@ -1,5 +1,6 @@
 .debug-cache-scroll {
   overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .debug-cache-table {

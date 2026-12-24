@@ -1,7 +1,7 @@
 import { formatSlackDateTokens } from "@slock/blockkit";
 import { startOfDay, toLocalInputValue } from "@slock/core";
 import { service } from "@slock/core/solid";
-import { ariaBoolean, IconButton, useClickOutside, useEscapeClose } from "@slock/ui";
+import { ariaBoolean, Button, IconButton, useClickOutside, useEscapeClose } from "@slock/ui";
 import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import {
   DATE_PAIRS,
@@ -180,9 +180,9 @@ export default function DatePicker(props: {
           >
             <span class="compose-date-preview">{preview(format())}</span>
           </Show>
-          <button class="compose-date-insert" disabled={!format()} onClick={confirm} type="button">
+          <Button disabled={!format()} onClick={confirm} size="sm" variant="primary">
             Insert
-          </button>
+          </Button>
         </div>
       </Show>
     </div>

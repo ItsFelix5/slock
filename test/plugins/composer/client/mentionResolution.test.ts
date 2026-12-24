@@ -4,11 +4,11 @@ import { setHost, solidReactive } from "@slock/core/solid";
 import type { Services } from "@slock/core/types";
 import { parseUserId } from "@slock/slack";
 import type { User } from "@slock/types";
-import Quill from "@slock/ui/editor/quill";
+import { ProseEditor } from "@slock/ui/editor/prose";
 import { createRoot, createSignal, flush } from "solid-js";
 import { useMentionResolution } from "../../../../packages/plugins/src/composer/client/api/editor/mentionResolution";
 import { createFakeEnv, partialService } from "../../../support/core";
-import "../../../../packages/plugins/src/composer/client/lib/quillMentions";
+import "../../../../packages/plugins/src/composer/client/lib/mentions";
 import { sourceOf } from "./composerServices";
 
 const ANN: User = { avatarColor: "#000", id: parseUserId("U1"), name: "ann" };
@@ -41,9 +41,9 @@ beforeEach(async () => {
 afterEach(() => host.stop());
 
 function mount() {
-  const quill = new Quill(document.createElement("div"));
+  const quill = new ProseEditor(document.createElement("div"), { formats: ["mention"] });
   quill.insertEmbed(0, "mention", { id: "U1", kind: "user", name: "U1" });
-  const [editor, setEditor] = createSignal<Quill>();
+  const [editor, setEditor] = createSignal<ProseEditor>();
   const resolve = createRoot(() => useMentionResolution(editor));
   const label = () => quill.root.querySelector<HTMLElement>(".bk-mention")?.dataset.name;
   return { label, resolve, setEditor, quill };
@@ -76,7 +76,7 @@ describe("mention resolution", () => {
     setEditor(quill);
     resolve("U1");
     flush();
-    quill.setText("\n");
+    quill.setOps([{ insert: "\n" }]);
     quill.insertEmbed(0, "mention", { id: "U1", kind: "user", name: "U1" });
     resolve("U1");
     flush();

@@ -1,6 +1,5 @@
-import { fenceCode, looksLikeCode } from "./codePaste";
 import { linkifySelectionPaste } from "./linkAutolink";
-import { looksLikeMarkdown, markdownToDelta } from "./markdownPaste";
+import { isPlainPasteShortcut, markdownPasteOps } from "./markdownPaste";
 import Quill, { DELTA_CLIPBOARD_TYPE, pasteDelta } from "./quill";
 
 const Delta = Quill.import("delta");
@@ -16,31 +15,18 @@ export function stripPastedHeader(_node: Element, delta: Delta) {
   );
 }
 
-const SEMANTIC_HTML_RE = /<(?:strong|b|em|i|u|s|a|ul|ol|li|h[1-6]|blockquote|pre|code|table)[\s>]/i;
-
-function isPlainPasteShortcut(event: KeyboardEvent) {
-  return event.key.toLowerCase() === "v" && event.shiftKey && (event.ctrlKey || event.metaKey);
-}
-
 function pasteMarkdown(editor: Quill, event: ClipboardEvent, keepHeaders: boolean): boolean {
   const data = event.clipboardData;
   const text = data?.getData("text/plain");
   if (!(data && text && editor.isEnabled()) || data.types.includes(DELTA_CLIPBOARD_TYPE))
     return false;
-  const codeBlocks = !!editor.scroll.query("code-block");
-  const asCode = codeBlocks && looksLikeCode(text);
-  if (!(asCode || (looksLikeMarkdown(text) && !SEMANTIC_HTML_RE.test(data.getData("text/html")))))
-    return false;
-  const range = editor.getSelection(true);
-  pasteDelta(
-    editor,
-    range,
-    markdownToDelta(asCode ? fenceCode(text) : text, {
-      blocks: !!editor.scroll.query("list"),
-      codeBlocks,
-      headers: keepHeaders && !!editor.scroll.query("header"),
-    }),
-  );
+  const ops = markdownPasteOps(text, data.getData("text/html"), {
+    blocks: !!editor.scroll.query("list"),
+    codeBlocks: !!editor.scroll.query("code-block"),
+    headers: keepHeaders && !!editor.scroll.query("header"),
+  });
+  if (!ops) return false;
+  pasteDelta(editor, editor.getSelection(true), new Delta(ops));
   return true;
 }
 

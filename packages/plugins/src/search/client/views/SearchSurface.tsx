@@ -1,9 +1,10 @@
 import { inside, scrollActiveListOption, useShortcut } from "@slock/ui";
 import { Show, untrack } from "solid-js";
+import type { SearchRow } from "../engine/rows";
 import { createSearchSession } from "../engine/session";
 import { FILE_FILTERS, isFileScope, MESSAGE_FILTERS, type SearchInputs } from "../searchQuery";
 import FilterMenu from "./FilterMenu";
-import { openRow } from "./openRow";
+import { openRow, type RowAction, rowAction } from "./openRow";
 import ScopeBar from "./ScopeBar";
 import SearchList from "./SearchList";
 import SearchQueryInput, { type SearchQueryInputHandle } from "./SearchQueryInput";
@@ -37,6 +38,22 @@ export default function SearchSurface(props: {
     writeInput: (query) => input?.setQuery(query),
   });
 
+  const actionFor = (row: SearchRow): RowAction | undefined => {
+    const action = jumpOnly ? undefined : rowAction(row);
+    if (!action) return;
+    return {
+      icon: action.icon,
+      run: () => {
+        props.onOpened?.();
+        action.run();
+      },
+    };
+  };
+  const activeAction = () => {
+    const row = session.rows()[session.activeIndex() ?? -1];
+    return row && actionFor(row);
+  };
+
   const target = inside(() => root);
   const openResultMenu = () => {
     const row = list?.querySelector<HTMLElement>(".active .result-message-card-main");
@@ -61,6 +78,18 @@ export default function SearchSurface(props: {
     handler: openResultMenu,
     id: "search.resultMenuKey",
     label: "Search result menu",
+    scope: "lists",
+    target,
+  });
+  useShortcut({
+    allowInInputs: true,
+    allowRepeat: false,
+    combo: { key: "Enter", mod: true },
+    enabled: () => !session.busy() && !!activeAction(),
+    group: "Lists",
+    handler: () => activeAction()?.run(),
+    id: "search.rowAction",
+    label: "Open profile or search conversation",
     scope: "lists",
     target,
   });
@@ -112,6 +141,7 @@ export default function SearchSurface(props: {
         ref={(el) => {
           list = el;
         }}
+        rowAction={actionFor}
         session={session}
         target={target}
       />

@@ -2,11 +2,12 @@ import { IconButton } from "@slock/ui";
 import { Show } from "solid-js";
 import type { SearchRow } from "../../engine/rows";
 import type { SearchSession } from "../../engine/session";
+import type { RowAction } from "../openRow";
 import MessageRow from "./MessageRow";
-import RowButton from "./RowButton";
 import RowContent from "./RowContent";
 
 export default function ResultRow(props: {
+  action: RowAction | undefined;
   index: number;
   row: SearchRow;
   session: SearchSession;
@@ -26,28 +27,40 @@ export default function ResultRow(props: {
       />
     );
   }
+  const sideAction = (): RowAction | undefined => {
+    if (row.kind !== "history") return props.action;
+    return {
+      icon: "close",
+      run: () => {
+        hover();
+        props.session.removeActiveHistory();
+      },
+    };
+  };
   return (
-    <div class="search-row-line flex-align-center">
-      <RowButton
-        active={active()}
-        class={row.kind === "messages" ? "search-row-action" : undefined}
-        onActivate={activate}
-        onHover={hover}
+    <div class={["search-row-line flex-align-center", { active: active() }]} onMouseMove={hover}>
+      <button
+        class={[
+          "search-row btn-reset flex-align-center",
+          { "search-row-action": row.kind === "messages" },
+        ]}
+        onClick={(event) => activate(event.shiftKey)}
+        tabindex={-1}
+        type="button"
       >
         <RowContent row={row} session={props.session} />
-      </RowButton>
-      <Show when={row.kind === "history"}>
-        <IconButton
-          class="search-row-remove"
-          icon="close"
-          onClick={() => {
-            hover();
-            props.session.removeActiveHistory();
-          }}
-          size="sm"
-          tabindex={-1}
-          tone="dim"
-        />
+      </button>
+      <Show when={sideAction()}>
+        {(action) => (
+          <IconButton
+            class="search-row-side"
+            icon={action().icon}
+            onClick={() => action().run()}
+            size="md"
+            tabindex={-1}
+            tone="dim"
+          />
+        )}
       </Show>
     </div>
   );

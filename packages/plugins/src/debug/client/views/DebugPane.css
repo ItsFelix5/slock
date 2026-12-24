@@ -19,6 +19,7 @@
   min-height: 0;
   padding: var(--space-sm) var(--space-lg) var(--space-lg);
   overflow: auto;
+  overscroll-behavior: contain;
   background-color: var(--code-bg);
 }
 

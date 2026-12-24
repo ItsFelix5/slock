@@ -2,7 +2,7 @@
 .message-list {
   flex: 1;
   min-height: 0;
-  padding-bottom: calc(var(--composer-overlay-h, 0px) + 12px);
+  padding-bottom: calc(var(--composer-overlay-h, 0px) + var(--space-md));
   overflow: hidden auto;
   overflow-anchor: none;
   outline: none;
@@ -176,16 +176,6 @@
   padding: var(--space-sm) 6px 6px;
   border-top: 1px solid var(--border);
 }
-.custom-reminder-time input {
-  width: 100%;
-  padding: 6px var(--space-sm);
-  font: inherit;
-  font-size: var(--font-size-meta);
-  color: var(--text-primary);
-  background: var(--main-bg);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-}
 .custom-reminder-time .btn {
   justify-self: end;
 }
@@ -242,7 +232,7 @@
 .message-avatar-spacer {
   flex-shrink: 0;
   width: var(--message-avatar-size);
-  padding-top: 2px;
+  padding-top: var(--space-2xs);
   font-size: 10px;
   color: var(--text-dim);
   text-align: center;

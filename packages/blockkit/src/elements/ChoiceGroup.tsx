@@ -34,9 +34,10 @@ export default function ChoiceGroup(props: {
     <form class="bk-options flex-col" onChange={(event) => choose(event.currentTarget)}>
       <For each={props.el.options}>
         {(option, index) => (
-          <label class="bk-option flex-align-center">
+          <label class="bk-option">
             <input
               checked={initial().has(optionKey(option))}
+              class="choice-input"
               disabled={!props.ready}
               name={props.name}
               ref={(node) =>

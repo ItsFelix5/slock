@@ -34,6 +34,7 @@ async function render(
       }),
     ),
     provide("channels", partialService<Services["channels"]>({ channelById: () => undefined })),
+    provide("dms", partialService<Services["dms"]>({ dmById: () => undefined })),
   );
   const { default: FileDetailAccess } = await import(
     "../../../../../../packages/plugins/src/files/client/views/file-detail/FileDetailAccess"
@@ -59,12 +60,23 @@ async function render(
   };
   const root = mount(() => <FileDetailAccess detail={detail} file={file} onNavigate={() => {}} />);
   flush();
+  const lockedOptions = (trigger: HTMLElement | null) => {
+    if (!trigger) return { locked: [], reason: undefined };
+    trigger.click();
+    flush();
+    const items = [...document.querySelectorAll<HTMLElement>(".select-menu .menu-item:disabled")];
+    trigger.click();
+    flush();
+    return {
+      locked: items.map((item) => item.querySelector(".truncate")?.textContent),
+      reason: items[0]?.querySelector(".select-note")?.textContent,
+    };
+  };
   const rows = () =>
     [...root.querySelectorAll(".file-detail-access-row")].map((row) => ({
-      locked: [...row.querySelectorAll("optgroup option")].map((option) => option.textContent),
-      reason: row.querySelector("optgroup")?.label,
+      ...lockedOptions(row.querySelector<HTMLElement>(".select-trigger")),
       removable: !!row.querySelector("button[aria-label='Remove']"),
-      editable: !!row.querySelector("select"),
+      editable: !!row.querySelector(".select-trigger"),
       subject: row.querySelector(".file-detail-access-subject")?.textContent,
     }));
   return { root, rows };
@@ -121,7 +133,7 @@ describe("FileDetailAccess", () => {
       orgName: "Acme",
       users: [{ access: "write", userId: EDITOR }],
     });
-    expect(root.querySelector("select")).toBeNull();
+    expect(root.querySelector(".select-trigger")).toBeNull();
     expect(root.querySelector("button[aria-label='Remove']")).toBeNull();
     expect(root.textContent).toContain("2 other channels");
     expect(root.textContent).toContain("Anyone in Acme can comment");

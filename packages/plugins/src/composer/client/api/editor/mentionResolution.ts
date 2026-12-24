@@ -1,9 +1,8 @@
 import { service } from "@slock/core/solid";
 import { isChannelId, isUserId } from "@slock/slack";
-import type Quill from "@slock/ui/editor/quill";
+import type { TextEditor } from "@slock/ui/editor/prose";
 import { createEffect, createSignal } from "solid-js";
-import type { MentionValue } from "../../lib/embedValues";
-import { mentionLabel } from "../../lib/quillMentions";
+import { type MentionValue, mentionValue } from "../../lib/embedValues";
 
 const usersStore = service("users");
 const channelsStore = service("channels");
@@ -21,31 +20,27 @@ function knownName({ id, kind }: Pending): string | undefined {
 }
 
 export function useMentionResolution(
-  getQuill: () => Quill | undefined,
+  getEditor: () => TextEditor | undefined,
 ): (id: string, kind?: ResolvableKind) => void {
   const [pending, setPending] = createSignal<Pending[]>([]);
 
   createEffect(
     () => ({
       entries: pending().map((item) => ({ item, name: knownName(item) })),
-      quill: getQuill(),
+      editor: getEditor(),
     }),
-    ({ entries, quill }) => {
+    ({ editor, entries }) => {
       const resolved = entries.flatMap(({ item, name }) => (name ? [{ item, name }] : []));
-      if (!quill || resolved.length === 0) return;
-      for (const { item, name } of resolved) {
-        quill.root
-          .querySelectorAll<HTMLElement>(
-            `.bk-mention[data-kind="${item.kind}"][data-id="${item.id}"]`,
-          )
-          .forEach((node) => {
-            if (node.dataset.name !== item.id) return;
-            node.dataset.name = name;
-            node
-              .querySelector('[contenteditable="false"]')
-              ?.replaceChildren(...mentionLabel({ ...item, name }));
-          });
-      }
+      if (!editor || resolved.length === 0) return;
+      editor.mapEmbeds("mention", (value) => {
+        const mention = mentionValue(value);
+        const match = resolved.find(
+          ({ item }) => item.kind === mention?.kind && item.id === mention.id,
+        );
+        return mention && match && mention.name === match.item.id
+          ? { ...mention, name: match.name }
+          : value;
+      });
       setPending((items) => items.filter((other) => !resolved.some(({ item }) => item === other)));
     },
   );

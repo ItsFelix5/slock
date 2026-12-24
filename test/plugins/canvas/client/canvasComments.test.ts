@@ -19,7 +19,7 @@ const root = {
   ts: "1.000000",
 };
 
-async function commentHost(fileId: string) {
+async function commentHost(fileId: string, firstPage = () => reply({ threads: [root] })) {
   const { env, host, requests } = await canvasHost();
   const opened: [ChannelId, Ts][] = [];
   const composing: (boolean | undefined)[] = [];
@@ -59,9 +59,9 @@ async function commentHost(fileId: string) {
         ),
     },
   );
-  env.fetch.respond(`/api/canvases/${fileId}/comments`, () => reply({ threads: [root] }));
+  env.fetch.respond(`/api/canvases/${fileId}/comments?stream=latest_reply`, firstPage);
   const comments = createRoot(() => createCanvasComments(() => fid(fileId)));
-  const threads = watch(comments.started);
+  const threads = watch(comments.threads);
   await settle();
   return { comments, composing, env, failures, opened, requests, threads };
 }
@@ -126,9 +126,36 @@ test("my reply in a comment thread synchronizes it", async () => {
   const { env, requests } = await commentHost("F5");
   env.fetch.respond("/api/canvases/F5/comments/sync", () => reply({}));
 
-  noteCommentActivity(ch("C5"), stamp("9.000000"));
   noteCommentActivity(ch("C5"), stamp("1.000000"));
   await settle();
 
   expect(requests("/comments/sync")).toBe(1);
+});
+
+test("a canvas that was never opened is not synchronized", async () => {
+  const { requests } = await commentHost("F7");
+
+  noteCommentActivity(ch("C8"), stamp("1.000000"));
+  await settle();
+
+  expect(requests("/comments/sync")).toBe(0);
+});
+
+test("comments load one page of the open stream and more on request", async () => {
+  const page = (ts: string, nextCursor?: string) =>
+    reply({ nextCursor, threads: [{ ...root, ts }] });
+  const { comments, env, requests, threads } = await commentHost("F8", () =>
+    page("2.000000", "c2"),
+  );
+  env.fetch.respond("/api/canvases/F8/comments?stream=latest_reply&cursor=c2", () =>
+    page("3.000000"),
+  );
+  expect(comments.hasMore()).toBe(true);
+
+  comments.more();
+  await settle();
+
+  expect(threads()?.map((thread) => thread.ts)).toEqual([stamp("2.000000"), stamp("3.000000")]);
+  expect(comments.hasMore()).toBe(false);
+  expect(requests("stream=archived")).toBe(0);
 });

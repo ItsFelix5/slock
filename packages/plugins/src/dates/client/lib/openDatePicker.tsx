@@ -9,20 +9,17 @@ export function openDatePicker(editor: ComposerEditor, target?: DateTarget) {
       initial={target?.value}
       onClose={close}
       onSelect={(timestamp, format) => {
-        const quill = editor.quill();
-        if (!quill) return;
+        const prose = editor.editor();
+        if (!prose) return;
         const value: DateValue = { fallback: formatSlackDate(timestamp), format, ts: timestamp };
         if (target) {
-          quill.deleteText(target.index, 1);
-          quill.insertEmbed(target.index, "date", value);
+          prose.replaceOps(target.index, 1, [{ insert: { date: value } }]);
           return;
         }
         close();
-        const index = quill.getSelection(true)?.index ?? quill.getLength();
-        quill.insertEmbed(index, "date", value);
-        quill.insertText(index + 1, " ");
-        quill.setSelection(index + 2, 0);
-        quill.focus();
+        const index = prose.getSelection(true)?.index ?? prose.getLength() - 1;
+        prose.replaceOps(index, 0, [{ insert: { date: value } }, { insert: " " }]);
+        prose.focus();
       }}
     />
   ));

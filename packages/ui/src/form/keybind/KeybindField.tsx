@@ -2,6 +2,7 @@ import { For, Show } from "solid-js";
 import { comboParts, type ShortcutCombo } from "../../shortcutCombo";
 import { useKeybindRecorder } from "./keybindRecorder";
 import "./KeybindField.css";
+import "./Keycap.css";
 import IconButton from "../../button/IconButton";
 
 interface KeybindFieldProps {

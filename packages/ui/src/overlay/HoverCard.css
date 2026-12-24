@@ -4,7 +4,7 @@
 }
 
 .hover-card {
-  z-index: 1000;
+  z-index: var(--z-top);
   color: var(--text-primary);
   background: var(--main-bg);
   border: 1px solid var(--border-strong);

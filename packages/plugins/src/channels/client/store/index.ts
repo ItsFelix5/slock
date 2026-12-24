@@ -8,7 +8,7 @@ import type { Channel, ChannelId, UserId, UserPrefs } from "@slock/types";
 import { type Accessor, createMemo, createStore, runWithOwner } from "solid-js";
 import type { ChannelDecorator } from "../api";
 import { joinChannel, leaveChannel } from "../requests/channels";
-import { channelLookup, channelManagers, channelRosters } from "./queries";
+import { channelLookup, channelManagers, channelMemberSearch } from "./queries";
 import { createChannelSections } from "./sections";
 import { createChannelStarPlacement } from "./starPlacement";
 
@@ -144,19 +144,20 @@ export function createChannelsStore(deps: {
     return !leftChannels.has(id) && (baseChannelsById().has(id) || canvasMemberIds().has(id));
   }
 
-  function channelRosterIds(channelId: ChannelId): Set<UserId> | undefined {
-    return channelRosters.peek(channelId);
+  function channelMemberMatches(channelId: ChannelId, term: string) {
+    return channelMemberSearch.peek({ channelId, term });
   }
 
-  function ensureChannelRoster(channelId: ChannelId): Promise<Set<UserId> | undefined> {
+  function ensureChannelMemberMatches(channelId: ChannelId, term: string) {
     if (isDmId(channelId, () => false)) return Promise.resolve(undefined);
     const channel = channelById(channelId);
-    if (channel?.private && !isChannelMember(channelId)) return Promise.resolve(new Set());
-    return channelRosters.ensure(channelId);
+    if (channel?.private && !isChannelMember(channelId))
+      return Promise.resolve({ complete: true, members: [] });
+    return channelMemberSearch.ensure({ channelId, term });
   }
 
-  function invalidateChannelRoster(channelId: ChannelId): void {
-    channelRosters.invalidate(channelId);
+  function invalidateChannelMemberMatches(channelId: ChannelId): void {
+    channelMemberSearch.invalidateWhere((search) => search.channelId === channelId);
   }
 
   function updateChannelManagers(
@@ -222,12 +223,12 @@ export function createChannelsStore(deps: {
     channelManagerIds,
     channelManagersState: (channelId: () => ChannelId | undefined) =>
       channelManagers.state(channelId),
-    channelRosterIds,
+    channelMemberMatches,
     channels,
     ensureChannelManagers,
-    ensureChannelRoster,
+    ensureChannelMemberMatches,
     ensureChannelTopic,
-    invalidateChannelRoster,
+    invalidateChannelMemberMatches,
     isChannelMember,
     isJoinPending: (channelId: ChannelId) => joining.pending(channelId),
     isLeavePending: (channelId: ChannelId) => leaving.pending(channelId),

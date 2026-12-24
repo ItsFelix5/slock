@@ -20,15 +20,16 @@
   opacity: 0.55;
 }
 
-.mrkdwn-composer .ql-editor-root {
+.mrkdwn-composer .rich-editor-root {
   min-width: 0;
 }
 
-.mrkdwn-composer .ql-editor {
+.mrkdwn-composer .rich-editor {
   min-height: 36px;
   max-height: 120px;
   padding: var(--space-sm) 10px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   font-family: var(--font);
   font-size: var(--font-size-control);
   line-height: 1.45;
@@ -37,16 +38,16 @@
   cursor: text;
 }
 
-.mrkdwn-composer .ql-editor.ql-blank::before {
+.mrkdwn-composer .rich-editor.is-blank::before {
   left: 10px;
   right: 10px;
 }
 
-.mrkdwn-composer.multiline .ql-editor {
+.mrkdwn-composer.multiline .rich-editor {
   min-height: 64px;
 }
 
-.mrkdwn-composer .ql-editor:focus {
+.mrkdwn-composer .rich-editor:focus {
   outline: none;
 }
 

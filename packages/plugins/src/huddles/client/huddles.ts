@@ -13,10 +13,10 @@ export const FEEDBACK_KEY = "huddle";
 
 const conversations = service("conversations");
 const feedback = service("feedback");
+const groups = service("notification-groups");
 const messageLinks = service("message-links");
 const notifications = service("notifications");
 const panes = service("shell.panes");
-const prefs = service("prefs");
 const users = service("users");
 
 const nameOf = (userId: UserId | undefined) =>
@@ -43,7 +43,10 @@ export function createHuddles(settings: {
     selfId: users.currentUserId,
   });
   const invites = createInvites({
-    audible: () => settings.ring() && !prefs.isDndActive() && !call.active(),
+    audible: ({ channelId, senderId }) =>
+      settings.ring() &&
+      !call.active() &&
+      groups.allows("alert", { channelId, kind: "huddle", text: "", userId: senderId }),
     onRing: ({ channelId, roomId, senderId }) =>
       notifications.notify(`${nameOf(senderId)} invites you to a huddle`, {
         onClick: () => openPane(channelId),
@@ -130,7 +133,6 @@ export function createHuddles(settings: {
     invite: (channelId: ChannelId, userId: UserId) =>
       attempt(inviteToRoom(channelId, userId).then(() => notice(`Invited ${nameOf(userId)}`))),
     invites,
-    joinsMuted,
     leave,
     onGatewayEvent(event: HuddleGatewayEvent) {
       if (event.type === "huddle_invite") return onInvite(event);

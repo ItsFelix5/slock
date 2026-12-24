@@ -28,7 +28,7 @@
   padding: 6px;
 }
 .message-list-date-nav-actions {
-  gap: 2px;
+  gap: var(--space-2xs);
   margin-bottom: 6px;
 }
 .message-list-date-nav-btn {
@@ -47,10 +47,7 @@
   border-top: 1px solid var(--border);
 }
 .message-list-date-nav-input {
+  width: auto;
   padding: var(--space-xs) 6px;
   font-size: var(--font-size-meta);
-  color: var(--text-primary);
-  background: var(--hover-bg);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
 }

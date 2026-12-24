@@ -36,9 +36,9 @@
 
 .later-feedback {
   position: absolute;
-  right: 12px;
+  right: var(--space-md);
   bottom: 2px;
-  left: 12px;
+  left: var(--space-md);
 }
 
 .later-remove {

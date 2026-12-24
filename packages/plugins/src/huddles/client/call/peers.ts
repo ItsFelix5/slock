@@ -20,6 +20,7 @@ const env = service("env");
 const BROADCAST_MS = 30_000;
 const STICKER_TTL_MS = 60_000;
 const REACTION_MS = 5000;
+const QUERY_ANSWER_GAP_MS = 500;
 
 type Self = { attendeeId: string; roomId: string; userId: UserId };
 type Sticker = { emoji: string; seenAt: number };
@@ -40,9 +41,16 @@ export function createPeers(deps: {
   let self: Self | undefined;
   let mine: { at: number; emoji: string } | undefined;
   let heartbeat: ReturnType<typeof env.setInterval> | undefined;
+  let lastAnswerAt = Number.NEGATIVE_INFINITY;
 
   function broadcast() {
     if (self) deps.send(AWARENESS_TOPIC, stickerMessage(self, mine));
+  }
+
+  function answerQuery() {
+    if (env.now() - lastAnswerAt < QUERY_ANSWER_GAP_MS) return;
+    lastAnswerAt = env.now();
+    broadcast();
   }
 
   function beat() {
@@ -77,7 +85,7 @@ export function createPeers(deps: {
   function onAwareness(message: DataMessage, sender: UserId) {
     const awareness = decodeAwareness(message.data);
     if (awareness?.roomId !== self?.roomId || awareness?.userId !== sender) return;
-    if (awareness.type === "query") broadcast();
+    if (awareness.type === "query") answerQuery();
     else
       showSticker(
         message.senderAttendeeId,

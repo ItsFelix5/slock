@@ -4,6 +4,7 @@ import type { Services } from "@slock/core/types";
 import { parseChannelId, parseUserId } from "@slock/slack";
 import type { Channel, User, UserId } from "@slock/types";
 import { provideUi } from "@slock/ui";
+import type { ProseEditor } from "@slock/ui/editor/prose";
 import { createMemo, createRoot } from "solid-js";
 import { createPendingFilesStore } from "../../../../packages/plugins/src/composer/client/lib/pendingFiles";
 import { createDraftStore } from "../../../../packages/plugins/src/drafts/client/draftStore";
@@ -37,7 +38,7 @@ const CHANNELS: Channel[] = [
     unread: false,
   },
 ];
-const USER_IDS = new Set<UserId>(USERS.map((user) => user.id));
+const MEMBER_MATCHES = { complete: true, members: USERS };
 
 export function sourceOf<T>(value: T) {
   return createRoot(() => createMemo(() => value));
@@ -65,6 +66,14 @@ function attempt(outbox: Outbox): Promise<void> {
 
 function provide<K extends keyof Services>(id: K, service: Services[K]): PluginDef {
   return { id, setup: (ctx) => ctx.provide(id, service) };
+}
+
+const mounted: ProseEditor[] = [];
+
+export function editorIn(host: HTMLElement): ProseEditor {
+  const found = mounted.findLast((editor) => host.contains(editor.root));
+  if (!found) throw new Error("no editor mounted");
+  return found;
 }
 
 export function composerServices(outbox: Outbox): PluginDef[] {
@@ -107,10 +116,10 @@ export function composerServices(outbox: Outbox): PluginDef[] {
       partialService<Services["channels"]>({
         channelById: (id) => CHANNELS.find((channel) => channel.id === id),
         channelManagerIds: () => new Set<UserId>(),
-        channelRosterIds: () => USER_IDS,
+        channelMemberMatches: () => MEMBER_MATCHES,
         channels: sourceOf(CHANNELS),
         ensureChannelManagers: () => Promise.resolve(new Set<UserId>()),
-        ensureChannelRoster: () => Promise.resolve(USER_IDS),
+        ensureChannelMemberMatches: () => Promise.resolve(MEMBER_MATCHES),
         isChannelMember: () => true,
       }),
     ),
@@ -145,5 +154,12 @@ export function composerServices(outbox: Outbox): PluginDef[] {
     }),
     { id: "emoji", setup: (ctx) => ctx.provide("emoji", createEmojiIndex(emojiSource)) },
     { id: "emoji-autoconvert", setup: (ctx) => ctx.add("composer.editor", emojiAutoconvert) },
+    {
+      id: "editor-capture",
+      setup: (ctx) =>
+        ctx.add("composer.editor", (editor) => {
+          mounted.push(editor);
+        }),
+    },
   ];
 }

@@ -9,7 +9,7 @@
 }
 
 .channel-details-settings-error-code {
-  margin-top: 2px;
+  margin-top: var(--space-2xs);
   color: var(--text-secondary);
   overflow-wrap: anywhere;
 }

@@ -60,7 +60,7 @@ export default function CanvasMarginThreads(props: {
   fileId: FileId;
 }) {
   const [layout, setLayout] = createSignal<Layout>({ marks: [], tops: {} });
-  const open = () => props.comments.started().filter((thread) => !thread.archived);
+  const open = () => props.comments.threads();
   const visible = () => open().filter((thread) => layout().tops[thread.threadId] !== undefined);
   const [active, setActive] = createSignal<string>();
   let frame = 0;

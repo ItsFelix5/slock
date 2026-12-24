@@ -35,6 +35,7 @@
   gap: var(--space-lg);
   padding: var(--space-lg) var(--space-2xl) var(--space-2xl);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .file-detail-preview {
@@ -51,6 +52,7 @@
   padding: var(--space-md) var(--space-lg);
   margin: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   font-family: var(--font-mono, monospace);
   font-size: var(--font-size-meta);
   line-height: 1.5;

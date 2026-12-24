@@ -1,20 +1,23 @@
 import { service } from "@slock/core/solid";
 import { createMemo, createSignal, onSettled } from "solid-js";
-import { bindLinePrefix, type LinePrefixFormat } from "./blockShortcuts";
+import { bindLinePrefix } from "./blockShortcuts";
 import ColumnBreakBlot from "./ColumnBreakBlot";
 import ContainerBlot from "./ContainerBlot";
 import ContextBlot from "./ContextBlot";
 import DividerBlot from "./DividerBlot";
 import { useEditorShortcuts } from "./editorShortcuts";
+import type { EditorTarget } from "./editorTarget";
 import FormatBubble from "./format/FormatBubble";
 import LinkEditPopover from "./format/LinkEditPopover";
 import { createLinkEditController } from "./format/linkEdit";
+import { BASE_FORMATS, EXTENDED_FORMATS, type LinePrefixFormat } from "./formats";
 import { wireLinkAutoconvert } from "./linkAutolink";
 import { wireListOffsetCleanup } from "./listOffset";
 import { wireArrowDownExit, wireMarkdownAutoformat } from "./markdownAutoformat";
 import Quill from "./quill";
-import { BASE_FORMATS, EXTENDED_FORMATS, quillKeyboardBindings } from "./quillKeyboard";
+import { quillKeyboardBindings } from "./quillKeyboard";
 import { stripPastedHeader, wirePasteCapture } from "./quillPaste";
+import { quillTarget } from "./quillTarget";
 import "./editor.css";
 import "../tag/tag.css";
 import "./editorLists.css";
@@ -49,8 +52,8 @@ const LINE_PREFIX_FORMATS: LinePrefixFormat[] = [
 
 export default function QuillEditor(props: QuillEditorProps) {
   let container: HTMLDivElement | undefined;
-  let quill: Quill | undefined;
-  const [mounted, setMounted] = createSignal<Quill>();
+  let target: EditorTarget | undefined;
+  const [mounted, setMounted] = createSignal<EditorTarget>();
   const lineFormats = () => props.lineFormats ?? [];
   const formats = createMemo(
     () =>
@@ -64,10 +67,9 @@ export default function QuillEditor(props: QuillEditorProps) {
           ]
         : BASE_FORMATS),
   );
-  const linkEdit = createLinkEditController(() => quill);
-  useEditorShortcuts(() => quill, {
-    extendedFormats: props.formats?.includes("code-block") ?? props.extendedFormats ?? true,
-    lineFormats,
+  const linkEdit = createLinkEditController(() => target);
+  useEditorShortcuts(() => target, {
+    codeBlocks: () => formats().includes("code-block"),
     linkButtons: () => props.linkButtons ?? false,
     onSubmit: () => props.onSubmit,
   });
@@ -94,8 +96,11 @@ export default function QuillEditor(props: QuillEditorProps) {
       },
       placeholder: props.placeholder,
     });
-    quill = editor;
-    setMounted(editor);
+    target = quillTarget(editor, {
+      extended: props.formats?.includes("code-block") ?? props.extendedFormats ?? true,
+      lineFormats,
+    });
+    setMounted(target);
 
     if (props.id) editor.root.id = props.id;
     if (props.ariaLabel) editor.root.setAttribute("aria-label", props.ariaLabel);
@@ -145,7 +150,7 @@ export default function QuillEditor(props: QuillEditorProps) {
   return (
     <>
       <div class="ql-editor-root" ref={container} />
-      <FormatBubble checklists={props.checklists} formats={formats()} quill={mounted()} />
+      <FormatBubble checklists={props.checklists} formats={formats()} target={mounted()} />
       <LinkEditPopover
         anchor={() => linkEdit.state()?.anchorEl}
         button={linkEdit.state()?.button ?? false}

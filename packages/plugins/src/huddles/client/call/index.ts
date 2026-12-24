@@ -163,7 +163,7 @@ export function createCall(deps: {
           if (session === next) finish(ending);
         },
         onFrame,
-        onQuality: setQuality,
+        onQuality: (next) => setQuality(next),
         onStatus: (status) => {
           if (session !== next) return;
           publish({ channelId, joined, status });

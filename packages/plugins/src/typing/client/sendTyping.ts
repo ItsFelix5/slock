@@ -9,18 +9,17 @@ export function sendTyping(
   send: (payload: unknown) => boolean,
   enabled: () => boolean,
 ): BindEditor {
-  return (quill, editor) => {
-    const { props } = editor;
+  return (editor, host) => {
+    const { props } = host;
     if (!props || props.editing) return;
     let lastSent = 0;
-    const onChange = (_delta: unknown, _old: unknown, source: string) => {
+    return editor.onChange((source) => {
       if (!enabled()) return;
       const now = env.now();
-      if (source !== "user" || now - lastSent < SEND_INTERVAL_MS || !quill.getText().trim()) return;
+      if (source !== "user" || now - lastSent < SEND_INTERVAL_MS || !editor.getText().trim())
+        return;
       lastSent = now;
       send({ channel: props.channelId, thread_ts: props.threadTs, type: "typing" });
-    };
-    quill.on("text-change", onChange);
-    return () => quill.off("text-change", onChange);
+    });
   };
 }

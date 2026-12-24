@@ -92,7 +92,7 @@ const list: Route[] = [
   route("GET", "search/usergroups", async (ctx) => {
     const data = await callSlack<UsergroupsReply>(
       "usergroups.search",
-      { count: String(USERGROUP_LIMIT), query: trimmedQuery(ctx) },
+      { count: String(USERGROUP_LIMIT), keyword: trimmedQuery(ctx) },
       ctx.creds,
     );
     if (!data.ok) return slackErrorResponse(data, "usergroups.search");

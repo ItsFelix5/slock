@@ -43,7 +43,7 @@ export const FILLET: ThemePreset = {
     accent: "oklch(0.76 0.12 195)",
     composerBg: "@mainBg 3%L",
     mainBg: "oklch(0.25 0.016 215)",
-    textDim: "@textPrimary -33%L 0.4%C",
+    textDim: "@textPrimary -23%L 0.4%C",
     railBg: "@mainBg -12%L",
     sidebarBg: "@mainBg -12%L",
     textOnAccent: "oklch(0.17 0.02 215)",

@@ -1,13 +1,8 @@
 import { fileSrc } from "@slock/ui";
 
-const SAFE_SCHEME_RE = /^(?:https?|mailto|tel|slack):/i;
+export { safeUrl } from "@slock/ui";
 
 export const HTTP_URL_RE = /^https?:\/\//i;
-
-export function safeUrl(url: string | undefined): string | undefined {
-  const trimmed = url?.trim();
-  return trimmed && SAFE_SCHEME_RE.test(trimmed) ? trimmed : undefined;
-}
 
 const ASSET_PROXY_RE = /^\/api\/assets\?/;
 

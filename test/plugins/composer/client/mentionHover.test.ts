@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { createHost } from "@slock/core";
 import { setHost, solidReactive } from "@slock/core/solid";
-import Quill from "@slock/ui/editor/quill";
 import { createRoot, flush } from "solid-js";
 import { createMentionHoverController } from "../../../../packages/plugins/src/composer/client/api/editor/mentionHover";
 import { createFakeEnv } from "../../../support/core";
@@ -21,20 +20,20 @@ beforeEach(async () => {
 afterEach(() => host.stop());
 
 function mount() {
-  const quill = new Quill(document.createElement("div"));
+  const root = document.createElement("div");
   const mention = (id: string) => {
     const node = document.createElement("span");
     node.className = "bk-mention";
     node.dataset.kind = "usergroup";
     node.dataset.id = id;
-    quill.root.append(node);
+    root.append(node);
     return node;
   };
   let dispose = () => {};
   const controller = createRoot((stop) => {
     dispose = stop;
     const created = createMentionHoverController();
-    created.bind(quill);
+    created.bind({ root });
     return created;
   });
   flush();

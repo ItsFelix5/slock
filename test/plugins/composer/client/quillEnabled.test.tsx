@@ -1,5 +1,4 @@
 import { afterEach, beforeAll, expect, test } from "bun:test";
-import Quill from "@slock/ui/editor/quill";
 import type { JSX } from "@solidjs/web";
 import { render } from "@solidjs/web";
 import { createSignal, flush } from "solid-js";
@@ -22,11 +21,10 @@ async function mount(view: (disabled: () => boolean) => JSX.Element) {
   document.body.append(host);
   disposers.push(render(() => view(disabled), host));
   await settle();
-  const container = host.querySelector(".ql-editor-root");
-  const quill = container && Quill.find(container);
-  if (!(quill instanceof Quill)) throw new Error("editor did not mount");
+  const root = host.querySelector(".rich-editor");
+  if (!root) throw new Error("editor did not mount");
   return {
-    quill,
+    quill: { isEnabled: () => root.getAttribute("contenteditable") !== "false" },
     setDisabled(value: boolean) {
       setDisabled(value);
       flush();
@@ -36,7 +34,7 @@ async function mount(view: (disabled: () => boolean) => JSX.Element) {
 
 test("the mrkdwn composer follows its disabled prop", async () => {
   const { quill, setDisabled } = await mount((disabled) => (
-    <MrkdwnComposer ariaLabel="test" disabled={disabled()} id="test" onInput={() => {}} value="" />
+    <MrkdwnComposer disabled={disabled()} id="test" onInput={() => {}} value="" />
   ));
   expect(quill.isEnabled()).toBe(true);
   setDisabled(true);

@@ -13,7 +13,7 @@ import type {
   UsergroupSuggestItem,
   UserSuggestItem,
 } from "../api/editor/suggestTypes";
-import { stripLeadingAt } from "./quillMentions";
+import { stripLeadingAt } from "./mentions";
 
 const channelsStore = service("channels");
 const usersStore = service("users");
@@ -120,12 +120,13 @@ export function updateUserSuggestions(
   const pool = new Map<string, User>(usersStore.knownUsers().map((u) => [u.id, u]));
   if (me) pool.set(me.id, me);
   const userItems = (): UserSuggestItem[] => {
-    const roster = channelId ? channelsStore.channelRosterIds(channelId) : undefined;
+    const found = channelId ? channelsStore.channelMemberMatches(channelId, query) : undefined;
+    const inChannel = new Set(found?.members.map((member) => member.id));
     return fuzzySearch([...pool.values()], {
       altText: (u) => [u.realName, u.originalName].filter(Boolean).join(" "),
       frequency: (u) => prefsStore.frecencyScore(u.id),
       looseTiers: true,
-      priority: (u) => Number(roster?.has(u.id) ?? false),
+      priority: (u) => Number(inChannel.has(u.id)),
       query,
       text: (u) => u.name,
     })
@@ -134,7 +135,7 @@ export function updateUserSuggestions(
         id: u.id,
         kind: "user",
         name: u.name,
-        notInChannel: roster ? !roster.has(u.id) : false,
+        notInChannel: !!found?.complete && !inChannel.has(u.id),
         user: u,
         you: u.id === me?.id,
       }));
@@ -156,8 +157,8 @@ export function updateUserSuggestions(
     opts.setSuggest((prev) => (prev?.kind === trigger.kind ? buildState() : prev));
   };
   opts.setSuggest(buildState());
-  if (channelId && !channelsStore.channelRosterIds(channelId))
-    channelsStore.ensureChannelRoster(channelId).then(refresh);
+  if (channelId && !channelsStore.channelMemberMatches(channelId, query))
+    channelsStore.ensureChannelMemberMatches(channelId, query).then(refresh);
   if (channelId && !channelsStore.channelManagerIds(channelId))
     channelsStore.ensureChannelManagers(channelId).then(refresh);
   if (!query) return;

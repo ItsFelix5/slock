@@ -1,0 +1,154 @@
+.rich-editor .line[data-list] {
+  --depth: 0;
+  --inset: 0px;
+  --list-level: list-0;
+  --list-deeper: list-1 list-2 list-3 list-4 list-5 list-6 list-7 list-8;
+  counter-set: var(--list-level) var(--list-deeper);
+  padding-left: calc(16px + var(--list-step, 20px) * var(--depth) + var(--inset));
+}
+.rich-editor .line[data-list][data-quote] {
+  --inset: var(--space-md);
+  padding-left: calc(16px + var(--list-step, 20px) * var(--depth) + var(--inset));
+}
+.rich-editor .line[data-list]::before {
+  position: absolute;
+  left: calc(var(--list-step, 20px) * var(--depth) + var(--inset));
+  width: calc(16px - 0.3em);
+  text-align: right;
+  white-space: nowrap;
+}
+.rich-editor .line[data-list="bullet"]::before {
+  content: "\2022";
+  text-align: left;
+}
+.rich-editor .line[data-list="ordered"] {
+  counter-increment: list-0;
+  counter-set: var(--list-deeper);
+}
+.rich-editor .line[data-list="ordered"]::before {
+  content: counter(list-0, decimal) ". ";
+}
+/* Browsers apply counter-set after counter-increment, so this is the number shown. */
+.rich-editor .line[data-list="ordered"][style*="--list-offset"] {
+  counter-set: var(--list-level) calc(var(--list-offset) + 1) var(--list-deeper);
+}
+
+.rich-editor .line[data-list][data-indent="1"] {
+  --depth: 1;
+  --list-level: list-1;
+  --list-deeper: list-2 list-3 list-4 list-5 list-6 list-7 list-8;
+}
+.rich-editor .line[data-list="ordered"][data-indent="1"] {
+  counter-increment: list-1;
+}
+.rich-editor .line[data-list="ordered"][data-indent="1"]::before {
+  content: counter(list-1, lower-alpha) ". ";
+}
+
+.rich-editor .line[data-list][data-indent="2"] {
+  --depth: 2;
+  --list-level: list-2;
+  --list-deeper: list-3 list-4 list-5 list-6 list-7 list-8;
+}
+.rich-editor .line[data-list="ordered"][data-indent="2"] {
+  counter-increment: list-2;
+}
+.rich-editor .line[data-list="ordered"][data-indent="2"]::before {
+  content: counter(list-2, lower-roman) ". ";
+}
+
+.rich-editor .line[data-list][data-indent="3"] {
+  --depth: 3;
+  --list-level: list-3;
+  --list-deeper: list-4 list-5 list-6 list-7 list-8;
+}
+.rich-editor .line[data-list="ordered"][data-indent="3"] {
+  counter-increment: list-3;
+}
+.rich-editor .line[data-list="ordered"][data-indent="3"]::before {
+  content: counter(list-3, decimal) ". ";
+}
+
+.rich-editor .line[data-list][data-indent="4"] {
+  --depth: 4;
+  --list-level: list-4;
+  --list-deeper: list-5 list-6 list-7 list-8;
+}
+.rich-editor .line[data-list="ordered"][data-indent="4"] {
+  counter-increment: list-4;
+}
+.rich-editor .line[data-list="ordered"][data-indent="4"]::before {
+  content: counter(list-4, lower-alpha) ". ";
+}
+
+.rich-editor .line[data-list][data-indent="5"] {
+  --depth: 5;
+  --list-level: list-5;
+  --list-deeper: list-6 list-7 list-8;
+}
+.rich-editor .line[data-list="ordered"][data-indent="5"] {
+  counter-increment: list-5;
+}
+.rich-editor .line[data-list="ordered"][data-indent="5"]::before {
+  content: counter(list-5, lower-roman) ". ";
+}
+
+.rich-editor .line[data-list][data-indent="6"] {
+  --depth: 6;
+  --list-level: list-6;
+  --list-deeper: list-7 list-8;
+}
+.rich-editor .line[data-list="ordered"][data-indent="6"] {
+  counter-increment: list-6;
+}
+.rich-editor .line[data-list="ordered"][data-indent="6"]::before {
+  content: counter(list-6, decimal) ". ";
+}
+
+.rich-editor .line[data-list][data-indent="7"] {
+  --depth: 7;
+  --list-level: list-7;
+  --list-deeper: list-8;
+}
+.rich-editor .line[data-list="ordered"][data-indent="7"] {
+  counter-increment: list-7;
+}
+.rich-editor .line[data-list="ordered"][data-indent="7"]::before {
+  content: counter(list-7, lower-alpha) ". ";
+}
+
+.rich-editor .line[data-list][data-indent="8"] {
+  --depth: 8;
+  --list-level: list-8;
+  --list-deeper: ;
+}
+.rich-editor .line[data-list="ordered"][data-indent="8"] {
+  counter-increment: list-8;
+}
+.rich-editor .line[data-list="ordered"][data-indent="8"]::before {
+  content: counter(list-8, lower-roman) ". ";
+}
+
+.rich-editor
+  .line[data-list="bullet"]:is([data-indent="1"], [data-indent="4"], [data-indent="7"])::before {
+  content: "\25E6";
+}
+.rich-editor
+  .line[data-list="bullet"]:is([data-indent="2"], [data-indent="5"], [data-indent="8"])::before {
+  content: "\25AA";
+}
+
+.rich-editor .line[data-list]:is([data-list="checked"], [data-list="unchecked"]) {
+  padding-left: calc(
+    var(--check-size) +
+    var(--space-sm) +
+    var(--list-step, 20px) *
+    var(--depth) +
+    var(--inset)
+  );
+}
+
+.rich-editor .line[data-list]:is([data-list="checked"], [data-list="unchecked"])::before {
+  content: "";
+  top: calc((1lh - var(--check-size)) / 2);
+}

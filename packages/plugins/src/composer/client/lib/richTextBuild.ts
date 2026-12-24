@@ -1,6 +1,6 @@
 import { parseSlackPermalink } from "@slock/plugins/message-links/client/api/slackPermalink";
 import type { Block, RichTextInlineElement, RichTextStyle, RichTextSubBlock } from "@slock/types";
-import { INLINE_STYLE_FORMATS } from "@slock/ui/editor/inlineFormats";
+import { INLINE_STYLE_FORMATS } from "@slock/ui/editor/formats";
 import { parseTagColor } from "@slock/ui/tag/tagColors";
 import {
   type DeltaLine,

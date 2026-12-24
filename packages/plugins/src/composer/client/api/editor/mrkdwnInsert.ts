@@ -4,10 +4,15 @@ import { service } from "@slock/core/solid";
 import { resolvedEmojiName } from "@slock/plugins/emoji/client/api/emojiAutoconvert";
 import { decodeTextEntities, isChannelId, isUserId } from "@slock/slack";
 import type { Block } from "@slock/types";
-import { INLINE_MARKS } from "@slock/ui/editor/markdownAutoformat";
-import type Quill from "@slock/ui/editor/quill";
-import { DELTA_CLIPBOARD_TYPE, Delta, pasteDelta } from "@slock/ui/editor/quill";
-import { linkMentionValue, stripLeadingAt } from "../../lib/quillMentions";
+import { INLINE_MARKS } from "@slock/ui/editor/formats";
+import {
+  DELTA_CLIPBOARD_TYPE,
+  type Op,
+  type ProseEditor,
+  pasteOps,
+  type TextEditor,
+} from "@slock/ui/editor/prose";
+import { linkMentionValue, stripLeadingAt } from "../../lib/mentions";
 import { insertRichTextAt, richTextDeltaOps } from "../../lib/richTextLoad";
 import { suggestionText } from "./suggestionController";
 import type { SuggestItem, SuggestState } from "./suggestTypes";
@@ -28,41 +33,28 @@ const INLINE_TOKEN_RE = new RegExp(
   "g",
 );
 
-function insertInlineText(quill: Quill, start: number, text: string): number {
-  let cursor = start;
-  let lastIndex = 0;
-  const insertRun = (segment: string, attributes?: Record<string, unknown>) => {
-    if (!segment) return;
-    const decoded = decodeTextEntities(segment);
-    if (attributes) quill.insertText(cursor, decoded, attributes);
-    else quill.insertText(cursor, decoded);
-    cursor += decoded.length;
+function inlineOps(text: string): Op[] {
+  const ops: Op[] = [];
+  const push = (segment: string, attributes?: Record<string, unknown>) => {
+    if (segment) ops.push({ attributes, insert: decodeTextEntities(segment) });
   };
+  let lastIndex = 0;
   for (const match of text.matchAll(INLINE_TOKEN_RE)) {
     const index = match.index ?? 0;
-    insertRun(text.slice(lastIndex, index));
+    push(text.slice(lastIndex, index));
     const groupIndex = match.slice(1).findIndex((group) => group !== undefined);
     const format = INLINE_MARKS[groupIndex]?.[1];
-    insertRun(match[groupIndex + 1] ?? "", format ? { [format]: true } : undefined);
+    push(match[groupIndex + 1] ?? "", format ? { [format]: true } : undefined);
     lastIndex = index + match[0].length;
   }
-  insertRun(text.slice(lastIndex));
-  return cursor;
+  push(text.slice(lastIndex));
+  return ops;
 }
 
-function insertMrkdwnLineAt(
-  quill: Quill,
-  start: number,
-  text: string,
-  onUnresolvedUser?: (id: string) => void,
-): number {
-  let cursor = start;
-  if (!text) return cursor;
+function lineOps(text: string, onUnresolvedUser?: (id: string) => void): Op[] {
+  const ops: Op[] = [];
   let lastIndex = 0;
-  const insertPlain = (segment: string) => {
-    if (!segment) return;
-    cursor = insertInlineText(quill, cursor, segment);
-  };
+  const embed = (kind: string, value: object) => ops.push({ insert: { [kind]: value } });
   for (const match of text.matchAll(MENTION_TOKEN_RE)) {
     const [
       whole,
@@ -79,47 +71,28 @@ function insertMrkdwnLineAt(
       linkToken,
     ] = match;
     const index = match.index ?? 0;
-    insertPlain(text.slice(lastIndex, index));
+    ops.push(...inlineOps(text.slice(lastIndex, index)));
     if (userId) {
       const user = isUserId(userId) ? usersStore.userById(userId) : undefined;
       if (!user) onUnresolvedUser?.(userId);
-      quill.insertEmbed(cursor, "mention", {
-        id: userId,
-        kind: "user",
-        name: user?.name ?? userId,
-      });
-      cursor += 1;
+      embed("mention", { id: userId, kind: "user", name: user?.name ?? userId });
     } else if (channelId && isChannelId(channelId)) {
-      const name = channelLabel || titles.title(channelId);
-      quill.insertEmbed(cursor, "mention", { id: channelId, kind: "channel", name });
-      cursor += 1;
-    } else if (broadcastRange) {
-      quill.insertEmbed(cursor, "mention", {
-        id: broadcastRange,
-        kind: "special",
-        name: broadcastRange,
+      embed("mention", {
+        id: channelId,
+        kind: "channel",
+        name: channelLabel || titles.title(channelId),
       });
-      cursor += 1;
+    } else if (broadcastRange) {
+      embed("mention", { id: broadcastRange, kind: "special", name: broadcastRange });
     } else if (usergroupId) {
       const name = stripLeadingAt(
         usergroupLabel || usergroups.usergroupById(usergroupId)?.name || "",
       );
-      quill.insertEmbed(cursor, "mention", {
-        id: usergroupId,
-        kind: "usergroup",
-        name: name || usergroupId,
-      });
-      cursor += 1;
+      embed("mention", { id: usergroupId, kind: "usergroup", name: name || usergroupId });
     } else if (emojiName && resolvedEmojiName(emojiName)) {
-      quill.insertEmbed(cursor, "emoji", { name: emojiName });
-      cursor += 1;
+      embed("emoji", { name: emojiName });
     } else if (dateTs && dateFormat) {
-      quill.insertEmbed(cursor, "date", {
-        fallback: dateFallback ?? "",
-        format: dateFormat,
-        ts: Number(dateTs),
-      });
-      cursor += 1;
+      embed("date", { fallback: dateFallback ?? "", format: dateFormat, ts: Number(dateTs) });
     } else if (linkToken) {
       const pipeIndex = linkToken.indexOf("|");
       const url = decodeTextEntities(pipeIndex === -1 ? linkToken : linkToken.slice(0, pipeIndex));
@@ -127,108 +100,83 @@ function insertMrkdwnLineAt(
         pipeIndex === -1 ? linkToken : linkToken.slice(pipeIndex + 1),
       );
       const mention = linkMentionValue(url, label);
-      if (mention) {
-        quill.insertEmbed(cursor, "mention", mention);
-        cursor += 1;
-      } else {
-        quill.insertText(cursor, label, { link: url });
-        cursor += label.length;
-      }
+      if (mention) embed("mention", mention);
+      else ops.push({ attributes: { link: url }, insert: label });
     } else {
-      insertPlain(whole);
+      ops.push(...inlineOps(whole));
     }
     lastIndex = index + whole.length;
   }
-  insertPlain(text.slice(lastIndex));
-  return cursor;
+  ops.push(...inlineOps(text.slice(lastIndex)));
+  return ops;
 }
 
-function insertMrkdwnAt(
-  quill: Quill,
-  start: number,
-  text: string,
-  onUnresolvedUser?: (id: string) => void,
-): number {
-  let cursor = start;
-  if (!text) return cursor;
+export function mrkdwnOps(text: string, onUnresolvedUser?: (id: string) => void): Op[] {
   const lines = text.split("\n");
-  lines.forEach((line, i) => {
-    if (line === "---") {
-      quill.insertEmbed(cursor, "divider", true);
-      cursor += 1;
-    } else {
-      cursor = insertMrkdwnLineAt(quill, cursor, line, onUnresolvedUser);
-    }
-    if (i < lines.length - 1) {
-      quill.insertText(cursor, "\n");
-      cursor += 1;
-    }
-  });
-  return cursor;
+  return lines.flatMap((line, i): Op[] => [
+    ...(line === "---" ? [{ insert: { divider: true } }] : lineOps(line, onUnresolvedUser)),
+    ...(i < lines.length - 1 ? [{ insert: "\n" }] : []),
+  ]);
 }
 
-export function loadMrkdwnIntoQuill(
-  quill: Quill,
+export function loadMrkdwnIntoEditor(
+  editor: ProseEditor,
   text: string,
   onUnresolvedUser?: (id: string) => void,
 ): void {
-  quill.setText("\n");
-  insertMrkdwnAt(quill, 0, text, onUnresolvedUser);
+  editor.setOps([...mrkdwnOps(text, onUnresolvedUser), { insert: "\n" }]);
 }
 
 const BARE_URL_RE = /^https?:\/\/\S+$/;
 
-function pasteUrl(quill: Quill, event: ClipboardEvent): boolean {
+function pasteUrl(editor: ProseEditor, event: ClipboardEvent): boolean {
   const pasted = event.clipboardData?.getData("text/plain").trim() ?? "";
   // Editor copies carry exact contents, which a copied link mention must keep.
   if (event.clipboardData?.types.includes(DELTA_CLIPBOARD_TYPE)) return false;
   if (!BARE_URL_RE.test(pasted)) return false;
   const cleaned = service("composer").cleanPastedLinks() ? stripTrackingParams(pasted) : pasted;
-  const selection = quill.getSelection(true) ?? { index: quill.getLength(), length: 0 };
+  const selection = editor.getSelection(true) ?? { index: editor.getLength() - 1, length: 0 };
   const mention = selection.length ? undefined : linkMentionValue(cleaned, cleaned);
   if (mention) {
-    quill.insertEmbed(selection.index, "mention", mention, "user");
-    quill.setSelection(selection.index + 1, 0);
+    editor.replaceOps(selection.index, 0, [{ insert: { mention } }]);
     return true;
   }
   if (cleaned === pasted) return false;
   if (selection.length) {
-    quill.formatText(selection.index, selection.length, "link", cleaned, "user");
-    quill.setSelection(selection.index + selection.length, 0, "silent");
+    editor.formatText(selection.index, selection.length, { link: cleaned }, "user");
+    editor.setSelection(selection.index + selection.length, 0, "silent");
     return true;
   }
-  quill.insertText(selection.index, cleaned, "user");
-  quill.setSelection(selection.index + cleaned.length, 0);
+  editor.replaceOps(selection.index, 0, [{ insert: cleaned }]);
   return true;
 }
 
 export function pasteBlocksClipboard(
-  quill: Quill,
+  editor: ProseEditor,
   event: ClipboardEvent,
   onUnresolvedUser?: (id: string) => void,
 ): boolean {
   const json = event.clipboardData?.getData(BLOCKS_CLIPBOARD_TYPE);
-  if (!json) return pasteUrl(quill, event);
+  if (!json) return pasteUrl(editor, event);
   const blocks: Block[] = JSON.parse(json);
-  const selection = quill.getSelection(true) ?? { index: quill.getLength(), length: 0 };
+  const selection = editor.getSelection(true) ?? { index: editor.getLength() - 1, length: 0 };
   const ops = richTextDeltaOps(blocks, onUnresolvedUser);
   const last = ops.at(-1);
   if (last?.insert === "\n" && !last.attributes) ops.pop();
-  pasteDelta(quill, selection, new Delta(ops));
+  pasteOps(editor, selection, ops);
   return true;
 }
 
 export function insertSuggestionAt(
-  quill: Quill,
+  editor: TextEditor,
   start: number,
   deleteCount: number,
   item: SuggestItem,
   kind: SuggestState["kind"],
 ): number {
   if (item.kind === "template") {
-    return insertRichTextAt(quill, start, deleteCount, item.blocks);
+    return insertRichTextAt(editor, start, deleteCount, item.blocks);
   }
-  quill.deleteText(start, deleteCount);
   if (
     item.kind === "channel" ||
     item.kind === "special" ||
@@ -236,14 +184,14 @@ export function insertSuggestionAt(
     item.kind === "user"
   ) {
     const embedKind = item.kind === "user" && kind === "userlink" ? "userlink" : item.kind;
-    quill.insertEmbed(start, "mention", { id: item.id, kind: embedKind, name: item.name });
-    quill.insertText(start + 1, " ");
-    return start + 2;
+    const mention = { id: item.id, kind: embedKind, name: item.name };
+    return editor.replaceOps(start, deleteCount, [{ insert: { mention } }, { insert: " " }]);
   }
   if (item.kind === "emoji") {
-    quill.insertEmbed(start, "emoji", { name: item.name });
-    quill.insertText(start + 1, " ");
-    return start + 2;
+    return editor.replaceOps(start, deleteCount, [
+      { insert: { emoji: { name: item.name } } },
+      { insert: " " },
+    ]);
   }
-  return insertMrkdwnAt(quill, start, suggestionText(item));
+  return editor.replaceOps(start, deleteCount, mrkdwnOps(suggestionText(item)));
 }

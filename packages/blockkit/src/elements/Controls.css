@@ -110,20 +110,14 @@
 }
 
 .bk-options {
-  gap: 5px;
+  gap: var(--space-sm);
 }
 
 .bk-option {
-  gap: 7px;
+  display: flex;
+  gap: var(--space-sm);
+  align-items: flex-start;
   font-size: var(--font-size-body);
-}
-
-.bk-option input {
-  margin: 0;
-}
-
-.bk-option:has(input:disabled) {
-  opacity: 0.7;
 }
 
 .bk-feedback-buttons {

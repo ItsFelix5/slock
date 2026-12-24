@@ -3,7 +3,7 @@ import { createEmojiSource, type EmojiList } from "@slock/blockkit";
 import { createHost } from "@slock/core";
 import { setHost, solidReactive } from "@slock/core/solid";
 import type { Services } from "@slock/core/types";
-import Quill from "@slock/ui/editor/quill";
+import { ProseEditor } from "@slock/ui/editor/prose";
 import { createFakeEnv, partialService } from "../../../support/core";
 import "../../../../packages/plugins/src/composer/client/lib/emojiEmbed";
 
@@ -27,7 +27,7 @@ beforeEach(async () => {
 afterEach(() => host.stop());
 
 test("a custom emoji inserted before the list loads shows its image once it arrives", async () => {
-  const quill = new Quill(document.createElement("div"));
+  const quill = new ProseEditor(document.createElement("div"), { formats: ["emoji"] });
   quill.insertEmbed(0, "emoji", { name: "partyparrot" });
   const node = () => quill.root.querySelector<HTMLElement>(".bk-composer-emoji");
   expect(node()?.textContent).toContain(":partyparrot:");
@@ -38,5 +38,5 @@ test("a custom emoji inserted before the list loads shows its image once it arri
   await Bun.sleep(0);
   expect(node()?.querySelector("img")?.src).toBe("https://emoji.test/parrot.gif");
   expect(node()?.textContent).not.toContain(":partyparrot:");
-  expect(quill.getContents().ops[0]?.insert).toEqual({ emoji: { name: "partyparrot" } });
+  expect(quill.getOps()[0]?.insert).toEqual({ emoji: { name: "partyparrot" } });
 });

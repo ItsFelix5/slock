@@ -1,4 +1,3 @@
-import type { Credentials } from "@slock/plugins/slack/server/api/auth";
 import {
   errorResponse,
   jsonResponse,
@@ -11,13 +10,11 @@ import { callSlack } from "@slock/plugins/slack/server/api/slackClient";
 import type { HistoryReply } from "@slock/plugins/slack/server/api/slackReplies";
 import { trimMessage } from "@slock/plugins/slack/server/api/trim/slackMessages";
 import { hostedChannelId, isTs } from "@slock/slack";
-import type { ChannelId, RawMessage } from "@slock/types";
 import { commentSnippet } from "../protocol/api";
 import { lookupThread, notConfigured, openCanvas } from "./api";
 import type { CanvasWire } from "./wire";
 
-const PAGE_SIZE = "200";
-const MAX_PAGES = 10;
+const PAGE_SIZE = "20";
 const ANNOTATION_PREFIX = "temp:C:";
 const THREAD_TS_PREFIX = "Qpc:t:C:";
 
@@ -27,31 +24,30 @@ function annotationTs(annotationId: string): string | null {
     : null;
 }
 
-async function threadRoots(channel: ChannelId, creds: Credentials | null) {
-  const roots: RawMessage[] = [];
-  let cursor = "";
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const data = await callSlack<HistoryReply>(
-      "conversations.history",
-      { channel, limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) },
-      creds,
-    );
-    if (!data.ok) return data;
-    roots.push(...(data.messages ?? []).filter((message) => message.document_comment?.thread_id));
-    cursor = data.response_metadata?.next_cursor ?? "";
-    if (!cursor) break;
-  }
-  return { ok: true as const, roots };
-}
-
 export const commentRoutes = (wire: CanvasWire): Route[] => [
   route("GET", "canvases/:id/comments", async (ctx) => {
-    const data = await threadRoots(hostedChannelId(ctx.params.id), ctx.creds);
+    const cursor = ctx.searchParams.get("cursor");
+    const data = await callSlack<HistoryReply>(
+      "conversations.history",
+      {
+        channel: hostedChannelId(ctx.params.id),
+        document_stream: ctx.searchParams.get("stream") ?? "latest_reply",
+        limit: PAGE_SIZE,
+        ...(cursor ? { cursor } : {}),
+      },
+      ctx.creds,
+    );
     if (!data.ok) {
       if (data.error === "channel_not_found") return jsonResponse({ ok: true, threads: [] });
       return slackErrorResponse(data, "conversations.history");
     }
-    return jsonResponse({ ok: true, threads: data.roots.map(trimMessage) });
+    return jsonResponse({
+      ok: true,
+      nextCursor: data.response_metadata?.next_cursor || undefined,
+      threads: (data.messages ?? [])
+        .filter((message) => message.document_comment?.thread_id)
+        .map(trimMessage),
+    });
   }),
 
   route("POST", "canvases/:id/comments/open", async (ctx) => {

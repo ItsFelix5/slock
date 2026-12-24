@@ -36,6 +36,7 @@ const TYPES = [
   "desktop_notification",
   "channel_updated",
   "pref_change",
+  "vip_users_updated",
   "document_change",
   "draft_create",
   "draft_delete",

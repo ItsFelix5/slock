@@ -47,6 +47,7 @@ export interface Query<Arg, T> {
   overlay(arg: Arg, apply: (data: T) => T): Overlay;
   patch(arg: Arg, update: (current: T | undefined) => T): void;
   peek(arg: Arg): T | undefined;
+  peekCached(arg: Arg): T | undefined;
   read(arg: Arg): T | undefined;
   refresh(arg: Arg): Promise<T>;
   request<R>(load: (context: FetchContext) => Promise<R>): Promise<R | undefined>;
@@ -60,6 +61,7 @@ export interface Query<Arg, T> {
 
 interface Bound<Arg, T> {
   cache: ResourceCache<Arg, T>;
+  quietReader: CacheReader<Arg, T>;
   reader: CacheReader<Arg, T>;
 }
 
@@ -98,7 +100,11 @@ export function defineQuery<Arg, T>(definition: QueryDefinition<Arg, T>): Query<
       retry: definition.retry ?? retryPolicy,
       revalidates: definition.revalidates,
     });
-    const created = { cache, reader: createCacheReader(cache) };
+    const created = {
+      cache,
+      quietReader: createCacheReader(cache, { ensure: false }),
+      reader: createCacheReader(cache),
+    };
     bound.set(hub, created);
     if (definition.persist) void cache.restore().catch(() => {});
     return created;
@@ -114,6 +120,7 @@ export function defineQuery<Arg, T>(definition: QueryDefinition<Arg, T>): Query<
     overlay: (arg, apply) => bind().cache.overlay(arg, apply),
     patch: (arg, update) => bind().cache.patch(arg, update),
     peek: (arg) => bind().reader.peek(arg),
+    peekCached: (arg) => bind().quietReader.peek(arg),
     read: (arg) => bind().cache.read(arg),
     refresh: (arg) => bind().cache.refresh(arg),
     remove: (arg) => bind().cache.remove(arg),

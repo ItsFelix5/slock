@@ -1,5 +1,5 @@
 import { service } from "@slock/core/solid";
-import { parseChannelId, replyError, slackErrorOf } from "@slock/slack";
+import { isUserId, parseChannelId, replyError, slackErrorOf } from "@slock/slack";
 import { apiGet } from "@slock/slack/client";
 import type {
   BootstrapPayload,
@@ -125,6 +125,8 @@ export function mapUserPrefs(data: BootstrapPayload): UserPrefs {
     emojiUse,
     globalNotifications,
     highlightWords,
+    vipOverridesDnd: !!data.priority_dnd_override,
+    vipUserIds: (data.vip_users ?? "").split(",").filter(isUserId),
     sectionSort,
     sectionSidebar,
     sectionCollapsed,

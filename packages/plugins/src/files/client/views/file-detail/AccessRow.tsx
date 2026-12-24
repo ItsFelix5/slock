@@ -1,6 +1,6 @@
-import { IconButton } from "@slock/ui";
+import { IconButton, Select } from "@slock/ui";
 import type { JSX } from "@solidjs/web";
-import { For, Show } from "solid-js";
+import { Show } from "solid-js";
 import { type AccessOption, accessLabel } from "./accessLevels";
 
 export default function AccessRow(props: {
@@ -13,9 +13,6 @@ export default function AccessRow(props: {
   options: AccessOption[];
 }) {
   const isLocked = (option: AccessOption) => !!props.editLockedReason && option.value !== "write";
-  const renderOption = (option: AccessOption) => (
-    <option value={option.value}>{option.label}</option>
-  );
 
   return (
     <div class={`file-detail-access-row ${props.class ?? ""}`}>
@@ -29,20 +26,16 @@ export default function AccessRow(props: {
         when={props.onLevel}
       >
         {(onLevel) => (
-          <select
-            class="file-detail-access-level text-field select-field"
-            onChange={(event) => onLevel()(event.currentTarget.value)}
+          <Select
+            class="file-detail-access-level"
+            onChange={onLevel()}
+            options={props.options.map((option) => ({
+              ...option,
+              disabled: isLocked(option),
+              note: isLocked(option) ? props.editLockedReason : undefined,
+            }))}
             value={props.level}
-          >
-            <For each={props.options.filter((option) => !isLocked(option))}>{renderOption}</For>
-            <Show when={props.editLockedReason}>
-              {(reason) => (
-                <optgroup disabled label={reason()}>
-                  <For each={props.options.filter(isLocked)}>{renderOption}</For>
-                </optgroup>
-              )}
-            </Show>
-          </select>
+          />
         )}
       </Show>
       <Show fallback={<span />} when={props.onRemove}>

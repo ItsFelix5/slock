@@ -1,6 +1,6 @@
 .settings-content h2 {
   margin: 0 0 20px;
-  font-size: 20px;
+  font-size: var(--font-size-heading);
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -9,12 +9,18 @@
   padding: var(--space-xs) var(--space-lg);
   margin-bottom: 14px;
   background: var(--hover-bg);
-  border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
 
+.settings-heading {
+  margin: var(--space-2xl) 0 var(--space-sm);
+  font-size: var(--font-size-heading-xs);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
 .settings-section-title {
-  padding-top: calc(12px + var(--row-padding-offset));
+  padding-top: calc(var(--space-md) + var(--row-padding-offset));
   margin-bottom: 10px;
   font-size: var(--font-size-meta);
   font-weight: 600;
@@ -22,7 +28,7 @@
 }
 
 .settings-row {
-  padding: calc(12px + var(--row-padding-offset)) 0;
+  padding: calc(var(--space-md) + var(--row-padding-offset)) 0;
 }
 
 .settings-section > .settings-row:not(:first-child) {
@@ -62,19 +68,6 @@
 
 .settings-status-input::placeholder {
   color: var(--text-dim);
-}
-
-.settings-status-clear {
-  padding: var(--space-sm) var(--space-lg);
-  font-size: var(--font-size-control);
-  color: var(--text-primary);
-  background: var(--hover-bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-}
-
-.settings-status-clear:hover:not(:disabled) {
-  background: var(--active-bg);
 }
 
 .settings-add-row {
@@ -160,5 +153,4 @@
 
 .settings-keybind-find {
   flex-shrink: 0;
-  gap: 6px;
 }

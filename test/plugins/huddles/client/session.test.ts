@@ -184,12 +184,24 @@ describe("ending", () => {
     expect(FakeSocket.all).toHaveLength(1);
   });
 
-  test("leaving says goodbye before hanging up", async () => {
+  test("leaving waits for the server's goodbye before hanging up", async () => {
     const session = start();
     await answer();
     session.leave();
     expect(lastSocket().frames("leave")).toHaveLength(1);
+    expect(lastSocket().readyState).toBe(1);
     expect(log).toEqual(["connected", "ended:left"]);
+    lastSocket().receive(server.leaveAck());
+    expect(lastSocket().readyState).toBe(3);
+    expect(env.pendingTimers()).toBe(0);
+  });
+
+  test("leaving hangs up anyway when the server stays silent", async () => {
+    const session = start();
+    await answer();
+    session.leave();
+    env.advance(2000);
+    expect(lastSocket().readyState).toBe(3);
     expect(env.pendingTimers()).toBe(0);
   });
 

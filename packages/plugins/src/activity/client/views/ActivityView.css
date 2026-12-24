@@ -9,8 +9,8 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  padding: 2px 0;
-  margin-bottom: 2px;
+  padding: var(--space-2xs) 0;
+  margin-bottom: var(--space-2xs);
   background: var(--main-bg);
   border-bottom: 1px solid var(--border);
 }
@@ -18,7 +18,7 @@
 .activity-read-toggle {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 2px;
+  gap: var(--space-2xs);
   padding: 3px;
   margin-top: 6px;
   background: var(--hover-bg);

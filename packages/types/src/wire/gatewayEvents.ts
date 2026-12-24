@@ -136,6 +136,7 @@ export type GatewayEvent =
     }
   | { channels: string[]; type: "channel_updated"; updates: ChannelUpdates }
   | { name?: string; type: "pref_change"; value?: string }
+  | { type: "vip_users_updated" }
   | { file_id?: string; type: "document_update" }
   | HuddleGatewayEvent
   | { draft: RawDraftEntry; type: "draft_create" | "draft_update" }

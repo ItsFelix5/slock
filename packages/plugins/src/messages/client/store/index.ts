@@ -158,6 +158,7 @@ export function createMessagesStore(deps: {
       dropReply(
         channelId,
         msg.threadTs,
+        ts,
         retained ? { ...snapshot(msg), deleted: true } : undefined,
       );
     }
@@ -173,11 +174,18 @@ export function createMessagesStore(deps: {
     patchMessage(channelId, ts, { isBroadcast: false });
     removeMessage({ key: channelId, store: "channel" }, ts);
   }
-  function dropReply(channelId: ChannelId, threadTs: Ts, kept: Message | undefined) {
+  function previousReplyTs(threadTs: Ts, deletedTs: Ts) {
+    return threadMessages[threadTs]?.findLast(
+      (m) => m.ts !== threadTs && m.ts !== deletedTs && !m.deleted,
+    )?.ts;
+  }
+  function dropReply(channelId: ChannelId, threadTs: Ts, deletedTs: Ts, kept: Message | undefined) {
     const root = findMessage(channelId, threadTs);
     if (!root) return;
     patchMessage(channelId, threadTs, {
       deletedReplies: kept ? [...(root.deletedReplies ?? []), kept] : root.deletedReplies,
+      latestReply:
+        root.latestReply === deletedTs ? previousReplyTs(threadTs, deletedTs) : root.latestReply,
       replyCount: Math.max(0, (root.replyCount ?? 0) - 1),
     });
   }

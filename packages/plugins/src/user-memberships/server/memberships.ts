@@ -25,7 +25,7 @@ type Membership = {
   created: boolean;
 };
 
-const MAX_PAGES = 20;
+const MAX_PAGES = 3;
 
 function kindOf(conversation: RawConversation): MembershipKind {
   if (conversation.is_im) return "im";
@@ -36,7 +36,7 @@ function kindOf(conversation: RawConversation): MembershipKind {
 export async function listMemberships(
   userId: UserId,
   creds: Credentials | null,
-): Promise<SlackReply<{ memberships: Membership[] }>> {
+): Promise<SlackReply<{ memberships: Membership[]; truncated: boolean }>> {
   const memberships: Membership[] = [];
   let cursor = "";
   for (let page = 0; page < MAX_PAGES; page++) {
@@ -64,5 +64,5 @@ export async function listMemberships(
     cursor = reply.response_metadata?.next_cursor ?? "";
     if (!cursor) break;
   }
-  return { memberships, ok: true };
+  return { memberships, ok: true, truncated: !!cursor };
 }

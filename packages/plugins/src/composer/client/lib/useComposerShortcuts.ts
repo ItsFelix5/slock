@@ -1,6 +1,6 @@
 import { service } from "@slock/core/solid";
 import { focusPaneById, inside, useEscapeClose, useShortcut } from "@slock/ui";
-import type Quill from "@slock/ui/editor/quill";
+import type { ProseEditor } from "@slock/ui/editor/prose";
 
 const focusRegistry = service("messages.focus");
 const panesStore = service("shell.panes");
@@ -11,7 +11,7 @@ export function useComposerShortcuts(deps: {
   focusEditor: () => void;
   hasPreviews: () => boolean;
   paneId: () => string | undefined;
-  quill: () => Quill | undefined;
+  editor: () => ProseEditor | undefined;
   toggleDrafts: () => void;
 }) {
   const paneFocused = () =>
@@ -48,7 +48,7 @@ export function useComposerShortcuts(deps: {
   useShortcut({
     allowInInputs: true,
     combo: { key: "ArrowUp" },
-    enabled: () => !deps.editing() && (deps.quill()?.getLength() ?? 2) <= 1,
+    enabled: () => !deps.editing() && (deps.editor()?.getLength() ?? 2) <= 1,
     handler: () => {
       const id = deps.paneId();
       if (id) focusRegistry.editLastInPane(id);
@@ -57,13 +57,13 @@ export function useComposerShortcuts(deps: {
     label: "Edit your last message",
     scope: "composer",
     group: "Message box",
-    target: inside(() => deps.quill()?.root),
+    target: inside(() => deps.editor()?.root),
   });
   useEscapeClose(
     () => {
       const id = deps.paneId();
       if (id) focusPaneById(id);
     },
-    () => !deps.editing() && document.activeElement === deps.quill()?.root,
+    () => !deps.editing() && document.activeElement === deps.editor()?.root,
   );
 }

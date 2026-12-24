@@ -10,7 +10,7 @@
 .sidebar-row-close {
   position: absolute;
   top: 50%;
-  right: 16px;
+  right: var(--space-lg);
   width: var(--sidebar-row-cell);
   height: var(--sidebar-row-cell);
   color: var(--text-secondary);
@@ -31,7 +31,7 @@
   right: 10px;
   left: 10px;
   z-index: 1;
-  padding: 2px 0;
+  padding: var(--space-2xs) 0;
   background: var(--sidebar-bg);
 }
 

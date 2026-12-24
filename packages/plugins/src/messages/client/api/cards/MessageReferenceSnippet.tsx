@@ -1,4 +1,4 @@
-import { BlockKit, TimeAnchorContext } from "@slock/blockkit";
+import { BlockKit, ChannelScopeContext, TimeAnchorContext } from "@slock/blockkit";
 import type { ChannelId, TeamId, Ts } from "@slock/types";
 import { Show } from "solid-js";
 import MessagePreviewImages from "../preview/MessagePreviewImages";
@@ -65,25 +65,27 @@ export default function MessageReferenceSnippet(
   );
 
   return (
-    <TimeAnchorContext
-      value={{
-        get ms() {
-          return parseFloat(props.ts) * 1000;
-        },
-        get tz() {
-          return props.tz;
-        },
-      }}
-    >
-      <Show fallback={body()} when={props.thumbnails}>
-        <div class={props.textClass}>{body()}</div>
-        <MessagePreviewImages
-          attachments={props.attachments}
-          blocks={props.blocks}
-          files={props.files}
-          text={props.text}
-        />
-      </Show>
-    </TimeAnchorContext>
+    <ChannelScopeContext value={props.channelId}>
+      <TimeAnchorContext
+        value={{
+          get ms() {
+            return parseFloat(props.ts) * 1000;
+          },
+          get tz() {
+            return props.tz;
+          },
+        }}
+      >
+        <Show fallback={body()} when={props.thumbnails}>
+          <div class={props.textClass}>{body()}</div>
+          <MessagePreviewImages
+            attachments={props.attachments}
+            blocks={props.blocks}
+            files={props.files}
+            text={props.text}
+          />
+        </Show>
+      </TimeAnchorContext>
+    </ChannelScopeContext>
   );
 }

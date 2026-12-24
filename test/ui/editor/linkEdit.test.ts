@@ -2,13 +2,18 @@ import { describe, expect, spyOn, test } from "bun:test";
 import { createRoot, flush } from "solid-js";
 import { createLinkEditController } from "../../../packages/ui/src/editor/format/linkEdit";
 import Quill from "../../../packages/ui/src/editor/quill";
+import { quillTarget } from "../../../packages/ui/src/editor/quillTarget";
 import { onLinkClick } from "../../../packages/ui/src/linkClick";
+
+const TARGET_OPTIONS = { extended: false, lineFormats: () => [] };
 
 function mount(text: string, url: string) {
   const host = document.body.appendChild(document.createElement("div"));
   const quill = new Quill(host);
   quill.setContents([{ attributes: { link: url }, insert: text }, { insert: "\n" }]);
-  const controller = createRoot(() => createLinkEditController(() => quill));
+  const controller = createRoot(() =>
+    createLinkEditController(() => quillTarget(quill, TARGET_OPTIONS)),
+  );
   const anchor = quill.root.querySelector("a");
   if (!anchor) throw new Error("no link rendered");
   controller.handleClick({ preventDefault() {}, target: anchor } as unknown as MouseEvent);
@@ -36,7 +41,9 @@ function mountReadonly(editableRoot: boolean) {
   quill.setContents([{ attributes: { link: "https://a.test" }, insert: "docs" }, { insert: "\n" }]);
   quill.disable();
   if (editableRoot) quill.root.contentEditable = "plaintext-only";
-  const controller = createRoot(() => createLinkEditController(() => quill));
+  const controller = createRoot(() =>
+    createLinkEditController(() => quillTarget(quill, TARGET_OPTIONS)),
+  );
   quill.root.addEventListener("click", controller.handleClick);
   const anchor = quill.root.querySelector("a");
   if (!anchor) throw new Error("no link rendered");
@@ -75,7 +82,9 @@ describe("link double click in an enabled editor", () => {
       { attributes: { link: "https://a.test/p" }, insert: "docs" },
       { insert: "\n" },
     ]);
-    const controller = createRoot(() => createLinkEditController(() => quill));
+    const controller = createRoot(() =>
+      createLinkEditController(() => quillTarget(quill, TARGET_OPTIONS)),
+    );
     const anchor = quill.root.querySelector("a");
     if (!anchor) throw new Error("no link rendered");
     return { anchor, controller };

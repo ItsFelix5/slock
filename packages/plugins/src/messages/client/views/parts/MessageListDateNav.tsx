@@ -66,7 +66,7 @@ export default function MessageListDateNav(props: {
       <label class="message-list-date-nav-input-row flex-between gap-sm">
         <span>Jump to date</span>
         <input
-          class="message-list-date-nav-input input-reset"
+          class="message-list-date-nav-input text-field"
           max={toLocalInputValue(env.now(), "date")}
           onChange={({ currentTarget: { value } }) => {
             if (!value) return;

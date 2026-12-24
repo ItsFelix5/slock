@@ -8,6 +8,7 @@ import type { JSX } from "@solidjs/web";
 import { For, Show } from "solid-js";
 import {
   useBlockKitResolver,
+  useChannelScope,
   useHighlightWords,
   useInertTokens,
   useMessageAttachments,
@@ -187,7 +188,9 @@ export function Mention(
 ) {
   const resolver = useBlockKitResolver();
   const isUser = props.kind === "user";
-  const user = () => (props.kind === "user" ? resolver.resolveUser(props.id) : undefined);
+  const channelScope = useChannelScope();
+  const user = () =>
+    props.kind === "user" ? resolver.resolveUser(props.id, channelScope) : undefined;
   const channel = () => (props.kind === "channel" ? resolver.resolveChannel(props.id) : undefined);
   const name = () => decodeTextEntities((user() ?? channel())?.name ?? props.label ?? props.id);
   const isLocked = () => channel()?.locked === true;
@@ -219,6 +222,7 @@ export function Mention(
           "bk-mention-channel": !isUser,
           "bk-mention-inaccessible": isInaccessible(),
           "bk-mention-link": isUser && props.label !== undefined,
+          "bk-mention-outside": !!user()?.outsideChannel,
           "bk-mention-self": isUser && !!user()?.isSelf,
         },
       ]}

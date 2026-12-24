@@ -32,7 +32,7 @@ const DRACULA: Swatches = {
   onAccent: "#282a36",
   success: "#50fa7b",
   text: "#f8f8f2",
-  textDim: "#6272a4",
+  textDim: "#8698cc",
   textSecondary: "@textPrimary 78%",
   warning: "#ffb86c",
 };

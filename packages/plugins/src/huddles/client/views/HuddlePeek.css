@@ -32,20 +32,33 @@
 }
 
 .huddle-meter {
-  height: var(--space-xs);
+  display: flex;
+  gap: var(--space-xs);
+  align-items: center;
+  height: var(--space-2xl);
   margin: 0 var(--space-sm);
-  overflow: hidden;
+}
+
+.huddle-stripe {
+  flex: 1;
+  height: calc(var(--stripe-length) * 100%);
   background: var(--hover-bg);
   border-radius: var(--radius-pill);
 }
 
-.huddle-meter-fill {
-  height: 100%;
+.huddle-stripe.lit.ok {
   background: var(--presence-active);
-  border-radius: var(--radius-pill);
 }
 
-.huddle-meter.muted .huddle-meter-fill {
+.huddle-stripe.lit.warn {
+  background: var(--warning);
+}
+
+.huddle-stripe.lit.hot {
+  background: var(--danger);
+}
+
+.huddle-meter.muted .huddle-stripe.lit {
   background: var(--text-dim);
 }
 

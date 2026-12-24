@@ -12,6 +12,7 @@ import {
   useContextMenu,
 } from "@slock/ui";
 import { createMemo, Show } from "solid-js";
+import { UNREAD_MARKS } from "../../api";
 import SidebarRowEnd from "./SidebarRowEnd";
 import "./SidebarRow.css";
 
@@ -21,6 +22,7 @@ const sidebarStore = service("sidebar");
 
 const conversationsStore = service("conversations");
 const unreadStore = service("unread");
+const focusStore = service("focus");
 const dmsStore = service("dms");
 const titles = service("titles");
 const usersStore = service("users");
@@ -56,7 +58,10 @@ export function DmRow(props: { dmId: ChannelId }) {
               {
                 active: isActive(),
                 muted: muted(),
-                unread: unreadStore.isChannelUnread(props.dmId) && !muted(),
+                unread:
+                  unreadStore.isChannelUnread(props.dmId) &&
+                  !muted() &&
+                  !focusStore.has(UNREAD_MARKS),
               },
             ]}
             data-channel-id={props.dmId}

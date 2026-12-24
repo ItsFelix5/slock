@@ -1,4 +1,4 @@
-import { MenuActions } from "@slock/plugins/messages/client/api/MessageActions";
+import { MenuActions } from "@slock/plugins/messages/client/api/messageActionSlots";
 import type { MessageAuthorFields } from "@slock/plugins/messages/client/api/messageAuthor";
 import type { Attachment, Block, ChannelId, Message, SlackFile, Ts } from "@slock/types";
 import { ContextMenu, useContextMenu } from "@slock/ui";

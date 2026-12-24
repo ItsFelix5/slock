@@ -89,7 +89,7 @@ export async function createStoreHarness(
           id in dmMentions ? { id, mentions: dmMentions[id], unread: true } : undefined,
         ensureDm: () => {},
         patchDm: (id, patch) => {
-          dmMentions[id] = patch.mentions;
+          if (patch.mentions !== undefined) dmMentions[id] = patch.mentions;
         },
         setClosedDmIds: () => {},
       },

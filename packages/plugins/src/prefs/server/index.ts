@@ -11,6 +11,8 @@ const setup: Setup = (ctx) => {
       emoji_use: prefs.emoji_use,
       frecency: trimFrecency(prefs),
       notification_prefs: prefs.all_notifications_prefs,
+      priority_dnd_override: prefs.priority_dnd_override,
+      vip_users: prefs.vip_users,
     })),
   );
 };

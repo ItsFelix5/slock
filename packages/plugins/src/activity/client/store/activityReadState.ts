@@ -120,7 +120,7 @@ export function createActivityReadState(deps: {
     const gateway = gatewayActivityCount();
     return gateway === undefined
       ? unreadPings(deps.visibleItems.visible())
-      : Math.max(0, gateway - unreadPings(deps.visibleItems.hidden()));
+      : Math.max(0, gateway - deps.visibleItems.hidden().filter(isActivityItemUnread).length);
   });
   const hasUnreadActivity = createMemo(
     () =>

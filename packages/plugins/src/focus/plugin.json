@@ -1,0 +1,7 @@
+{
+  "id": "focus",
+  "category": "Notifications",
+  "name": "Focus profiles",
+  "requires": ["notification-groups", "prefs", "shell", "users"],
+  "boot": true
+}
