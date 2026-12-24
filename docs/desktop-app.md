@@ -1,114 +1,122 @@
 # Desktop app plan
 
-Goal: opens fast, small in memory, close to nothing while only the tray is running. Linux first.
+The app is its own slock instance. It runs the server on your machine and talks to Slack
+directly, so no one else's server ever holds your tokens. Linux first.
+
+If you trust a hosted instance, you do not need the app: install that site as a web app (PWA) from
+your browser.
 
 ## Shape
 
-- **Window**: slock installed as an app in the user's own Chromium-based browser. No webview, no
-  Electron, no second profile. If the browser is already running, a window costs only its own tab.
-- **Tray**: a small Rust agent that holds one socket to the slock server and shows notifications.
-  No window toolkit, no JavaScript runtime.
+One background process, and a window when you want one.
 
-Rejected: Tauri and `wry` both render with WebKitGTK on Linux. A tray process written in Bun
-idles at about 25 MB resident (measured, Bun 1.4.5). The agent should need 2–8 MB, which is an
-estimate until step 1 measures it.
+- **Background process**: the slock server that `bun plugin` already builds, listening on loopback
+  only, plus a tray icon and desktop notifications.
+- **Window**: your Chromium-based browser, showing the local server as an installed web app. No
+  webview, no Electron, no second browser.
 
-## Already done
+You choose the plugins, as for any instance, and nothing updates unless you update it.
 
-- The `app-cache` plugin: a service worker, so a warm start gets its page and code from disk.
-  After a deploy, the first open still shows the previous build.
-- The canvas and search editor loads on demand (about 165 kB less script at startup).
-- Off-screen message rows skip layout and paint.
+## Cost
 
-## Behaviour
+Measured with the current `core` plugins on Bun 1.4.5:
 
-| State | Who notifies |
+| | |
 |---|---|
-| A linked page is open | The page, as today. The server sends the agent nothing |
-| No page open | The server runs the notification rules and sends the agent what to show |
+| Server idle, resident memory | 43 MB, of which 8 MB is private to the process |
+| On disk | about 125 MB, of which the Bun binary is 107 MB |
 
-The server opens a Slack gateway for an agent only while no linked page is connected. The agent
-never sends `tickle`, so it does not make the user look active.
+The tray footprint is therefore about 45 MB, not "nearly nothing". Getting far below that means
+not keeping Bun running: a small native agent would have to hold the Slack socket and decide what
+to notify, which duplicates the notification rules in a second language. Not worth it unless 45 MB
+turns out to bother someone.
+
+## Who notifies
+
+| State | Who |
+|---|---|
+| A window is open | The page, as today |
+| No window | The server, using the same rules |
+
+The server opens its own Slack gateway only while no window is connected. It never sends `tickle`,
+so it does not make you look active.
 
 ## Pieces
 
-### 1. Shared notification rules
+### 1. Loopback only
+
+`core/server/serve.ts` binds `0.0.0.0`. Add a host option, default unchanged, and have the app
+pass `127.0.0.1`. Reject requests whose `Host` is not the app's own.
+
+The app's address is `http://slock.localhost:<port>`, not `localhost`. Cookies ignore ports, so on
+plain `localhost` any other local web server you visit would receive your Slack tokens. Checked in
+Chromium: it is a secure context, accepts `Secure` cookies and service workers, and its cookies do
+not reach `localhost`.
+
+### 2. Shared notification rules
 
 The server has to make the same decision as the page, from the same code.
 
 - Move the pure parts of `notification-groups` (`groups`, `levels`, `policy`) and `notifications`
   (`classify`, `senders`) into each plugin's `protocol/`, public through `contract.ts`.
 - Pull the decision out of `show()` in `notifications/client/store.ts` into a pure `decide()`.
-  The page and the server both call it.
 - Move the pingword matcher from `blockkit` (client only) to `slack`.
 
-### 2. `desktop` plugin
+### 3. `desktop` plugin
 
-Client half:
+Installed only in the app.
 
-- A "Link desktop app" setting.
-- Sends a rules snapshot when rules change: groups, levels, pingwords, focus overrides, DND.
-  Anything temporary carries its expiry time (`dndUntil`, `overridesUntil`), so an old snapshot
-  cannot silence everything forever.
-- Signing out also unlinks the agent. Today sign-out only drops cookies.
+- The page sends the local server a rules snapshot when rules change. Temporary entries carry
+  their expiry (`dndUntil`, `overridesUntil`), so an old snapshot cannot silence everything.
+- "Stay signed in for notifications" saves the credentials and the snapshot with `Bun.secrets`,
+  which uses the system keyring on Linux. Without it nothing is stored, and notifications stop
+  when the app restarts until a window is opened. Signing out deletes both.
+- A `realtime.feed` point next to `realtime.event`, so the server can consume the gateway itself.
+  `notifications/server` supplies the notification feed through it.
 
-Server half:
+### 4. Tray and notifications
 
-- Issues the agent's token and serves its socket.
-- Keeps the latest snapshot in memory. The agent stores a copy and sends it again on reconnect,
-  so the server stores nothing.
-- Adds a `realtime.feed` point next to `realtime.event`, and `notifications/server` supplies the
-  notification feed through it.
+A tray icon (StatusNotifierItem) and notifications over D-Bus. Menu: open, pause notifications,
+quit. Try it in TypeScript inside the same process first. If the D-Bus libraries are not up to it,
+use a small native helper that only draws what the server tells it to.
 
-### 3. Agent, `packages/desktop`
+### 5. Packaging
 
-- Single-threaded. Tray through `ksni` (StatusNotifierItem), socket through `tungstenite`,
-  notifications over D-Bus.
-- Tray menu: open slock, pause notifications, unlink, quit.
-- Registers the `slock-agent:` URL scheme and an autostart entry.
-- Needs a stub `package.json`, because `checkPackages` reads every `packages/*`. Tests live in
-  `test/desktop/` through a Cargo `[[test]] path`. Add the package to `CLAUDE.md`.
+Bun, `server.js` and `client/` in one folder, with an autostart entry and a launcher that opens
+the window. A distribution needs a way to check what is in it: publish the source revision and
+build it in CI.
 
-### 4. Manifest
+## Already done, for the web app too
 
-Add `"launch_handler": { "client_mode": "focus-existing" }` to
-`installer/public/manifest.webmanifest`, so opening a link reuses the window.
-
-## Linking
-
-1. The user picks "Link desktop app" on a signed-in page.
-2. The server seals the credentials into a token that only opens the notification feed, with an
-   expiry. This needs one secret key per instance and nothing stored per user.
-3. The page opens `slock-agent:<token>`, which the desktop passes to the agent. The token never
-   goes through a server relay, so nobody else can claim it with a link of their own.
-4. The page and agent share a pairing id, which is how the server knows a linked page is open.
-
-The token cannot be revoked one at a time without server storage. To cut off a lost machine, end
-that Slack session or rotate the instance key.
+- Warm starts come from disk through a service worker. A server that answers within 100 ms is
+  used directly, so the local app always shows the current build.
+- Links, shares and the launcher reuse the open window.
+- Icons for home screens that cannot use SVG.
 
 ## Limits
 
-- Huddle invites do not ring with no page open.
-- Focus schedules do not start by themselves with no page open.
-- Rule changes made on another device reach the agent only after a linked page has seen them.
+- Huddle invites do not ring with no window open.
+- Focus schedules do not start by themselves with no window open.
+- Rule changes made on another device reach the server only after a window has seen them.
 - Active account only.
-
-Web Push would remove the agent, but the server would have to keep Slack sessions.
+- Relayed actions, such as broadcasting a reply, are a Slack slash command that the workspace's
+  relay handles. The relay sees that message, never your token.
+- The browser, including its extensions, can read the page. Someone who does not trust that
+  should use a browser profile without extensions.
 
 ## Order
 
 Each step ends in something that can be checked before the next starts.
 
-1. **Prototype**: a throwaway agent with a tray icon and one socket. Measure its memory. Check the
-   unknowns below.
+1. **Prototype**: the built server bound to loopback, with a tray icon and one notification.
+   Check the unknowns below.
 2. **Rules**: move them to shared code. No behaviour change; existing tests pass.
-3. **Feed**: the `desktop` plugin and `realtime.feed`, tested against the fake Slack server.
-4. **Agent**: linking, notifications, tray menu.
-5. **Packaging**: release binary, autostart, install instructions.
+3. **Notifications**: the `desktop` plugin and `realtime.feed`, tested against the fake Slack
+   server.
+4. **Packaging**: release folder, autostart, install instructions.
 
 ## Unknowns to check in step 1
 
-- Whether an installed web app registers `web+slock` links with the Linux desktop.
-- Whether the agent can focus an already open window, on both X11 and Wayland.
-- Whether `xdg-open` lands in the installed app or in a browser tab.
-- The tray icon on GNOME, which needs an extension for StatusNotifierItem.
+- A tray icon from Bun over D-Bus, including on GNOME, which needs an extension.
+- Bringing an open window to the front from the tray, on X11 and Wayland.
+- Whether every sign-in method works from `slock.localhost`.
