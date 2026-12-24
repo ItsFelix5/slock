@@ -50,7 +50,7 @@ async function run(
   try {
     const plan = await makePlan(await readUnits(instancePaths(dir).plugins), session);
     if (!(await confirmPlan(plan, prompter, command.yes))) return;
-    await applyPlan(dir, plan);
+    await applyPlan(dir, plan, command.compile);
   } finally {
     await session.cleanup();
   }
@@ -154,7 +154,7 @@ const USAGE = `usage: bun plugin <command> [options]
   list                       show installed plugins
   build <entry> <out.js>     bundle a plugin
 
-options: --dir <instance dir>  --off  --yes  --force`;
+options: --dir <instance dir>  --off  --yes  --force  --compile`;
 
 export function runCommand(command: Command, prompter: Prompter): Promise<void> {
   const handler = COMMANDS[command.name];

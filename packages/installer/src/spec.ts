@@ -35,6 +35,7 @@ export type Command = {
   off: boolean;
   yes: boolean;
   force: boolean;
+  compile: boolean;
   dir?: string;
 };
 
@@ -43,6 +44,7 @@ export function parseCommand(argv: string[]): Command {
     allowPositionals: true,
     args: argv,
     options: {
+      compile: { type: "boolean" },
       dir: { type: "string" },
       force: { type: "boolean" },
       off: { type: "boolean" },
@@ -51,6 +53,7 @@ export function parseCommand(argv: string[]): Command {
   });
   const [name = "", ...targets] = positionals;
   return {
+    compile: values.compile === true,
     dir: values.dir,
     force: values.force === true,
     name,

@@ -53,9 +53,13 @@ export type Base = {
   stylesheets: string[];
 };
 
+// Bun 1.5 bundles for production unless told otherwise, and the dev server wants Solid's checks.
+const conditionsFor = (minify: boolean) => (minify ? [] : ["development"]);
+
 export async function buildBase(minify: boolean): Promise<Base> {
   const [{ metafile, outputs }, exports] = await Promise.all([
     runBuildResult({
+      conditions: conditionsFor(minify),
       entrypoints: [...LIB_BUNDLES],
       external: ["/public/*"],
       metafile: true,
@@ -133,6 +137,7 @@ function assertSingleCopies(shared: Set<string>, linked: string[]) {
 export async function linkClient(units: Unit[], base: Base, minify: boolean): Promise<ClientBuild> {
   const roots = new Map(units.map((unit) => [unit.manifest.id, unit.dir]));
   const { metafile, outputs } = await runBuildResult({
+    conditions: conditionsFor(minify),
     entrypoints: [BOOT_ID],
     external: Object.values(base.libUrls),
     metafile: true,

@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { cp, mkdir, readdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { BINARY, compileServer } from "./binary";
 import { buildBase, type ClientBuild, linkClient } from "./client";
 import { formatBytes } from "./confirm";
 import { linkServer } from "./linkServer";
@@ -9,7 +10,7 @@ import type { Plan } from "./plan";
 import { writePrecompressed } from "./precompress";
 import { type Unit, writeUnitManifest } from "./units";
 
-const SWAPPED = ["plugins", "client", "server.js"];
+const SWAPPED = ["plugins", "client", "server.js", BINARY];
 
 export const instancePaths = (dir: string) => ({
   data: join(dir, "data"),
@@ -70,7 +71,7 @@ async function writeClient(dir: string, client: ClientBuild) {
   await cp(PUBLIC_DIR, join(dir, "public"), { recursive: true });
 }
 
-async function assemble(dir: string, plan: Plan): Promise<void> {
+async function assemble(dir: string, plan: Plan, compile: boolean): Promise<void> {
   const { next } = instancePaths(dir);
   await rm(next, { force: true, recursive: true });
   await mkdir(join(next, "plugins"), { recursive: true });
@@ -86,6 +87,7 @@ async function assemble(dir: string, plan: Plan): Promise<void> {
   const client = await linkClient(units, base, true);
   await linkServer(units, join(next, "server.js"));
   await writeClient(join(next, "client"), client);
+  if (compile) await compileServer(next);
   await rm(join(next, "node_modules"), { force: true, recursive: true });
   await rm(join(next, "bun.lock"), { force: true });
   const bytes = [...client.files.values()].reduce((sum, { contents }) => sum + contents.size, 0);
@@ -94,15 +96,16 @@ async function assemble(dir: string, plan: Plan): Promise<void> {
   );
 }
 
-export async function applyPlan(dir: string, plan: Plan): Promise<void> {
+export async function applyPlan(dir: string, plan: Plan, compile = false): Promise<void> {
   const { next, previous, root } = instancePaths(dir);
   await recover(dir);
   try {
-    await assemble(dir, plan);
+    // An instance that has a binary keeps it up to date, or it would go on running the old build.
+    await assemble(dir, plan, compile || existsSync(join(root, BINARY)));
     await mkdir(previous, { recursive: true });
     for (const name of SWAPPED) {
       if (existsSync(join(root, name))) await rename(join(root, name), join(previous, name));
-      await rename(join(next, name), join(root, name));
+      if (existsSync(join(next, name))) await rename(join(next, name), join(root, name));
     }
   } catch (error) {
     await recover(dir);

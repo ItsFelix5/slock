@@ -28,5 +28,6 @@ test("the command parser splits name, targets and flags", () => {
     off: true,
     targets: ["core,perf"],
     yes: true,
+    compile: false,
   });
 });

@@ -38,7 +38,8 @@ function serverModule(units: Unit[]): string {
   return `import { dirname } from "node:path";
 import { startServer } from "@slock/core/serve";
 ${imports.join("\n")}
-const root = dirname(Bun.main);
+// A compiled build lives inside the binary, so its data and client sit beside the program.
+const root = dirname(Bun.main.startsWith("/$bunfs/") ? process.execPath : Bun.main);
 startServer({
   clientDir: root + "/client",
   dataDir: root + "/data",
