@@ -38,9 +38,9 @@ const NAMING = {
   asset: "assets/[name]-[hash].[ext]",
   chunk: "assets/[name]-[hash].[ext]",
 };
-const PLUGIN_SOURCE = /\/packages\/plugins\/src\/.*\.[jt]sx?$/;
+const PLUGIN_SOURCE = /[\\/]packages[\\/]plugins[\\/]src[\\/].*\.[jt]sx?$/;
 const BOOT_ID = "slock-boot";
-const VENDORED = /node_modules\//;
+const VENDORED = /node_modules[\\/]/;
 const NAMED_DUPLICATES = 5;
 
 export type Base = {

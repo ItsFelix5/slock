@@ -4,8 +4,9 @@ import { transformAsync } from "@solidjs/compiler";
 import type { BunPlugin } from "bun";
 import { RESOLVE_FROM } from "./paths";
 
+// Bun hands plugins native paths, so both kinds of slash count.
 const WORKSPACE_SOURCE =
-  /\/packages\/(ui|blockkit|types|core|plugins|resource|slack)\/src\/.*\.[jt]sx?$/;
+  /[\\/]packages[\\/](ui|blockkit|types|core|plugins|resource|slack)[\\/]src[\\/].*\.[jt]sx?$/;
 
 const packageDir = (name: string) => dirname(Bun.resolveSync(`${name}/package.json`, RESOLVE_FROM));
 
