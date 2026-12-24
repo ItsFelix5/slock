@@ -1,0 +1,13 @@
+{
+  "id": "desktop",
+  "category": "Notifications",
+  "name": "Desktop app",
+  "requires": [
+    "message-links",
+    "notification-groups",
+    "notifications",
+    "prefs",
+    "realtime",
+    "slack"
+  ]
+}

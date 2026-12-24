@@ -26,30 +26,50 @@ export async function startServer(options: ServerOptions): Promise<void> {
       console.error(`plugin ${id} ${status.state}: ${status.error}`);
   }
 
-  Bun.serve<WsData>({
-    async fetch(req, server) {
-      const c: HttpContext = {
-        req,
-        upgrade: (data) => server.upgrade(req, { data }),
-        url: new URL(req.url),
-      };
-      const res = await runHttp(host.items("http"), c);
-      return res === UPGRADED ? undefined : res;
-    },
-    hostname: "0.0.0.0",
-    port,
-    websocket: {
-      close(ws) {
-        for (const handlers of host.items("ws")) handlers.close?.(ws);
+  const listeners = host.items("server.listener");
+  const hostnames = listeners.flatMap((listener) => listener.hostnames ?? []);
+  const serve = (hostname: string) =>
+    Bun.serve<WsData>({
+      async fetch(req, server) {
+        const c: HttpContext = {
+          req,
+          upgrade: (data) => server.upgrade(req, { data }),
+          url: new URL(req.url),
+        };
+        const res = await runHttp(host.items("http"), c);
+        return res === UPGRADED ? undefined : res;
       },
-      message(ws, message) {
-        for (const handlers of host.items("ws")) handlers.message?.(ws, message);
+      hostname,
+      port,
+      websocket: {
+        close(ws) {
+          for (const handlers of host.items("ws")) handlers.close?.(ws);
+        },
+        message(ws, message) {
+          for (const handlers of host.items("ws")) handlers.message?.(ws, message);
+        },
+        open(ws) {
+          for (const handlers of host.items("ws")) handlers.open?.(ws);
+        },
       },
-      open(ws) {
-        for (const handlers of host.items("ws")) handlers.open?.(ws);
-      },
-    },
-  });
+    });
+
+  const [first = "0.0.0.0", ...others] = hostnames;
+  serve(first);
+  for (const hostname of others) {
+    try {
+      serve(hostname);
+    } catch (error) {
+      // A machine without IPv6 has nobody to take ::1 either. A port already in use is fatal.
+      if (!isMissingAddress(error)) throw error;
+    }
+  }
+  for (const listener of listeners) listener.started?.(port);
 
   console.log(`(${instance.dev ? "dev" : "production"}): http://localhost:${port}`);
 }
+
+const NO_SUCH_ADDRESS = new Set<unknown>(["EADDRNOTAVAIL", "EAFNOSUPPORT"]);
+
+const isMissingAddress = (error: unknown) =>
+  error instanceof Error && "code" in error && NO_SUCH_ADDRESS.has(error.code);

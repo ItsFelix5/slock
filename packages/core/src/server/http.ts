@@ -10,6 +10,12 @@ type WsHandlers = {
   close?(ws: Bun.ServerWebSocket<WsData>): void;
 };
 
+export type ServerListener = {
+  // Where to listen instead of every interface.
+  hostnames?: string[];
+  started?(port: number): void;
+};
+
 export interface HttpContext {
   req: Request;
   url: URL;
@@ -29,6 +35,7 @@ declare module "../types" {
   interface Points {
     http: HttpHandler;
     ws: WsHandlers;
+    "server.listener": ServerListener;
   }
 }
 

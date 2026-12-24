@@ -1,5 +1,7 @@
 import type { Credentials } from "@slock/plugins/slack/server/api/auth";
 
+export { createGateway } from "./gateway";
+
 export type GatewayEvent = { type: string; [key: string]: unknown };
 
 export type RealtimeEventHook = {
