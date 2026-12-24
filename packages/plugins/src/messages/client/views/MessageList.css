@@ -101,6 +101,14 @@
 }
 .message-row-group {
   position: relative;
+  display: flow-root;
+  /* Set even while the row is in use: losing it forgets the measured height. */
+  contain-intrinsic-block-size: auto 44px;
+}
+/* Off-screen rows skip layout and paint. The paint containment this adds would clip the hover
+   actions, so a row in use opts out; flow-root above keeps its height the same either way. */
+.message-row-group.message-measured:not(:hover, :focus-within, .has-actions, .kb-row, .kb-within) {
+  content-visibility: auto;
 }
 .message-row-group.pending {
   opacity: 0.6;

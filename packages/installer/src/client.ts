@@ -1,7 +1,15 @@
 import { dirname } from "node:path";
 import { bootModule } from "./bootModule";
 import { renderIndexHtml } from "./indexHtml";
-import { LIBS_ID, type LibExports, libShims, libStubs, libsModule, probeLibExports } from "./libs";
+import {
+  LIB_BUNDLES,
+  type LibExports,
+  type LibUrls,
+  libShims,
+  libStubs,
+  libsModule,
+  probeLibExports,
+} from "./libs";
 import {
   type Built,
   entryCss,
@@ -39,7 +47,7 @@ export type Base = {
   inputs: Set<string>;
   outputs: Outputs;
   stubs: Map<string, Built>;
-  libsUrl: string;
+  libUrls: LibUrls;
   exports: LibExports;
   imports: Record<string, string>;
   stylesheets: string[];
@@ -48,25 +56,34 @@ export type Base = {
 export async function buildBase(minify: boolean): Promise<Base> {
   const [{ metafile, outputs }, exports] = await Promise.all([
     runBuildResult({
-      entrypoints: [LIBS_ID],
+      entrypoints: [...LIB_BUNDLES],
       external: ["/public/*"],
       metafile: true,
       minify,
-      naming: { ...NAMING, entry: "assets/libs-[hash].[ext]" },
-      plugins: [solidPlugin, virtualModule(LIBS_ID, libsModule)],
+      naming: { ...NAMING, entry: "assets/[name]-[hash].[ext]" },
+      plugins: [
+        solidPlugin,
+        ...LIB_BUNDLES.map((bundle) => virtualModule(bundle, () => libsModule(bundle))),
+      ],
       sourcemap: "linked",
       splitting: true,
       target: "browser",
     }),
     probeLibExports(),
   ]);
-  const libsUrl = outputs
-    .map(({ path }) => toUrl(path))
-    .find((url) => url.endsWith(".js") && stemOf(url) === "libs");
-  if (!libsUrl) throw new Error("Build produced no libs bundle");
+  // Splitting can name a shared chunk after a bundle too, so only entry points count.
+  const entries = outputs
+    .filter(({ kind }) => kind === "entry-point")
+    .map(({ path }) => toUrl(path));
+  const urlOf = (bundle: string) => {
+    const url = entries.find((url) => url.endsWith(".js") && stemOf(url) === bundle);
+    if (!url) throw new Error(`Build produced no ${bundle} bundle`);
+    return url;
+  };
+  const libUrls = { libs: urlOf("libs"), "libs-editor": urlOf("libs-editor") };
   const stubs = new Map<string, Built>();
   const imports: Record<string, string> = {};
-  for (const { code, specifier, url } of libStubs(exports, libsUrl)) {
+  for (const { code, specifier, url } of libStubs(exports, libUrls)) {
     stubs.set(url, { contents: new Blob([code]), contentType: "text/javascript" });
     imports[specifier] = url;
   }
@@ -74,10 +91,10 @@ export async function buildBase(minify: boolean): Promise<Base> {
     exports,
     imports,
     inputs: new Set(Object.keys(metafile?.inputs ?? {})),
-    libsUrl,
+    libUrls,
     outputs,
     stubs,
-    stylesheets: entryCss(outputs, new Set(["libs"])),
+    stylesheets: entryCss(outputs, new Set(LIB_BUNDLES)),
   };
 }
 
@@ -117,12 +134,12 @@ export async function linkClient(units: Unit[], base: Base, minify: boolean): Pr
   const roots = new Map(units.map((unit) => [unit.manifest.id, unit.dir]));
   const { metafile, outputs } = await runBuildResult({
     entrypoints: [BOOT_ID],
-    external: [base.libsUrl],
+    external: Object.values(base.libUrls),
     metafile: true,
     minify,
     naming: { ...NAMING, entry: "assets/boot-[hash].[ext]" },
     plugins: [
-      libShims(base.exports, base.libsUrl),
+      libShims(base.exports, base.libUrls),
       unitResolver(roots),
       solidJsx(PLUGIN_SOURCE),
       virtualModule(BOOT_ID, () => bootModule(units)),

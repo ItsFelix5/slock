@@ -50,3 +50,22 @@ test(
   },
   BUILD_TIMEOUT,
 );
+
+test(
+  "the editor libraries stay out of the startup scripts",
+  async () => {
+    const plugin = writePlugin(
+      root,
+      "quiet",
+      { boot: true },
+      { "client/index.ts": "export default () => {};\n" },
+    );
+    const base = await buildBase(false);
+    const client = await linkClient([unitOf(plugin)], base, false);
+
+    expect(client.files.has(base.libUrls["libs-editor"])).toBe(true);
+    expect(client.html(false)).toContain(base.libUrls.libs);
+    expect(client.html(false)).not.toContain(base.libUrls["libs-editor"]);
+  },
+  BUILD_TIMEOUT,
+);

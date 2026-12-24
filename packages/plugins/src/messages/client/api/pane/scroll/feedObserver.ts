@@ -1,5 +1,12 @@
+// A row may only be skipped off-screen once it has a real height to stand in for it: an estimate
+// shortens the feed, which then fetches history it does not need.
+const MEASURED_CLASS = "message-measured";
+
 export function observeFeed(scroller: HTMLElement, onChange: () => void) {
-  const resize = new ResizeObserver(onChange);
+  const resize = new ResizeObserver((entries) => {
+    for (const { target } of entries) if (target !== scroller) target.classList.add(MEASURED_CLASS);
+    onChange();
+  });
   const watched = new Set<Element>();
 
   function watchChildren() {

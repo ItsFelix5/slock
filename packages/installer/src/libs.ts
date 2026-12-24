@@ -37,8 +37,24 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const ANY_FILE = /.*/;
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+// Only the canvas and search editors use Quill, so it stays out of what every page load parses.
+const EDITOR_LIBS = new Set([
+  "@slock/ui/editor/QuillEditor",
+  "@slock/ui/editor/quill",
+  "@slock/ui/editor/quillText",
+  "@slock/ui/editor/quillTextEditor",
+  "quill/blots/block",
+  "quill/blots/inline",
+  "quill/formats/code",
+]);
+
 export const libSpecifiers = Object.keys(LIB_SLUGS);
-export const LIBS_ID = "slock-libs";
+export const LIB_BUNDLES = ["libs", "libs-editor"] as const;
+export type LibBundle = (typeof LIB_BUNDLES)[number];
+export type LibUrls = Record<LibBundle, string>;
+
+const bundleOf = (specifier: string): LibBundle =>
+  EDITOR_LIBS.has(specifier) ? "libs-editor" : "libs";
 
 function libTarget(specifier: string): string {
   if (PINNED_RUNTIMES.has(specifier)) return specifier;
@@ -61,15 +77,17 @@ async function hasDefault(specifier: string): Promise<boolean> {
   return scanner.scan(await Bun.file(target).text()).exports.includes("default");
 }
 
-export function libsModule(): string {
-  const specifiers = libSpecifiers.map((specifier, index) => ({
+export function libsModule(bundle: LibBundle): string {
+  const bundled = libSpecifiers.filter((specifier) => bundleOf(specifier) === bundle);
+  const specifiers = bundled.map((specifier, index) => ({
     index,
     specifier: JSON.stringify(specifier),
     target: JSON.stringify(libTarget(specifier)),
   }));
   const imports = specifiers.map(({ index, target }) => `import * as lib${index} from ${target};`);
   const entries = specifiers.map(({ index, specifier }) => `  ${specifier}: lib${index},`);
-  const styles = `import ${JSON.stringify(libTarget("@slock/ui/global.css"))};`;
+  const styles =
+    bundle === "libs" ? `import ${JSON.stringify(libTarget("@slock/ui/global.css"))};` : "";
   return `${styles}\n${imports.join("\n")}\nexport const libs = {\n${entries.join("\n")}\n};\n`;
 }
 
@@ -105,10 +123,10 @@ export async function probeLibExports(): Promise<LibExports> {
   return exports;
 }
 
-function shimSource(specifier: string, names: string[], libsUrl: string): string {
+function shimSource(specifier: string, names: string[], urls: LibUrls): string {
   const named = names.filter((name) => name !== "default");
   const lines = [
-    `import { libs as __libs } from ${JSON.stringify(libsUrl)};`,
+    `import { libs as __libs } from ${JSON.stringify(urls[bundleOf(specifier)])};`,
     `const __lib = __libs[${JSON.stringify(specifier)}];`,
   ];
   if (named.length > 0) lines.push(`export const { ${named.join(", ")} } = __lib;`);
@@ -116,14 +134,14 @@ function shimSource(specifier: string, names: string[], libsUrl: string): string
   return `${lines.join("\n")}\n`;
 }
 
-export function libShims(exports: LibExports, libsUrl: string): BunPlugin {
+export function libShims(exports: LibExports, urls: LibUrls): BunPlugin {
   const filter = new RegExp(`^(${libSpecifiers.map(escapeRegExp).join("|")})$`);
   return {
     name: "lib-shims",
     setup(build) {
       build.onResolve({ filter }, ({ path }) => ({ namespace: "lib-shim", path }));
       build.onLoad({ filter: ANY_FILE, namespace: "lib-shim" }, ({ path }) => ({
-        contents: shimSource(path, exports[path] ?? [], libsUrl),
+        contents: shimSource(path, exports[path] ?? [], urls),
         loader: "js",
       }));
     },
@@ -132,10 +150,10 @@ export function libShims(exports: LibExports, libsUrl: string): BunPlugin {
 
 export function libStubs(
   exports: LibExports,
-  libsUrl: string,
+  urls: LibUrls,
 ): { specifier: string; url: string; code: string }[] {
   return libSpecifiers.map((specifier) => {
-    const code = shimSource(specifier, exports[specifier] ?? [], libsUrl);
+    const code = shimSource(specifier, exports[specifier] ?? [], urls);
     const hash = Bun.hash(code).toString(36);
     return { code, specifier, url: `/assets/${LIB_SLUGS[specifier]}-${hash}.js` };
   });

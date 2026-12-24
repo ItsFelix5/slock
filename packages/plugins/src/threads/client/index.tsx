@@ -1,5 +1,5 @@
 import type { Setup } from "@slock/core";
-import { service } from "@slock/core/solid";
+import { lazyChunk, service } from "@slock/core/solid";
 import type { MessageBodyProps, ThreadPaneContent } from "@slock/plugins/messages/client/api";
 import { hasReplies } from "@slock/plugins/messages/client/api/deletedMessages";
 import type { PaneContent } from "@slock/plugins/shell/client/api/types";
@@ -9,7 +9,8 @@ import { parseThreadSegment, threadSegment } from "../protocol/paneUrl";
 import { broadcastAction, removeBroadcastAction, threadAction } from "./threadActions";
 import BroadcastBadge from "./views/BroadcastBadge";
 import MessageRepliesButton from "./views/MessageRepliesButton";
-import ThreadPane from "./views/ThreadPane";
+
+const ThreadPane = lazyChunk(() => import("./views/ThreadPane"));
 
 function RepliesBody(props: MessageBodyProps) {
   return (
