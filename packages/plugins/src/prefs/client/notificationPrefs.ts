@@ -1,7 +1,7 @@
-import { splitHighlightWords } from "@slock/blockkit";
 import { service } from "@slock/core/solid";
 import { defineMutation } from "@slock/plugins/query/client/api";
 import type { Overlay } from "@slock/resource";
+import { matchingHighlightWord } from "@slock/slack";
 import type { ChannelId, ChannelNotify, UserPrefs } from "@slock/types";
 import { createMemo } from "solid-js";
 import { setChannelNotification, setHighlightWords } from "./requests";
@@ -101,8 +101,7 @@ export function createNotificationPrefs(deps: {
     isChannelNotifyAll: (channelId: ChannelId) => channelNotify(channelId).desktop === "everything",
     isHighlightWordsPending: () => !preferencesReady() || highlighting.pending(),
     isNotifyPending,
-    matchingHighlightWord: (text: string) =>
-      splitHighlightWords(text, highlightWords()).find((seg) => seg.highlighted)?.text,
+    matchingHighlightWord: (text: string) => matchingHighlightWord(text, highlightWords()),
     preferencesReady,
     removeHighlightWord: (word: string) =>
       saveHighlightWords(highlightWords().filter((other) => other !== word)),

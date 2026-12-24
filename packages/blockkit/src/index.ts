@@ -29,7 +29,6 @@ export {
 export type { EmojiList, EmojiPatch, EmojiSource } from "./emoji/emojiSource";
 export { createEmojiSource, EmojiSourceContext } from "./emoji/emojiSource";
 export type { EntityKind, EntitySource } from "./entitySource";
-export { splitHighlightWords } from "./highlightWords";
 export { default as LegacyAttachmentActions } from "./LegacyAttachmentActions";
 export { default as Mrkdwn } from "./mrkdwn/mrkdwn";
 export {

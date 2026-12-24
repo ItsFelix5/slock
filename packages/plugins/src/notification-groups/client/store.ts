@@ -1,14 +1,22 @@
+import { service } from "@slock/core/solid";
 import type { Services } from "@slock/core/types";
 import { createLocalPref } from "@slock/plugins/slack/client/api/localPref";
 import type { Overlay } from "@slock/resource";
-import { isChannelId } from "@slock/slack";
-import type { UserId, UserPrefs } from "@slock/types";
+import type { ChannelNotify, UserId, UserPrefs } from "@slock/types";
 import { createMemo, createSignal } from "solid-js";
-import { type CustomGroup, parseCustomGroups, type Sample, type WordOptions } from "./groups";
+import {
+  type CustomGroup,
+  parseCustomGroups,
+  type Sample,
+  type WordOptions,
+} from "../protocol/groups";
+import { allows, type Level, type Surface } from "../protocol/levels";
+import { BUILT_IN_GROUPS } from "../protocol/policy";
+import { createEvaluator, type Rules } from "../protocol/rules";
 import { groupsFromRules } from "./legacy";
-import { allows, type Level, type Surface } from "./levels";
-import { BUILT_IN_GROUPS, createLevelFor } from "./policy";
 import { createVipActions } from "./vip";
+
+const env = service("env");
 
 type Deps = {
   channels: Services["channels"];
@@ -32,7 +40,10 @@ export function createNotificationGroups(deps: Deps) {
     setCustom([...custom(), ...groupsFromRules(legacy())]);
     setLegacy([]);
   }
-  const [overrides, setOverrides] = createSignal<Record<string, Level>>({});
+  const [overrides, setOverrides] = createSignal<{
+    levels: Record<string, Level>;
+    until?: number;
+  }>({ levels: {} });
   const vips = createMemo(() => new Set<string>(deps.userPrefs()?.vipUserIds));
   const sectionOf = createMemo(() => {
     const map = new Map<string, string[]>();
@@ -44,19 +55,27 @@ export function createNotificationGroups(deps: Deps) {
     deps.prefs.highlightWords().map((word) => ({ word, ...wordOptions()[word.toLowerCase()] })),
   );
 
-  const levelForSample = createMemo(() =>
-    createLevelFor(custom(), {
-      isMuted: (id) => isChannelId(id) && deps.prefs.isChannelMuted(id),
-      isNotifyAll: (id) => isChannelId(id) && deps.prefs.isChannelNotifyAll(id),
-      isVip: (id) => vips().has(id),
-      pingwords,
-      sectionsOf: (id) => sectionOf().get(id) ?? [],
-      vipOverridesDnd: () => !!deps.userPrefs()?.vipOverridesDnd,
+  const channelsWhere = (test: (notify: ChannelNotify) => boolean) =>
+    Object.entries(deps.userPrefs()?.channelNotifications ?? {}).flatMap(([id, notify]) =>
+      notify && test(notify) ? [id] : [],
+    );
+  const rules = createMemo(
+    (): Rules => ({
+      custom: custom(),
+      dndUntil: deps.prefs.dndSnoozedUntil() ?? undefined,
+      muted: channelsWhere((notify) => !!notify.muted),
+      notifyAll: channelsWhere((notify) => notify.desktop === "everything"),
+      overrides: overrides().levels,
+      overridesUntil: overrides().until,
+      pingwords: pingwords(),
+      sections: Object.fromEntries(sectionOf()),
+      vipOverridesDnd: !!deps.userPrefs()?.vipOverridesDnd,
+      vips: [...vips()],
     }),
   );
+  const evaluate = createMemo(() => createEvaluator(rules()));
 
-  const levelFor = (sample: Sample): Level =>
-    levelForSample()(sample, { dnd: deps.prefs.isDndActive(), overrides: overrides() });
+  const levelFor = (sample: Sample): Level => evaluate()(sample, env.now());
 
   function addPingword(word: string, options: WordOptions): Promise<boolean> {
     const trimmed = word.trim();
@@ -85,14 +104,15 @@ export function createNotificationGroups(deps: Deps) {
     pingwords,
     removeGroup: (id: string) => setCustom(custom().filter((group) => group.id !== id)),
     removePingword,
+    rules,
     saveGroup: (group: CustomGroup) =>
       setCustom(
         custom().some((other) => other.id === group.id)
           ? custom().map((other) => (other.id === group.id ? group : other))
           : [...custom(), group],
       ),
-    overrideLevels: (next: Record<string, Level>) => {
-      setOverrides(next);
+    overrideLevels: (levels: Record<string, Level>, until?: number) => {
+      setOverrides({ levels, until });
     },
     vipOverridesDnd: () => !!deps.userPrefs()?.vipOverridesDnd,
     vipUserIds: () => deps.userPrefs()?.vipUserIds ?? [],

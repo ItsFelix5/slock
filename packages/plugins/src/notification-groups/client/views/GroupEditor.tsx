@@ -3,7 +3,7 @@ import ComposeChannelPicker from "@slock/plugins/composer/client/api/pickers/Com
 import ComposeUserPicker from "@slock/plugins/composer/client/api/pickers/ComposeUserPicker";
 import { AddMenuButton, Button, Select } from "@slock/ui";
 import { createSignal, Show } from "solid-js";
-import type { CustomGroup, Member } from "../groups";
+import type { CustomGroup, Member } from "../../protocol/groups";
 import MemberList from "./MemberList";
 import { memberLabel } from "./memberText";
 

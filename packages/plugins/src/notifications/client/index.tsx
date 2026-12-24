@@ -1,8 +1,8 @@
 import type { Setup } from "@slock/core";
 import { lazyChunk, service } from "@slock/core/solid";
 
-import { isNotificationKind } from "./classify";
-import { createSenderLog } from "./senders";
+import { isNotificationKind } from "../protocol/classify";
+import { createSenderLog } from "../protocol/senders";
 import { createDesktopNotificationsStore } from "./store";
 
 const view = lazyChunk(() => import("./views/NotificationsTab"));
@@ -17,7 +17,7 @@ const setup: Setup = (ctx) => {
     activeView: shellView.activeView,
     allows: (sample) => groups.allows("alert", sample),
     isChannelNotifyAll: prefs.isChannelNotifyAll,
-    matchingHighlightWord: prefs.matchingHighlightWord,
+    highlightWords: () => prefs.highlightWords(),
     openChannelMessage: service("message-links").openChannelMessage,
     resolveChannel: channels.resolveChannel,
     senderOf: senders.senderOf,

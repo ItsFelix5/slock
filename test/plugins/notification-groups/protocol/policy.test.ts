@@ -5,13 +5,13 @@ import {
   parseCustomGroups,
   type Sample,
   textMatches,
-} from "../../../../packages/plugins/src/notification-groups/client/groups";
+} from "../../../../packages/plugins/src/notification-groups/protocol/groups";
 import {
   allows,
   loudest,
   quiet,
-} from "../../../../packages/plugins/src/notification-groups/client/levels";
-import { createLevelFor } from "../../../../packages/plugins/src/notification-groups/client/policy";
+} from "../../../../packages/plugins/src/notification-groups/protocol/levels";
+import { createLevelFor } from "../../../../packages/plugins/src/notification-groups/protocol/policy";
 
 const facts = (overrides: Partial<Facts> = {}): Facts => ({
   isMuted: () => false,

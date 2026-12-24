@@ -1,6 +1,5 @@
-import type { Sample } from "@slock/plugins/notification-groups/client/api";
+import type { Sample } from "@slock/plugins/notification-groups/contract";
 import { createLocalPref } from "@slock/plugins/slack/client/api/localPref";
-import { isChannelId, isTs } from "@slock/slack";
 import type {
   Channel,
   ChannelId,
@@ -10,22 +9,18 @@ import type {
   UserPrefs,
 } from "@slock/types";
 import { createSignal } from "solid-js";
-import { classifyNotification } from "./classify";
+import { readNotification } from "../protocol/incoming";
 
 type Deps = {
   activeView: () => { kind: string; id: string } | null;
   allows: (sample: Sample) => boolean;
   isChannelNotifyAll: (id: ChannelId) => boolean;
-  matchingHighlightWord: (text: string) => string | undefined;
+  highlightWords: () => string[];
   openChannelMessage: (channelId: ChannelId, ts: Ts, threadTs?: Ts) => void;
   resolveChannel: (id: ChannelId) => Promise<Pick<Channel, "canvasFileId" | "name"> | undefined>;
-  senderOf: (channelId: ChannelId, ts: Ts) => UserId | undefined;
+  senderOf: (channelId: string, ts: string) => UserId | undefined;
   userPrefs: () => UserPrefs | undefined;
 };
-
-function parseSlackDeepLink(uri: string | undefined): URLSearchParams {
-  return new URLSearchParams(uri?.includes("?") ? uri.slice(uri.indexOf("?") + 1) : "");
-}
 
 export function createDesktopNotificationsStore(deps: Deps) {
   const supported = typeof window !== "undefined" && "Notification" in window;
@@ -69,33 +64,21 @@ export function createDesktopNotificationsStore(deps: Deps) {
 
   async function show(payload: DesktopNotificationEvent) {
     if (!canNotify()) return;
-    const link = parseSlackDeepLink(payload.launchUri);
-    const channelId = payload.channel ?? link.get("id");
-    if (!(channelId && isChannelId(channelId))) return;
-    if (deps.activeView()?.id === channelId) return;
-
-    const text = payload.content ?? "";
-    const kind = classifyNotification(text, link, {
-      channelId,
-      isNotifyAll: deps.isChannelNotifyAll(channelId),
-      matchesPingword: !!deps.matchingHighlightWord(text),
+    const found = readNotification(payload, {
+      highlightWords: deps.highlightWords(),
+      isNotifyAll: deps.isChannelNotifyAll,
+      senderOf: deps.senderOf,
     });
-    const ts = payload.msg;
-    const userId = ts && isTs(ts) ? deps.senderOf(channelId, ts) : undefined;
-    if (!deps.allows({ channelId, kind, text, userId })) return;
+    if (!found || deps.activeView()?.id === found.channelId) return;
+    if (!deps.allows(found.sample)) return;
 
-    const body = text.slice(0, 200);
+    const { channelId, threadTs, ts } = found;
     const channel = await deps.resolveChannel(channelId);
-    const title = channel?.canvasFileId
-      ? `New comment on ${channel.name}`
-      : payload.title || payload.subtitle || "New message";
-    const threadTs = link.get("thread_ts");
-    notify(title, {
-      body: showText() ? body : undefined,
+    notify(channel?.canvasFileId ? `New comment on ${channel.name}` : found.title, {
+      body: showText() ? found.body : undefined,
       icon: payload.avatarImage,
       onClick: () => {
-        if (ts && isTs(ts))
-          deps.openChannelMessage(channelId, ts, threadTs && isTs(threadTs) ? threadTs : undefined);
+        if (ts) deps.openChannelMessage(channelId, ts, threadTs);
       },
       tag: payload.event_ts ?? channelId,
     });

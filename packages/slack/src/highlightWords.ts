@@ -32,3 +32,7 @@ export function splitHighlightWords(text: string, words: string[]): HighlightSeg
   if (lastIndex < text.length) segments.push({ highlighted: false, text: text.slice(lastIndex) });
   return segments.length > 0 ? segments : [{ highlighted: false, text }];
 }
+
+export function matchingHighlightWord(text: string, words: string[]): string | undefined {
+  return splitHighlightWords(text, words).find((segment) => segment.highlighted)?.text;
+}

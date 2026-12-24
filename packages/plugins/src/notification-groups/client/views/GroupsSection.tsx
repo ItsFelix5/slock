@@ -1,7 +1,7 @@
 import { service } from "@slock/core/solid";
 import { AddRowButton, DisclosureRow, Select } from "@slock/ui";
 import { createSignal, For } from "solid-js";
-import { isLevel } from "../levels";
+import { isLevel } from "../../protocol/levels";
 import { LEVEL_LABELS, LEVEL_SELECT_OPTIONS } from "../levelText";
 import GroupEditor from "./GroupEditor";
 import { memberLabel, userLabel } from "./memberText";

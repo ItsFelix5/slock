@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { parseUserId } from "@slock/slack";
-import { createSenderLog } from "../../../../packages/plugins/src/notifications/client/senders";
+import { createSenderLog } from "../../../../packages/plugins/src/notifications/protocol/senders";
 
 test("remembers the sender of a message", () => {
   const log = createSenderLog();

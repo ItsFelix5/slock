@@ -1,7 +1,7 @@
 import { isRecord } from "@slock/core";
 import { isChannelId, isUserId } from "@slock/slack";
-import type { CustomGroup, Member } from "./groups";
-import { isLevel } from "./levels";
+import type { CustomGroup, Member } from "../protocol/groups";
+import { isLevel } from "../protocol/levels";
 
 function membersOf(condition: unknown): Member[] {
   if (!isRecord(condition) || condition.not || typeof condition.value !== "string") return [];

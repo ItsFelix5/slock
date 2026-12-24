@@ -1,4 +1,4 @@
-import { LEVELS, type Level } from "./levels";
+import { LEVELS, type Level } from "../protocol/levels";
 
 export const LEVEL_LABELS: Record<Level, string> = {
   breakthrough: "Always notify",

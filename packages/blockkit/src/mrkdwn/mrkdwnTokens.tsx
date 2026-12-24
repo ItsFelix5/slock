@@ -1,7 +1,7 @@
 import { formatTimeFromMs } from "@slock/core";
 import { service } from "@slock/core/solid";
 import "./mrkdwnTokens.css";
-import { decodeTextEntities } from "@slock/slack";
+import { decodeTextEntities, splitHighlightWords } from "@slock/slack";
 import type { ChannelId, FileId, UserId } from "@slock/types";
 import { Icon, Tooltip } from "@slock/ui";
 import type { JSX } from "@solidjs/web";
@@ -16,7 +16,6 @@ import {
 } from "../context";
 import { formatHoverDateTime, formatSlackDateTokens } from "../dateFormat";
 import EmojiText from "../emoji/EmojiText";
-import { splitHighlightWords } from "../highlightWords";
 import InlineAction from "../InlineAction";
 import { HTTP_URL_RE, safeUrl } from "../safeUrl";
 import { stripTrackingParams } from "../urlCleanup";

@@ -26,7 +26,7 @@ function parseActive(value: unknown): Active | null | undefined {
 export function createFocus(deps: {
   distractions: () => { id: string; label: string }[];
   prefs: Services["prefs"];
-  overrideLevels: (overrides: Profile["overrides"]) => void;
+  overrideLevels: (overrides: Profile["overrides"], until?: number) => void;
   users: Services["users"];
 }) {
   const [saved, setSaved] = createLocalPref<Profile[]>("focus-profiles", [], parseProfiles);
@@ -34,9 +34,12 @@ export function createFocus(deps: {
   const profiles = createMemo(() => [DND_PROFILE, ...saved()]);
   const profile = createMemo(() => profiles().find((candidate) => candidate.id === active()?.id));
 
-  createEffect(profile, (current) => {
-    deps.overrideLevels(current?.overrides ?? {});
-  });
+  createEffect(
+    () => ({ overrides: profile()?.overrides ?? {}, until: active()?.until }),
+    ({ overrides, until }) => {
+      deps.overrideLevels(overrides, until);
+    },
+  );
 
   function finish(current: Active, next?: Profile, expired = false) {
     const used = profiles().find((candidate) => candidate.id === current.id);

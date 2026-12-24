@@ -1,7 +1,7 @@
 import { service } from "@slock/core/solid";
 import { channelDisplayName } from "@slock/plugins/channels/client/api";
 import { isChannelId, isUserId } from "@slock/slack";
-import type { Member } from "../groups";
+import type { Member } from "../../protocol/groups";
 
 const channels = service("channels");
 const users = service("users");

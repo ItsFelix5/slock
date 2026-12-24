@@ -1,4 +1,5 @@
 export { isAuthError, isSlackError, networkError, replyError, slackErrorOf } from "./error";
+export { matchingHighlightWord, splitHighlightWords } from "./highlightWords";
 export {
   compareTs,
   hostedChannelId,
