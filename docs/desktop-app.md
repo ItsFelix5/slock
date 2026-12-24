@@ -1,7 +1,7 @@
 # Desktop app
 
 The app is your own slock instance. It runs the server on your machine and talks to Slack
-directly, so no one else's server ever holds your tokens. Linux first.
+directly, so no one else's server ever holds your tokens. Linux, macOS and Windows.
 
 If you trust a hosted instance, you do not need the app: install that site as a web app (PWA) from
 your browser.
@@ -12,19 +12,21 @@ Needs Bun 1.5 and a Chromium-based browser.
 
 ```sh
 bun plugin install core desktop --compile --dir ~/slock
-~/slock/slock --install   # adds it to the app menu
+~/slock/slock --install   # app menu entry and slack:// links
 ~/slock/slock --app
 ```
 
-`--compile` is optional. Without it, run `bun ~/slock/server.js --app`; it uses about 15 MB more
-memory. Once an instance has a binary, later installs and updates rebuild it.
+On Windows the program is `slock.exe`. `--compile` is optional. Without it, run
+`bun ~/slock/server.js --app`; it uses about 15 MB more memory. Once an instance has a binary,
+later installs and updates rebuild it.
 
 | Flag | |
 |---|---|
-| `--app` | Open a window, and stay in the tray when it closes |
+| `--app` | Show the window, and stay in the tray when it closes |
 | `--background` | No window at first, and stay running even without a tray. Used at login |
 | `--browser=<path>` | Which browser to use, or set `SLOCK_BROWSER` |
-| `--install`, `--uninstall` | Add or remove the app menu and login entries |
+| `--install`, `--uninstall` | Add or remove the app menu entry, `slack://` and login entries |
+| `-- <link>` | Open a `slack://` link. Nothing after `--` is read as a flag |
 
 Without one of these flags the plugin does nothing, so it is harmless on a shared server.
 
@@ -32,26 +34,65 @@ Without one of these flags the plugin does nothing, so it is harmless on a share
 
 ## Shape
 
-One background process, and a window when you want one.
+One background process, and one window when you want it.
 
 - **Background process**: the slock server, listening on loopback only, plus a tray icon and
-  desktop notifications over D-Bus.
+  desktop notifications.
 - **Window**: your Chromium-based browser in app mode, showing the local server. No webview, no
   Electron, no second browser.
 
-Starting it a second time opens a window from the one already running. Without a tray (GNOME needs
-an extension for one) it exits 30 seconds after the last window closes, unless started with
-`--background`.
+| | Linux | macOS | Windows |
+|---|---|---|---|
+| Tray and notifications | D-Bus | a small `osascript` helper | Win32, in the process |
+| Starts at login through | `~/.config/autostart` | a LaunchAgent | the `Run` registry key |
+| App menu and `slack://` | a `.desktop` file | `~/Applications/Slock.app` | Start menu and `HKCU\Software\Classes` |
+| Session kept in | libsecret keyring | Keychain | Credential Manager |
+
+Without a tray (GNOME needs an extension for one) it exits 30 seconds after the last window closes,
+unless started with `--background`.
+
+## One window
+
+Starting it again, the tray's Open, a notification and a `slack://` link all go to the window that
+is already open. A second start hands over to the first through the local server.
+
+Bringing that window to the front is up to the system, and is best effort:
+
+- **Windows** raises it.
+- **macOS** asks once for permission to control the browser. Without it, the browser comes forward.
+- **Linux** raises it on X11 if `wmctrl` is installed. On Wayland no program may do that.
+
+Where it could not be raised, the page shows an "already open" notification to click.
+
+## slack:// links
+
+`--install` makes the app the handler for `slack://`, **in place of the official Slack app** if you
+have it. `--uninstall` gives it back. The same links work when clicked inside a message, in the app
+and in the web app.
+
+| Link | Opens |
+|---|---|
+| `slack://channel?team=&id=` | The channel, or with `&message=<ts>` and `&thread_ts=` a message |
+| `slack://user?team=&id=` | A direct message |
+| `slack://file?team=&id=` | The file |
+| `slack://app?team=&id=` | The app, with `&tab=home` its Home tab |
+| `slack://open` | The window |
+
+A link into another workspace you are signed in to switches to it. The official app's sign-in links
+(`slack://…/magic-login/…`) are not supported.
 
 ## Cost
 
-Measured on Bun 1.5, compiled, idle in the background:
+Idle in the background on Linux, Bun 1.5, compiled:
 
 | | |
 |---|---|
 | Resident memory | 33 MB, of which 3.4 MB is private to the process |
 | CPU | none measurable over 30 s |
 | On disk | 46 MB binary and 18 MB of client files |
+
+On macOS the process used 37 MB on a CI runner, and the menu bar helper is a second process on top.
+On Windows the tray's messages are checked ten times a second.
 
 This does not include an open window, which is a browser page.
 
@@ -86,21 +127,24 @@ change. Anything temporary in it carries its end time, so an old copy cannot sil
   has seen them. Do Not Disturb is followed live.
 - Active account only.
 - Notifications have no sender avatar.
-- Clicking a notification always opens a new window. There is no way to raise an existing one.
+- **macOS**: with no window open, clicking a notification does not open the message.
+- **Windows**: clicking a notification opens the most recent one.
 - Relayed actions, such as broadcasting a reply, are a Slack slash command that the workspace's
   relay handles. The relay sees that message, never your token.
 
-## Not yet checked on a real desktop
+## What has been checked
 
-Tested against a private D-Bus bus with stand-ins for the tray and notification services, a fake
-Slack and headless Chromium. These still need a real machine:
+CI (`.github/workflows/desktop.yml`) builds the app on Linux, macOS and Windows, installs it, opens
+a real Chrome window, sends it a `slack://` link through the system and uninstalls it. It is not
+signed in to Slack and cannot click anything. These still need a real machine:
 
+- Clicking the tray or menu bar icon and notifications.
 - The tray icon on KDE, on GNOME with its extension, and on others.
-- Storing and reading the keyring entry. The test machine had no keyring.
+- Raising the window.
+- The Linux keyring entry. Those for macOS and Windows are tested.
 - Every sign-in method from `slock.localhost`.
 - Real Slack.
 
 ## Later
 
 - Publish builds with their source revision, so a download can be checked.
-- Windows and macOS. The window opens there, but there is no tray or notification support.
