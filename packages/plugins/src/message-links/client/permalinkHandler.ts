@@ -6,10 +6,12 @@ import {
 } from "@slock/plugins/conversations/client/api/nav";
 import { conversationAccess } from "@slock/plugins/dms/client/api/conversationAccess";
 import { fetchPermalinkMessage } from "@slock/plugins/slack/client/api";
+import { getActiveAccountId, listAccounts, switchAccount } from "@slock/slack/client";
 import type { ChannelId, Ts } from "@slock/types";
 import { onLinkClick, opensBeside } from "@slock/ui/linkClick";
 import { onSettled } from "solid-js";
 import { takeSharedProtocolLink } from "./api/incomingLinks";
+import { openLink } from "./api/openLink";
 import {
   createSlackPermalinkOpener,
   navigateToSlackPermalink,
@@ -17,8 +19,10 @@ import {
   parseSlackChannelLink,
   parseSlackPermalink,
 } from "./api/slackPermalink";
+import { parseSlackUri } from "./api/slackUri";
 import { handleMessageCopy } from "./messageCopy";
 
+const dms = service("dms");
 const feedback = service("feedback");
 const users = service("users");
 
@@ -51,8 +55,30 @@ export function installPermalinkHandler(
     },
   });
 
+  // A link into another signed-in workspace reloads as that account and carries on from there.
+  const switchTeam = (teamId: string | undefined, uri: string) => {
+    const other = listAccounts().find((account) => account.teamId === teamId);
+    if (!other || other.id === getActiveAccountId()) return false;
+    switchAccount(other.id);
+    location.assign(`/?url=${encodeURIComponent(uri)}`);
+    return true;
+  };
+
+  const openSlackUri = (uri: string, event: MouseEvent) => {
+    const target = parseSlackUri(uri);
+    if (!target) return false;
+    if (switchTeam(target.teamId, uri)) return true;
+    if (target.kind === "link") openLink(target.href);
+    else if (target.kind === "user")
+      void dms.openDmWithUser(target.userId, { split: opensBeside(event) });
+    else if (target.kind === "unsupported")
+      feedback.flash("navigation", "Slock can't open that Slack link.", "error");
+    return true;
+  };
+
   const openSlackLink = (anchor: HTMLAnchorElement, event: MouseEvent) => {
     permalinkOpener.invalidate();
+    if (anchor.protocol === "slack:") return openSlackUri(anchor.href, event);
 
     const channelId = parseSlackChannelLink(anchor.href);
     if (channelId) {
@@ -87,7 +113,7 @@ export function installPermalinkHandler(
     document.addEventListener("copy", handleMessageCopy);
     void getHost()
       .idle()
-      .then(() => shared && permalinkOpener.open(shared));
+      .then(() => shared && openLink(shared));
     return () => {
       permalinkOpener.invalidate();
       stopLinkClicks();

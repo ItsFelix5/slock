@@ -8,6 +8,7 @@ import type { ChannelId, Ts } from "@slock/types";
 export function createMessageNavigation(deps: {
   openInNewPane: Services["shell.panes"]["openInNewPane"];
   setActiveView: Services["conversations"]["setActiveView"];
+  openLink: (href: string) => boolean;
 }) {
   function openThread(
     channelId: ChannelId,
@@ -36,5 +37,11 @@ export function createMessageNavigation(deps: {
     else openConversationInSplit(channelId, ts);
   }
 
-  return { openChannelMessage, openChannelPeek, openMessageInSplit, openThread };
+  return {
+    openChannelMessage,
+    openChannelPeek,
+    openLink: deps.openLink,
+    openMessageInSplit,
+    openThread,
+  };
 }

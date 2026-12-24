@@ -1,5 +1,5 @@
 import { createSignal } from "solid-js";
-import { parseSlackPermalink, type SlackPermalinkTarget } from "./slackPermalink";
+import { parseSlackChannelLink, parseSlackPermalink } from "./slackPermalink";
 
 declare global {
   interface Window {
@@ -45,8 +45,11 @@ function takeParams(...keys: string[]): (string | null)[] {
   return keys.map((key) => params.get(key));
 }
 
-export function takeSharedProtocolLink(): SlackPermalinkTarget | undefined {
-  const [protocolUrl] = takeParams("url");
-  if (!protocolUrl?.startsWith("web+slock:")) return;
-  return parseSlackPermalink(`https:${protocolUrl.slice("web+slock:".length)}`) ?? undefined;
+// A slack:// address, or the web+slock: form the installed app is registered for.
+export function takeSharedProtocolLink(): string | undefined {
+  const [link] = takeParams("url");
+  if (link?.startsWith("slack:")) return link;
+  if (!link?.startsWith("web+slock:")) return;
+  const href = `https:${link.slice("web+slock:".length)}`;
+  return parseSlackPermalink(href) || parseSlackChannelLink(href) ? href : undefined;
 }

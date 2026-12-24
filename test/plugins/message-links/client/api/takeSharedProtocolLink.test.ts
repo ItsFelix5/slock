@@ -26,10 +26,9 @@ const link = "web+slock://team.slack.com/archives/C0000000001/p1700009000000100"
 
 test("finds the linked message the page was opened with, once", () => {
   openedWith(`url=${encodeURIComponent(link)}`);
-  expect(takeSharedProtocolLink()).toMatchObject({
-    channelId: "C0000000001",
-    messageTs: "1700009000.000100",
-  });
+  expect(takeSharedProtocolLink()).toBe(
+    "https://team.slack.com/archives/C0000000001/p1700009000000100",
+  );
   expect(takeSharedProtocolLink()).toBeUndefined();
 });
 
@@ -39,6 +38,17 @@ test("finds shared text the same way", () => {
   share.consumeShareTarget();
   flush();
   expect(share.pendingShareText()).toBe("Look\nhttps://example.com");
+});
+
+test("takes a slack:// address as it is", () => {
+  openedWith(`url=${encodeURIComponent("slack://user?team=T1&id=U1")}`);
+  expect(takeSharedProtocolLink()).toBe("slack://user?team=T1&id=U1");
+});
+
+test("ignores a web+slock: address that leaves Slack", () => {
+  const elsewhere = "web+slock://example.com/archives/C0000000001/p1700009000000100";
+  openedWith(`url=${encodeURIComponent(elsewhere)}`);
+  expect(takeSharedProtocolLink()).toBeUndefined();
 });
 
 test("ignores other addresses", () => {

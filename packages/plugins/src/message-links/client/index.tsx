@@ -1,6 +1,7 @@
 import type { Setup } from "@slock/core";
 import { service } from "@slock/core/solid";
 import { createIncomingShare, followLaunches } from "./api/incomingLinks";
+import { openLink } from "./api/openLink";
 import { copyLinkAction, replyLinkAction } from "./linkActions";
 import { createMessageNavigation } from "./navigation";
 import { installPermalinkHandler } from "./permalinkHandler";
@@ -10,6 +11,7 @@ const setup: Setup = (ctx) => {
   ctx.provide(
     "message-links",
     createMessageNavigation({
+      openLink,
       openInNewPane: service("shell.panes").openInNewPane,
       setActiveView: service("conversations").setActiveView,
     }),
