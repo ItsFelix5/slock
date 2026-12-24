@@ -1,0 +1,51 @@
+name: Desktop app
+
+on:
+  push:
+    paths:
+      - ".github/workflows/desktop.yml"
+      - "packages/core/**"
+      - "packages/installer/**"
+      - "packages/plugins/src/desktop/**"
+      - "packages/plugins/src/message-links/**"
+      - "test/plugins/desktop/**"
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: bun install --frozen-lockfile
+      - name: Tests
+        shell: bash
+        run: >-
+          bun test/support/ciReport.ts tests
+          bun test --conditions browser --conditions development --timeout 30000
+          test/plugins/desktop test/plugins/message-links
+      - name: Build
+        shell: bash
+        run: >-
+          bun test/support/ciReport.ts build
+          bun run plugin install core desktop --yes --force --compile --dir dist-desktop
+      - name: Run the app
+        if: runner.os != 'Linux'
+        shell: bash
+        run: bun test/support/ciReport.ts smoke bun test/plugins/desktop/smoke/smoke.ts dist-desktop
+      - name: Run the app on a virtual display
+        if: runner.os == 'Linux'
+        shell: bash
+        run: >-
+          sudo apt-get install -y xvfb xdg-utils dbus-x11 > /dev/null &&
+          bun test/support/ciReport.ts smoke
+          xvfb-run -a dbus-run-session -- bun test/plugins/desktop/smoke/smoke.ts dist-desktop
