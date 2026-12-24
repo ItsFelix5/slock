@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { join } from "node:path";
 import { createGuard } from "../../../../packages/plugins/src/desktop/server/guard";
 import { parseOptions } from "../../../../packages/plugins/src/desktop/server/options";
 import {
@@ -64,9 +65,9 @@ test("writes entries that survive awkward paths", () => {
   expect(selfCommand("/usr/bin/bun", "/srv/server.js")).toEqual(["/usr/bin/bun", "/srv/server.js"]);
   expect(selfCommand("/opt/slock", "/$bunfs/root/slock")).toEqual(["/opt/slock"]);
   expect(selfCommand("C:\\slock.exe", "B:\\~BUN\\root\\slock")).toEqual(["C:\\slock.exe"]);
-  expect(entryPaths({ HOME: "/h" }).autostart).toBe("/h/.config/autostart/slock.desktop");
+  expect(entryPaths({ HOME: "/h" }).autostart).toBe(join("/h", ".config/autostart/slock.desktop"));
   expect(entryPaths({ HOME: "/h", XDG_DATA_HOME: "/d" }).launcher).toBe(
-    "/d/applications/slock.desktop",
+    join("/d", "applications/slock.desktop"),
   );
 });
 

@@ -12,6 +12,8 @@ const executable = (root: string, name: string) => join(root, `${name}.app/Conte
 // Brings the window showing the app to the front of its own browser.
 export const raiseScript = (app: string) => [
   "on run argv",
+  // The first time, macOS asks for permission. Do not hang on the answer.
+  "with timeout of 10 seconds",
   `tell application "${app}"`,
   "repeat with w in windows",
   "if URL of active tab of w starts with (item 1 of argv) then",
@@ -21,6 +23,7 @@ export const raiseScript = (app: string) => [
   "end if",
   "end repeat",
   "end tell",
+  "end timeout",
   "end run",
 ];
 
