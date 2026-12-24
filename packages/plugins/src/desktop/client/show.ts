@@ -1,6 +1,29 @@
 import type { GatewayEvent } from "@slock/types";
 import { RAISE_TITLE } from "../protocol/wire";
 
+// Longer than the app takes to look for the window.
+const HOLD_MS = 1200;
+
+// Keeps the title while opening a link rewrites it, then puts back whatever was wanted last.
+export function holdTitle(marker: string): () => void {
+  let wanted = document.title;
+  const keep = () => {
+    if (document.title === marker) return;
+    wanted = document.title;
+    document.title = marker;
+  };
+  const observer = new MutationObserver(keep);
+  observer.observe(document.head, { characterData: true, childList: true, subtree: true });
+  document.title = marker;
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    observer.disconnect();
+    document.title = wanted;
+  };
+}
+
 // The app asks this window to come forward, in place of opening another.
 export function showHandler(deps: {
   focus: () => void;
@@ -9,17 +32,19 @@ export function showHandler(deps: {
   offerSwitch: () => void;
   open: (url: string) => void;
 }) {
+  let release = () => {};
   return (event: GatewayEvent) => {
     if (event.type !== "desktop_show") return;
+    release();
+    release = holdTitle(RAISE_TITLE);
+    const held = release;
     if (event.url) deps.open(event.url);
-    const { title } = document;
-    document.title = RAISE_TITLE;
     deps.focus();
     // The app raises the window from outside, which takes a moment to show.
     deps.later(() => {
-      if (document.title === RAISE_TITLE) document.title = title;
+      held();
       if (!deps.hasFocus()) deps.offerSwitch();
-    }, 1200);
+    }, HOLD_MS);
   };
 }
 

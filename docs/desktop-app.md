@@ -91,8 +91,9 @@ Idle in the background on Linux, Bun 1.5, compiled:
 | CPU | none measurable over 30 s |
 | On disk | 46 MB binary and 18 MB of client files |
 
-On macOS the process used 37 MB on a CI runner, and the menu bar helper is a second process on top.
-On Windows the tray's messages are checked ten times a second.
+On CI runners with a window open, the process used 39 MB on macOS, where the menu bar helper is a
+second process on top, and 31 MB on Windows, where the tray's messages are checked ten times a
+second. The binary is 42 MB on macOS and 77 MB on Windows.
 
 This does not include an open window, which is a browser page.
 
@@ -128,6 +129,7 @@ change. Anything temporary in it carries its end time, so an old copy cannot sil
 - Active account only.
 - Notifications have no sender avatar.
 - **macOS**: with no window open, clicking a notification does not open the message.
+- **Windows**: while the tray menu is open, the app waits for it, pages included.
 - **Windows**: clicking a notification opens the most recent one.
 - Relayed actions, such as broadcasting a reply, are a Slack slash command that the workspace's
   relay handles. The relay sees that message, never your token.

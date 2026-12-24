@@ -45,11 +45,15 @@ function takeParams(...keys: string[]): (string | null)[] {
   return keys.map((key) => params.get(key));
 }
 
-// A slack:// address, or the web+slock: form the installed app is registered for.
+// web+slock: is what the installed web app is registered for. Only addresses on Slack come back.
+export function fromWebSlock(link: string): string | undefined {
+  if (!link.startsWith("web+slock:")) return;
+  const href = `https:${link.slice("web+slock:".length)}`;
+  return parseSlackPermalink(href) || parseSlackChannelLink(href) ? href : undefined;
+}
+
 export function takeSharedProtocolLink(): string | undefined {
   const [link] = takeParams("url");
   if (link?.startsWith("slack:")) return link;
-  if (!link?.startsWith("web+slock:")) return;
-  const href = `https:${link.slice("web+slock:".length)}`;
-  return parseSlackPermalink(href) || parseSlackChannelLink(href) ? href : undefined;
+  return link ? fromWebSlock(link) : undefined;
 }

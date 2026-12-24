@@ -3,6 +3,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pngToIcns, pngToIco } from "../../../../packages/plugins/src/desktop/server/platform/icon";
+import { raiseApp } from "../../../../packages/plugins/src/desktop/server/platform/macos";
 import {
   appletScript,
   launchAgent,
@@ -88,4 +89,23 @@ test("keeps a link on macOS from being read as shell text", () => {
     'quoted form of "/Apps/a \\"b\\"/slock" & " --app -- " & quoted form of link',
   );
   expect(launchAgent(["/a<b", "--background"])).toContain("<string>/a&lt;b</string>");
+});
+
+test("asks each running browser for the window, and brings one forward if none answers", async () => {
+  const ran: string[] = [];
+  const running = new Set(["Chromium", "Brave Browser"]);
+  const run = (command: string[]) => {
+    const app = command.at(-1) ?? "";
+    ran.push(command[0]?.endsWith("osascript") ? "script" : command.slice(1).join(" "));
+    return Promise.resolve(command[0]?.endsWith("pgrep") && running.has(app) ? 0 : 1);
+  };
+  await raiseApp(run, ["Google Chrome", "Chromium", "Brave Browser"]);
+  expect(ran).toEqual([
+    "-x Google Chrome",
+    "-x Chromium",
+    "script",
+    "-x Brave Browser",
+    "script",
+    "-a Chromium",
+  ]);
 });

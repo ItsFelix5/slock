@@ -9,8 +9,8 @@ import { fetchPermalinkMessage } from "@slock/plugins/slack/client/api";
 import { getActiveAccountId, listAccounts, switchAccount } from "@slock/slack/client";
 import type { ChannelId, Ts } from "@slock/types";
 import { onLinkClick, opensBeside } from "@slock/ui/linkClick";
-import { onSettled } from "solid-js";
-import { takeSharedProtocolLink } from "./api/incomingLinks";
+import { createEffect, onSettled } from "solid-js";
+import { fromWebSlock, takeSharedProtocolLink } from "./api/incomingLinks";
 import { openLink } from "./api/openLink";
 import {
   createSlackPermalinkOpener,
@@ -22,6 +22,8 @@ import {
 import { parseSlackUri } from "./api/slackUri";
 import { handleMessageCopy } from "./messageCopy";
 
+const bootstrap = service("bootstrap");
+const channels = service("channels");
 const dms = service("dms");
 const feedback = service("feedback");
 const users = service("users");
@@ -57,11 +59,26 @@ export function installPermalinkHandler(
 
   // A link into another signed-in workspace reloads as that account and carries on from there.
   const switchTeam = (teamId: string | undefined, uri: string) => {
-    const other = listAccounts().find((account) => account.teamId === teamId);
-    if (!other || other.id === getActiveAccountId()) return false;
+    const signedIn = listAccounts().filter((account) => account.teamId === teamId);
+    // Already in that workspace, perhaps as one of two accounts in it.
+    if (signedIn.some((account) => account.id === getActiveAccountId())) return false;
+    const [other] = signedIn;
+    if (!other) return false;
     switchAccount(other.id);
     location.assign(`/?url=${encodeURIComponent(uri)}`);
     return true;
+  };
+
+  // A link from outside can name a channel nothing has looked up yet.
+  const openChannel = async (channelId: ChannelId, beside: boolean) => {
+    if (!conversationAccess(channelId).known) await channels.resolveChannel(channelId);
+    if (!conversationAccess(channelId).openable) {
+      feedback.flash("navigation", "That channel is unavailable.", "error");
+      return;
+    }
+    feedback.clear("navigation");
+    if (beside) openConversationInSplit(channelId);
+    else openConversation(channelId);
   };
 
   const openSlackUri = (uri: string, event: MouseEvent) => {
@@ -80,15 +97,15 @@ export function installPermalinkHandler(
     permalinkOpener.invalidate();
     if (anchor.protocol === "slack:") return openSlackUri(anchor.href, event);
 
+    if (anchor.protocol === "web+slock:") {
+      const href = fromWebSlock(anchor.href);
+      if (href) openLink(href);
+      return true;
+    }
+
     const channelId = parseSlackChannelLink(anchor.href);
     if (channelId) {
-      if (!conversationAccess(channelId).openable) {
-        feedback.flash("navigation", "That channel is unavailable.", "error");
-        return true;
-      }
-      feedback.clear("navigation");
-      if (opensBeside(event)) openConversationInSplit(channelId);
-      else openConversation(channelId);
+      void openChannel(channelId, opensBeside(event));
       return true;
     }
 
@@ -106,14 +123,23 @@ export function installPermalinkHandler(
     return true;
   };
 
-  const shared = takeSharedProtocolLink();
+  // The link the app was started with waits for the data that says what it points at.
+  let shared = takeSharedProtocolLink();
+  createEffect(
+    () => !!bootstrap.bootstrap().data,
+    (loaded) => {
+      const link = shared;
+      if (!(loaded && link)) return;
+      shared = undefined;
+      void getHost()
+        .idle()
+        .then(() => openLink(link));
+    },
+  );
 
   onSettled(() => {
     const stopLinkClicks = onLinkClick(openSlackLink);
     document.addEventListener("copy", handleMessageCopy);
-    void getHost()
-      .idle()
-      .then(() => shared && openLink(shared));
     return () => {
       permalinkOpener.invalidate();
       stopLinkClicks();

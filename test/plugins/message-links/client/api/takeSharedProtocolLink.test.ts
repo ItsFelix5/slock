@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { flush } from "solid-js";
 import {
   createIncomingShare,
+  fromWebSlock,
   takeSharedProtocolLink,
 } from "../../../../../packages/plugins/src/message-links/client/api/incomingLinks";
 
@@ -54,4 +55,9 @@ test("ignores a web+slock: address that leaves Slack", () => {
 test("ignores other addresses", () => {
   openedWith("url=https%3A%2F%2Fexample.com");
   expect(takeSharedProtocolLink()).toBeUndefined();
+});
+
+test("turns a web+slock: link into the web one, also outside a launch", () => {
+  expect(fromWebSlock(link)).toBe("https://team.slack.com/archives/C0000000001/p1700009000000100");
+  expect(fromWebSlock("https://team.slack.com/archives/C0000000001")).toBeUndefined();
 });

@@ -20,6 +20,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      # A space in the path where the system's handlers can cope with one. xdg-open cannot.
+      DIR: ${{ matrix.os == 'ubuntu-latest' && 'dist-desktop' || 'dist desktop' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -37,15 +40,15 @@ jobs:
         shell: bash
         run: >-
           bun test/support/ciReport.ts build
-          bun run plugin install core desktop --yes --force --compile --dir dist-desktop
+          bun run plugin install core desktop --yes --force --compile --dir "$DIR"
       - name: Run the app
         if: runner.os != 'Linux'
         shell: bash
-        run: bun test/support/ciReport.ts smoke bun test/plugins/desktop/smoke/smoke.ts dist-desktop
+        run: bun test/support/ciReport.ts smoke bun test/plugins/desktop/smoke/smoke.ts "$DIR"
       - name: Run the app on a virtual display
         if: runner.os == 'Linux'
         shell: bash
         run: >-
           sudo apt-get install -y xvfb xdg-utils dbus-x11 > /dev/null &&
           bun test/support/ciReport.ts smoke
-          xvfb-run -a dbus-run-session -- bun test/plugins/desktop/smoke/smoke.ts dist-desktop
+          xvfb-run -a dbus-run-session -- bun test/plugins/desktop/smoke/smoke.ts "$DIR"

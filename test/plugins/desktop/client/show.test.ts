@@ -33,3 +33,25 @@ test("offers a click when nothing raised it", () => {
   settle();
   expect(log.at(-1)).toBe("offer");
 });
+
+test("keeps that title while opening the link changes it, then lets the change through", async () => {
+  const titles: string[] = [];
+  const waiting: (() => void)[] = [];
+  const run = showHandler({
+    focus: () => {},
+    hasFocus: () => true,
+    later: (next) => waiting.push(next),
+    offerSwitch: () => {},
+    // The channel's title arrives a moment after the link is followed.
+    open: () => queueMicrotask(() => (document.title = "random")),
+  });
+  document.title = "general";
+  run(showEvent("slack://open"));
+  run(showEvent("slack://open"));
+  await Bun.sleep(5);
+  titles.push(document.title);
+  for (const next of waiting.splice(0)) next();
+  await Bun.sleep(5);
+  titles.push(document.title);
+  expect(titles).toEqual([RAISE_TITLE, "random"]);
+});

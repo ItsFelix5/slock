@@ -2,6 +2,6 @@
   "id": "message-links",
   "category": "Core",
   "name": "Message links",
-  "requires": ["conversations", "dms", "shell", "users"],
+  "requires": ["bootstrap", "channels", "conversations", "dms", "shell", "users"],
   "boot": true
 }
