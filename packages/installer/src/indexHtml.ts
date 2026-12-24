@@ -25,6 +25,7 @@ export function renderIndexHtml(
     <script type="importmap">${importMap}</script>
     <link href="/public/slack-logo.svg" rel="icon" type="image/svg+xml" />
     <link href="/public/manifest.webmanifest" rel="manifest" />
+    <link href="/public/apple-touch-icon.png" rel="apple-touch-icon" />
     <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport" />
     <meta content="#111318" name="theme-color" />
     <meta content="yes" name="mobile-web-app-capable" />

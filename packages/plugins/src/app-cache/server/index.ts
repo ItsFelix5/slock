@@ -1,6 +1,6 @@
 import { readdir } from "node:fs/promises";
 import type { Setup } from "@slock/core";
-import { appCacheWorker } from "../protocol/worker";
+import { appCacheWorker, retiringWorker } from "../protocol/worker";
 
 const NOT_PRECACHED = /\.(map|br|gz)$/;
 
@@ -17,10 +17,9 @@ export async function workerScript(clientDir: string): Promise<string> {
 const setup: Setup = async (ctx) => {
   const { clientDir, dev } = ctx.get("instance");
   // The dev server rebuilds in memory, where a cached page would only get in the way.
-  const script = clientDir && !dev ? await workerScript(clientDir) : undefined;
+  const script = clientDir && !dev ? await workerScript(clientDir) : `(${retiringWorker})(self);\n`;
   ctx.add("http", (c, next) => {
     if (c.url.pathname !== "/sw.js") return next();
-    if (!script) return new Response(null, { status: 404 });
     return new Response(script, {
       headers: { "cache-control": "no-cache", "content-type": "text/javascript" },
     });

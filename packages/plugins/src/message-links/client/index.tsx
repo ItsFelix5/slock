@@ -1,6 +1,6 @@
 import type { Setup } from "@slock/core";
 import { service } from "@slock/core/solid";
-import { createIncomingShare } from "./api/incomingLinks";
+import { createIncomingShare, followLaunches } from "./api/incomingLinks";
 import { copyLinkAction, replyLinkAction } from "./linkActions";
 import { createMessageNavigation } from "./navigation";
 import { installPermalinkHandler } from "./permalinkHandler";
@@ -16,6 +16,7 @@ const setup: Setup = (ctx) => {
   );
   const share = createIncomingShare();
   share.consumeShareTarget();
+  followLaunches();
   ctx.provide("message-links.share", share);
   installPermalinkHandler(ctx.use("message-links.load"));
   ctx.add("messages.action", copyLinkAction, { order: 50 });

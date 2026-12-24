@@ -22,9 +22,13 @@ export type WorkerScope = {
   };
   fetch(input: string | Request, init?: RequestInit): Promise<Response>;
   location: { origin: string };
-  registration: { update(): Promise<unknown> };
+  registration: { update(): Promise<unknown>; unregister(): Promise<boolean> };
+  clients: { matchAll(options: { type: "window" }): Promise<readonly WorkerPage[]> };
+  setTimeout(run: () => void, ms: number): unknown;
   skipWaiting(): Promise<void>;
 };
+
+type WorkerPage = { url: string; navigate(url: string): Promise<unknown> };
 
 export type ShellBuild = { id: string; assets: string[] };
 
@@ -34,6 +38,8 @@ export function appCacheWorker(scope: WorkerScope, build: ShellBuild): void {
   const assetsPrefix = "slock-assets-";
   // Every thread has its own path, so the cached pages are capped.
   const maxPages = 50;
+  // How long a page load waits for the server before the cached page is shown instead.
+  const patienceMs = 100;
   const pagesName = pagesPrefix + build.id;
   const assetsName = assetsPrefix + build.id;
   const known = new Set(build.assets);
@@ -58,8 +64,7 @@ export function appCacheWorker(scope: WorkerScope, build: ShellBuild): void {
     await Promise.all(others.slice(0, -maxPages).map((key) => pages.delete(key)));
   }
 
-  async function refresh(path: string): Promise<void> {
-    const fresh = await scope.fetch(path, { cache: "no-cache" });
+  async function settle(path: string, fresh: Cacheable): Promise<void> {
     if (fresh.status >= 500) return;
     if (isPage(fresh) && (await fromThisBuild(fresh))) return keep(path, fresh);
     // A new deploy, or a sign-in wall in front of the server: the next load must use the network.
@@ -71,9 +76,15 @@ export function appCacheWorker(scope: WorkerScope, build: ShellBuild): void {
     const pages = await scope.caches.open(pagesName);
     // The page for this exact path carries the server's preload hints for it.
     const cached = (await pages.match(path)) ?? (await pages.match("/"));
-    if (cached) return { response: cached, after: refresh(path) };
-    const response = await scope.fetch(request);
-    return { response, after: keep(path, response.clone()) };
+    const fresh = scope.fetch(request);
+    const after = fresh.then((response) => settle(path, response.clone()));
+    if (!cached) return { response: await fresh, after };
+    // The network wins when it is quick, so a new deploy shows at once on a good connection.
+    const quick = await Promise.race([
+      fresh.catch(() => undefined),
+      new Promise<undefined>((resolve) => scope.setTimeout(() => resolve(undefined), patienceMs)),
+    ]);
+    return { response: quick && quick.status < 500 ? quick : cached, after };
   }
 
   async function install(): Promise<void> {
@@ -117,4 +128,21 @@ export function appCacheWorker(scope: WorkerScope, build: ShellBuild): void {
     // Being offline fails the refresh, and the cached page is then the right one to keep.
     event.waitUntil(served.then(({ after }) => after).catch(() => {}));
   });
+}
+
+// Takes the place of the worker above where there is no build to cache, such as under the dev
+// server on the same port. It must be as self-contained.
+export function retiringWorker(scope: WorkerScope): void {
+  async function retire(): Promise<void> {
+    const names = (await scope.caches.keys()).filter((name) => name.startsWith("slock-"));
+    await Promise.all(names.map((name) => scope.caches.delete(name)));
+    await scope.registration.unregister();
+    // Only a page the old worker served needs another load; reloading with no caches would loop.
+    if (names.length === 0) return;
+    const open = await scope.clients.matchAll({ type: "window" });
+    await Promise.all(open.map((client) => client.navigate(client.url)));
+  }
+
+  scope.addEventListener("install", (event) => event.waitUntil(scope.skipWaiting()));
+  scope.addEventListener("activate", (event) => event.waitUntil(retire()));
 }
