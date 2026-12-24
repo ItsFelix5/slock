@@ -157,7 +157,9 @@ export function createMessageHistory(
     }
   }
   loadNewlyVisible({
-    atPresent: (id) => loadedChannels.has(id) && !historyMeta[id]?.anchored,
+    // A load under way counts too: a second one would supersede a jump to a linked message.
+    atPresent: (id) =>
+      !!historyMeta[id]?.loading || (loadedChannels.has(id) && !historyMeta[id]?.anchored),
     load: loadRecentHistory,
     visibleMessageTargets: deps.visibleMessageTargets,
     visibleViews: deps.visibleViews,

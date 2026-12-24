@@ -34,25 +34,19 @@ export function createIncomingShare() {
   };
 }
 
+// The shell has rewritten the address bar by the time plugins are set up, so these come from the
+// address the page was opened with. The mark stops a plugin restart from replaying them.
 function takeParams(...keys: string[]): (string | null)[] {
-  const params = new URLSearchParams(location.search);
-  const values = keys.map((key) => {
-    const value = params.get(key);
-    params.delete(key);
-    return value;
-  });
-  if (values.some(Boolean)) {
-    const rest = params.toString();
-    history.replaceState(null, "", location.pathname + (rest ? `?${rest}` : ""));
-  }
-  return values;
+  const opened = performance.getEntriesByType("navigation")[0]?.name;
+  const taken = `slock:took:${keys.join()}`;
+  if (!opened || performance.getEntriesByName(taken).length) return keys.map(() => null);
+  performance.mark(taken);
+  const params = new URL(opened).searchParams;
+  return keys.map((key) => params.get(key));
 }
 
-export function consumeSharedProtocolLink(opener: {
-  open: (target: SlackPermalinkTarget) => Promise<void>;
-}): void {
+export function takeSharedProtocolLink(): SlackPermalinkTarget | undefined {
   const [protocolUrl] = takeParams("url");
   if (!protocolUrl?.startsWith("web+slock:")) return;
-  const target = parseSlackPermalink(`https:${protocolUrl.slice("web+slock:".length)}`);
-  if (target) void opener.open(target);
+  return parseSlackPermalink(`https:${protocolUrl.slice("web+slock:".length)}`) ?? undefined;
 }

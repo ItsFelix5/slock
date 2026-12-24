@@ -9,7 +9,7 @@ import { fetchPermalinkMessage } from "@slock/plugins/slack/client/api";
 import type { ChannelId, Ts } from "@slock/types";
 import { onLinkClick, opensBeside } from "@slock/ui/linkClick";
 import { onSettled } from "solid-js";
-import { consumeSharedProtocolLink } from "./api/incomingLinks";
+import { takeSharedProtocolLink } from "./api/incomingLinks";
 import {
   createSlackPermalinkOpener,
   navigateToSlackPermalink,
@@ -80,12 +80,14 @@ export function installPermalinkHandler(
     return true;
   };
 
+  const shared = takeSharedProtocolLink();
+
   onSettled(() => {
     const stopLinkClicks = onLinkClick(openSlackLink);
     document.addEventListener("copy", handleMessageCopy);
     void getHost()
       .idle()
-      .then(() => consumeSharedProtocolLink(permalinkOpener));
+      .then(() => shared && permalinkOpener.open(shared));
     return () => {
       permalinkOpener.invalidate();
       stopLinkClicks();
