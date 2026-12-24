@@ -134,11 +134,16 @@ function shimSource(specifier: string, names: string[], urls: LibUrls): string {
   return `${lines.join("\n")}\n`;
 }
 
+const ASSET_URL = /^\/assets\//;
+
 export function libShims(exports: LibExports, urls: LibUrls): BunPlugin {
   const filter = new RegExp(`^(${libSpecifiers.map(escapeRegExp).join("|")})$`);
   return {
     name: "lib-shims",
     setup(build) {
+      // The shims import the built libraries by URL. On Windows Bun takes that for a file path,
+      // and the `external` option does not match it.
+      build.onResolve({ filter: ASSET_URL }, ({ path }) => ({ external: true, path }));
       build.onResolve({ filter }, ({ path }) => ({ namespace: "lib-shim", path }));
       build.onLoad({ filter: ANY_FILE, namespace: "lib-shim" }, ({ path }) => ({
         contents: shimSource(path, exports[path] ?? [], urls),
