@@ -22,7 +22,7 @@ function takeParams(...keys: string[]): (string | null)[] {
   });
   if (values.some(Boolean)) {
     const rest = params.toString();
-    history.replaceState(null, "", location.pathname + (rest ? `?${rest}` : ""));
+    history.replaceState(history.state, "", location.pathname + (rest ? `?${rest}` : ""));
   }
   return values;
 }

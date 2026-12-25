@@ -105,7 +105,8 @@ export function createViewStateSlice(deps: {
   function writeHistory(mark: NavMark, action: "push" | "replace"): NavMark {
     const snap: NavSnapshot = JSON.parse(mark.serialized);
     const entry = { slockNav: snap };
-    const path = navSnapshotToPath(snap, deps.paneKinds());
+    const { search } = new URL(window.location.href);
+    const path = navSnapshotToPath(snap, deps.paneKinds()) + search;
     if (action === "replace") window.history.replaceState(entry, "", path);
     else window.history.pushState(entry, "", path);
     return mark;
