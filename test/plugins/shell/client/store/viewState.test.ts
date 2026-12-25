@@ -148,6 +148,15 @@ describe("history", () => {
     expect(browser.entries).toHaveLength(2);
   });
 
+  test("the query survives navigation", () => {
+    const { browser, view } = boot("/m-a/zzz?flag");
+    expect(browser.path()).toBe("/m-a?flag");
+    view.open(main("b"));
+    expect(browser.path()).toBe("/m-b?flag");
+    browser.back();
+    expect(browser.path()).toBe("/m-a?flag");
+  });
+
   test("changing content with the same identity replaces the entry", () => {
     const { browser, view } = boot("/m-a");
     view.open(main("a", "scroll-42"));

@@ -4,7 +4,7 @@ import { logout } from "@slock/slack/client";
 const dialogs = service("shell.dialogs");
 
 export function restartApp(): Promise<void> {
-  history.replaceState(null, "", "/");
+  history.replaceState(null, "", `/${location.search}`);
   return getHost().restart();
 }
 
