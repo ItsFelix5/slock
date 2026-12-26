@@ -22,7 +22,8 @@ function channelHref(team: string, channelId: string, params: URLSearchParams) {
 // ones left to another plugin.
 export function parseSlackUri(uri: string): SlackUri | null {
   const url = URL.parse(uri);
-  if (url?.protocol !== "slack:") return null;
+  // Sign-in links belong to whoever handles signing in.
+  if (url?.protocol !== "slack:" || url.pathname.startsWith("/magic-login/")) return null;
   const params = url.searchParams;
   const teamId = params.get("team") ?? undefined;
   const id = params.get("id") ?? "";

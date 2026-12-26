@@ -81,7 +81,7 @@ export function macPlatform(options: PlatformOptions): Platform {
         if ((await run(notifyCommand(notice))) !== 0) throw new Error("osascript failed");
       }),
     fallback: (url) => ["/usr/bin/open", url],
-    install: () => installBundle(bundle, options),
+    install: (slackLinks) => installBundle(bundle, options, slackLinks),
     async uninstall() {
       await rm(agent, { force: true });
       await removeBundle(bundle, run);

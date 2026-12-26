@@ -5,6 +5,7 @@ import type { Setup } from "@slock/core";
 import { createGateway } from "@slock/plugins/realtime/server/api";
 import type { Credentials } from "@slock/plugins/slack/server/api/auth";
 import { callSlack } from "@slock/plugins/slack/server/api/slackClient";
+import { ask } from "./ask";
 import { createGuard } from "./guard";
 import { type Found, handOff } from "./handoff";
 import { createLifecycle } from "./lifecycle";
@@ -190,6 +191,21 @@ async function start(
   });
 }
 
+async function install(platform: Platform, wanted: boolean | undefined) {
+  const slackLinks =
+    wanted ??
+    (await ask(
+      "Open slack:// links in Slock instead of the official Slack app? Without this, signing in through your browser needs you to paste a link.",
+    ));
+  await platform.install(slackLinks);
+  console.log("added to the app menu");
+  console.log(
+    slackLinks
+      ? "slack:// links now open in Slock. --uninstall gives them back"
+      : "slack:// links are left as they were. --install --slack-links takes them",
+  );
+}
+
 const setup: Setup = async (ctx) => {
   const options = parseOptions(Bun.argv.slice(2), Bun.env);
   if (!options) return;
@@ -198,12 +214,11 @@ const setup: Setup = async (ctx) => {
   // The program's age, read before an update can replace the file.
   if (options.action === "run")
     return start(ctx, options, platform, Bun.file(self.at(-1) ?? process.execPath).lastModified);
-  await platform[options.action]();
-  console.log(
-    options.action === "install"
-      ? "added to the app menu. slack:// links now open in Slock, --uninstall gives them back"
-      : "removed",
-  );
+  if (options.action === "install") await install(platform, options.slackLinks);
+  else {
+    await platform.uninstall();
+    console.log("removed");
+  }
   process.exit(0);
 };
 

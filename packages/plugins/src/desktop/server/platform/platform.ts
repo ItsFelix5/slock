@@ -25,7 +25,8 @@ export type Platform = {
   browsers: string[];
   // Opens an address in whatever handles it, for when there is no such browser.
   fallback: (url: string) => string[] | undefined;
-  install: () => Promise<void>;
+  // web+slock: is always taken, slack: only when the user wants it over the official app.
+  install: (slackLinks: boolean) => Promise<void>;
   uninstall: () => Promise<void>;
   // Best effort: brings the open window in front of the others.
   raise: () => Promise<void>;
@@ -46,6 +47,9 @@ export type PlatformOptions = {
   run: Run;
   clock: Pick<Env, "clearInterval" | "setInterval" | "setTimeout">;
 };
+
+export const schemesFor = (slackLinks: boolean) =>
+  slackLinks ? ["slack", "web+slock"] : ["web+slock"];
 
 // The exit code, or -1 when the program is not there at all.
 export const runCommand: Run = async (command, env) => {

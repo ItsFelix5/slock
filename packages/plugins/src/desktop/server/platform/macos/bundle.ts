@@ -1,7 +1,7 @@
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { pngToIcns } from "../icon";
-import type { PlatformOptions, Run } from "../platform";
+import { type PlatformOptions, type Run, schemesFor } from "../platform";
 
 export const BUNDLE_ID = "app.slock.Desktop";
 const LSREGISTER =
@@ -25,7 +25,7 @@ export function appletScript(self: string[]): string[] {
   ];
 }
 
-const plistEdits: string[][] = [
+const plistEdits = (schemes: string[]): string[][] => [
   ["-replace", "CFBundleIdentifier", "-string", BUNDLE_ID],
   // No dock icon for a launcher that quits at once.
   ["-replace", "LSUIElement", "-bool", "true"],
@@ -33,11 +33,15 @@ const plistEdits: string[][] = [
     "-replace",
     "CFBundleURLTypes",
     "-json",
-    JSON.stringify([{ CFBundleURLName: "Slack link", CFBundleURLSchemes: ["slack", "web+slock"] }]),
+    JSON.stringify([{ CFBundleURLName: "Slack link", CFBundleURLSchemes: schemes }]),
   ],
 ];
 
-export async function installBundle(app: string, { icon, run, self }: PlatformOptions) {
+export async function installBundle(
+  app: string,
+  { icon, run, self }: PlatformOptions,
+  slackLinks: boolean,
+) {
   const must = async (command: string[]) => {
     if ((await run(command)) !== 0) throw new Error(`${command[0]} failed`);
   };
@@ -46,7 +50,7 @@ export async function installBundle(app: string, { icon, run, self }: PlatformOp
   const lines = appletScript(self).flatMap((line) => ["-e", line]);
   await must(["/usr/bin/osacompile", "-o", app, ...lines]);
   const plist = join(app, "Contents/Info.plist");
-  for (const edit of plistEdits) await must([PLUTIL, ...edit, plist]);
+  for (const edit of plistEdits(schemesFor(slackLinks))) await must([PLUTIL, ...edit, plist]);
   if (icon) {
     const png = await Bun.file(icon).bytes();
     await Bun.write(join(app, "Contents/Resources/applet.icns"), pngToIcns(png));
@@ -56,7 +60,7 @@ export async function installBundle(app: string, { icon, run, self }: PlatformOp
   // Editing the bundle broke its signature, and Apple silicon will not run it like that.
   await must(["/usr/bin/codesign", "--force", "--sign", "-", app]);
   await must([LSREGISTER, "-f", app]);
-  await run(defaultHandler());
+  if (slackLinks) await run(defaultHandler());
 }
 
 const defaultHandler = () => [

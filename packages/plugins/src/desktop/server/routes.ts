@@ -1,8 +1,9 @@
 import { isRecord } from "@slock/core";
 import type { HttpHandler } from "@slock/core/http";
+import type { DesktopState } from "@slock/plugins/desktop-window/contract";
 import { errorResponse, okResponse } from "@slock/plugins/slack/server/api/jsonResponse";
 import { route, routes } from "@slock/plugins/slack/server/api/router";
-import { type DesktopState, LINK_RE, parseSnapshot, VIEW_RE } from "../protocol/wire";
+import { LINK_RE, parseSnapshot, VIEW_RE } from "../protocol/wire";
 import type { SessionStore } from "./session";
 
 export function desktopRoutes(deps: {

@@ -60,7 +60,7 @@ async function windows() {
 
 test("registers slack:// on Windows with the link after the flags", async () => {
   const { options, ran } = await windows();
-  await install(options);
+  await install(options, true);
   const command = protocolCommand(options.self);
   expect(command).toBe(
     'conhost.exe --headless "C:\\Program Files\\slock\\slock.exe" --app -- "%1"',
@@ -74,6 +74,15 @@ test("registers slack:// on Windows with the link after the flags", async () => 
     command,
     "/f",
   ]);
+});
+
+test("only takes slack:// when asked to, and hands it back otherwise", async () => {
+  const { options, ran } = await windows();
+  await install(options, false);
+  const slack = "HKCU\\Software\\Classes\\slack";
+  expect(ran.filter((part) => part[1] === "add" && part[2]?.startsWith(`${slack}\\`))).toEqual([]);
+  // The query for our own path succeeds here, so the old claim is removed.
+  expect(ran).toContainEqual(["reg", "delete", slack, "/f"]);
 });
 
 test("leaves a slack:// registration that is no longer ours", async () => {

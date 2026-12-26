@@ -95,6 +95,7 @@ export { default as NavRow } from "./nav/NavRow";
 export { focusPaneById, isTypingInPane, type PaneEntry, usePaneNavigation } from "./nav/paneNav";
 export { initRovingTabIndexDefault } from "./nav/rovingFocus";
 export { isNearScrollEnd } from "./nav/scrollEnd";
+export { takeOpenedParams } from "./openedParams";
 export {
   ConfirmDialog,
   type ConfirmDialogState,

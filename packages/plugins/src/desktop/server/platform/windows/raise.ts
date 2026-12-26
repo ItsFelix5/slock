@@ -1,4 +1,4 @@
-import { RAISE_TITLE } from "../../../protocol/wire";
+import { RAISE_TITLE } from "@slock/plugins/desktop-window/contract";
 import { openWin32, wide } from "./ffi";
 
 const SW_RESTORE = 9;

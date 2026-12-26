@@ -1,6 +1,12 @@
 import { existsSync } from "node:fs";
 import { basename, dirname } from "node:path";
-import type { Platform, PlatformOptions, Shell, ShellActions } from "../platform";
+import {
+  type Platform,
+  type PlatformOptions,
+  type Shell,
+  type ShellActions,
+  schemesFor,
+} from "../platform";
 import { connectSession } from "./dbus/bus";
 import { desktopEntry, entryPaths, writeEntry } from "./entries";
 import { createNotifier } from "./notify";
@@ -48,11 +54,12 @@ export function linuxPlatform({ env, icon, run, self }: PlatformOptions): Platfo
     browsers: BROWSERS,
     connect,
     fallback: (url) => ["xdg-open", url],
-    async install() {
-      await writeEntry(paths.launcher, desktopEntry([...self, "--app"], icon, { link: true }));
+    async install(slackLinks) {
+      const schemes = schemesFor(slackLinks);
+      await writeEntry(paths.launcher, desktopEntry([...self, "--app"], icon, { schemes }));
       const name = basename(paths.launcher);
       await run(["update-desktop-database", dirname(paths.launcher)]);
-      for (const scheme of ["slack", "web+slock"])
+      for (const scheme of schemes)
         await run(["xdg-mime", "default", name, `x-scheme-handler/${scheme}`]);
     },
     async uninstall() {

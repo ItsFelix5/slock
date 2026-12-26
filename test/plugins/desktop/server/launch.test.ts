@@ -17,12 +17,15 @@ test("stays out of the way unless started as the app", () => {
     background: false,
     browser: undefined,
     link: undefined,
+    slackLinks: undefined,
   });
   expect(parseOptions(["--background"], { SLOCK_BROWSER: "brave" })).toMatchObject({
     background: true,
     browser: "brave",
   });
   expect(parseOptions(["--install"], {})?.action).toBe("install");
+  expect(parseOptions(["--install", "--slack-links"], {})?.slackLinks).toBe(true);
+  expect(parseOptions(["--install", "--no-slack-links"], {})?.slackLinks).toBe(false);
 });
 
 test("takes a link the system passes, but no flags from inside one", () => {
@@ -59,7 +62,7 @@ test("writes entries that survive awkward paths", () => {
   expect(desktopEntry(['/a b/$x"%', "--app"], undefined)).toContain(
     'Exec="/a b/\\$x\\"%%" --app\n',
   );
-  expect(desktopEntry(["/opt/slock"], undefined, { link: true })).toContain(
+  expect(desktopEntry(["/opt/slock"], undefined, { schemes: ["slack", "web+slock"] })).toContain(
     "Exec=/opt/slock -- %u\n",
   );
   expect(selfCommand("/usr/bin/bun", "/srv/server.js")).toEqual(["/usr/bin/bun", "/srv/server.js"]);

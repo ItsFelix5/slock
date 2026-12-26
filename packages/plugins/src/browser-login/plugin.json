@@ -1,0 +1,6 @@
+{
+  "id": "browser-login",
+  "hidden": true,
+  "name": "Browser sign-in",
+  "requires": ["account", "realtime", "slack"]
+}

@@ -7,6 +7,8 @@ export type Options = {
   browser: string | undefined;
   // A slack:// address the system asked the app to open.
   link: string | undefined;
+  // Whether --install takes slack:// over. Undefined asks.
+  slackLinks: boolean | undefined;
 };
 
 // Undefined means this server was not started as the app, and the plugin stays out of the way.
@@ -23,6 +25,8 @@ export function parseOptions(
       background: { type: "boolean" },
       browser: { type: "string" },
       install: { type: "boolean" },
+      "no-slack-links": { type: "boolean" },
+      "slack-links": { type: "boolean" },
       uninstall: { type: "boolean" },
     },
     strict: false,
@@ -31,5 +35,12 @@ export function parseOptions(
   const action = values.install ? "install" : values.uninstall ? "uninstall" : "run";
   if (action === "run" && !(values.app || values.background || link)) return;
   const browser = typeof values.browser === "string" ? values.browser : env.SLOCK_BROWSER;
-  return { action, background: !!values.background, browser: browser || undefined, link };
+  const slackLinks = values["slack-links"] ? true : values["no-slack-links"] ? false : undefined;
+  return {
+    action,
+    background: !!values.background,
+    browser: browser || undefined,
+    link,
+    slackLinks,
+  };
 }

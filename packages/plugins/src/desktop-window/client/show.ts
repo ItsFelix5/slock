@@ -1,5 +1,5 @@
 import type { GatewayEvent } from "@slock/types";
-import { RAISE_TITLE } from "../protocol/wire";
+import { RAISE_TITLE } from "../contract";
 
 // Longer than the app takes to look for the window.
 const HOLD_MS = 1200;

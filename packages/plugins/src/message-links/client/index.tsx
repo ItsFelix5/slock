@@ -1,7 +1,7 @@
 import type { Setup } from "@slock/core";
 import { service } from "@slock/core/solid";
+import { openLink } from "@slock/ui/linkClick";
 import { createIncomingShare, followLaunches } from "./api/incomingLinks";
-import { openLink } from "./api/openLink";
 import { copyLinkAction, replyLinkAction } from "./linkActions";
 import { createMessageNavigation } from "./navigation";
 import { installPermalinkHandler } from "./permalinkHandler";

@@ -25,7 +25,7 @@ export function windowsPlatform(options: PlatformOptions): Platform {
       connectWindows(actions, icon && existsSync(icon) ? icon : undefined, options.clock),
     // Not through cmd, which would read an & in the address as its own.
     fallback: (url) => ["rundll32.exe", "url.dll,FileProtocolHandler", url],
-    install: () => install(options),
+    install: (slackLinks) => install(options, slackLinks),
     raise: () => Promise.resolve(void raiseWindow()),
     close: () => Promise.resolve(void closeWindow()),
     uninstall: () => uninstall(options),

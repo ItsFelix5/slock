@@ -6,10 +6,15 @@ on:
       - ".github/workflows/desktop.yml"
       - "packages/core/**"
       - "packages/installer/**"
+      - "packages/plugins/src/browser-login/**"
       - "packages/plugins/src/desktop/**"
+      - "packages/plugins/src/desktop-app"
+      - "packages/plugins/src/desktop-window/**"
       - "packages/plugins/src/message-links/**"
+      - "test/plugins/browser-login/**"
       - "test/plugins/desktop/**"
-      - "test/installer/retire.test.ts"
+      - "test/plugins/desktop-window/**"
+      - "test/installer/**"
 
 permissions:
   contents: read
@@ -36,13 +41,22 @@ jobs:
         run: >-
           bun test/support/ciReport.ts tests
           bun test --conditions browser --conditions development --timeout 30000
-          test/plugins/desktop test/plugins/message-links
-          test/installer/retire.test.ts
+          test/plugins/browser-login test/plugins/desktop test/plugins/desktop-window
+          test/plugins/message-links
+          test/installer/bootstrap.test.ts test/installer/retire.test.ts
+      # The way the docs install it: the script piped to Bun from outside any checkout.
+      - name: Install and update without a checkout
+        shell: bash
+        run: |
+          script="$PWD/packages/installer/src/bootstrap.ts"
+          cd "$RUNNER_TEMP"
+          SLOCK_REF=${{ github.sha }} bun run - install desktop-app --yes --force --dir "no checkout" < "$script"
+          bun "no checkout/plugin.js" update --yes
       - name: Build
         shell: bash
         run: >-
           bun test/support/ciReport.ts build
-          bun run plugin install core desktop curl-login --yes --force --compile --dir "$DIR"
+          bun run plugin install desktop-app --yes --force --compile --dir "$DIR"
       - name: Run the app
         if: runner.os != 'Linux'
         shell: bash

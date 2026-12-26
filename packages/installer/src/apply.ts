@@ -8,9 +8,13 @@ import { linkServer } from "./linkServer";
 import { PUBLIC_DIR } from "./paths";
 import type { Plan } from "./plan";
 import { writePrecompressed } from "./precompress";
+import { origin } from "./sources";
 import { type Unit, writeUnitManifest } from "./units";
 
-const SWAPPED = ["plugins", "client", "server.js", BINARY];
+// The instance's own way to update itself, and where it updates from.
+const UPDATER = "plugin.js";
+const ORIGIN = "slock.json";
+const SWAPPED = ["plugins", "client", "server.js", BINARY, UPDATER, ORIGIN];
 
 export const instancePaths = (dir: string) => ({
   data: join(dir, "data"),
@@ -103,6 +107,9 @@ async function assemble(dir: string, plan: Plan, compile: boolean): Promise<void
   const client = await linkClient(units, base, true);
   await linkServer(units, join(next, "server.js"));
   await writeClient(join(next, "client"), client);
+  const updater = await Bun.file(join(import.meta.dir, "bootstrap.ts")).text();
+  await Bun.write(join(next, UPDATER), new Bun.Transpiler({ loader: "ts" }).transformSync(updater));
+  await Bun.write(join(next, ORIGIN), JSON.stringify(await origin()));
   if (compile) await compileServer(next);
   await rm(join(next, "node_modules"), { force: true, recursive: true });
   await rm(join(next, "bun.lock"), { force: true });

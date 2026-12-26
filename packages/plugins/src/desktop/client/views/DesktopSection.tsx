@@ -1,6 +1,6 @@
 import { service } from "@slock/core/solid";
+import type { DesktopSettings } from "@slock/plugins/desktop-window/contract";
 import { InlineFeedback, Switch } from "@slock/ui";
-import type { DesktopSettings } from "../../protocol/wire";
 
 const feedback = service("feedback");
 

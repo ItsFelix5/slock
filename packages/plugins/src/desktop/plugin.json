@@ -4,7 +4,7 @@
   "name": "Desktop app",
   "requires": [
     "curl-login",
-    "message-links",
+    "desktop-window",
     "notification-groups",
     "notifications",
     "prefs",

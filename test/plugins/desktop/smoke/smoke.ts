@@ -57,7 +57,7 @@ const openLink = windows
     ? ["open", LINK]
     : ["xdg-open", LINK];
 
-const installed = await output([binary, "--install"]);
+const installed = await output([binary, "--install", "--slack-links"]);
 console.log(installed.text);
 check(installed.code === 0, "install");
 for (const path of artifacts) check(existsSync(path), `wrote ${path}`);

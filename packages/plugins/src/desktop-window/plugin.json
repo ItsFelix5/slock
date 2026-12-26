@@ -1,0 +1,6 @@
+{
+  "id": "desktop-window",
+  "hidden": true,
+  "name": "Desktop window",
+  "requires": ["realtime", "shell", "slack"]
+}

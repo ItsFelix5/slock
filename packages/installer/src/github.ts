@@ -1,5 +1,4 @@
-import { mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { extractRepo, resolveCommit } from "./bootstrap";
 
 type GithubRef = { owner: string; repo: string; ref?: string; subpath: string };
 
@@ -23,37 +22,12 @@ export function parseGithub(url: string, hashRef?: string): GithubRef {
 
 export type Download = { label: string; commit: string; bytes: number; root: string };
 
-async function getOk(url: string, accept?: string): Promise<Response> {
-  const response = await fetch(url, accept ? { headers: { accept } } : undefined);
-  if (!response.ok) throw new Error(`${url}: ${response.status} ${response.statusText}`);
-  return response;
-}
-
 export async function downloadRepo(
   { owner, ref, repo }: GithubRef,
   into: string,
 ): Promise<Download> {
   const base = `${owner}/${repo}`;
-  const commit = (
-    await (
-      await getOk(
-        `https://api.github.com/repos/${base}/commits/${ref ?? "HEAD"}`,
-        "application/vnd.github.sha",
-      )
-    ).text()
-  ).trim();
-  const tarball = await (
-    await getOk(`https://codeload.github.com/${base}/tar.gz/${commit}`)
-  ).blob();
-  const archive = new Bun.Archive(tarball);
-  const root = join(into, `${owner}-${repo}-${commit.slice(0, 7)}`);
-  await mkdir(root, { recursive: true });
-  await archive.extract(root);
-  const [top] = [...new Bun.Glob("*").scanSync({ cwd: root, onlyFiles: false })];
-  return {
-    bytes: tarball.size,
-    commit: commit.slice(0, 7),
-    label: `github.com/${base}`,
-    root: top ? join(root, top) : root,
-  };
+  const commit = await resolveCommit(base, ref ?? "HEAD");
+  const { bytes, root } = await extractRepo(base, commit, into);
+  return { bytes, commit: commit.slice(0, 7), label: `github.com/${base}`, root };
 }

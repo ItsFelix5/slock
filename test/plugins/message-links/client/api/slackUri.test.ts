@@ -41,6 +41,7 @@ test("reads the other documented forms", () => {
 test("leaves apps to their plugin, and says when it cannot open something", () => {
   expect(parseSlackUri("slack://app?team=T1&id=A1")).toBeNull();
   expect(parseSlackUri("https://slack.com")).toBeNull();
-  expect(href("slack://T1/magic-login/abc")).toBe("unsupported");
+  // Signing in handles these itself.
+  expect(parseSlackUri("slack://T1/magic-login/abc")).toBeNull();
   expect(href("slack://channel?id=nope")).toBe("unsupported");
 });

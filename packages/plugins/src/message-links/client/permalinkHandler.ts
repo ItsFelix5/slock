@@ -8,10 +8,9 @@ import { conversationAccess } from "@slock/plugins/dms/client/api/conversationAc
 import { fetchPermalinkMessage } from "@slock/plugins/slack/client/api";
 import { getActiveAccountId, listAccounts, switchAccount } from "@slock/slack/client";
 import type { ChannelId, Ts } from "@slock/types";
-import { onLinkClick, opensBeside } from "@slock/ui/linkClick";
+import { onLinkClick, openLink, opensBeside } from "@slock/ui/linkClick";
 import { createEffect, onSettled } from "solid-js";
 import { fromWebSlock, takeSharedProtocolLink } from "./api/incomingLinks";
-import { openLink } from "./api/openLink";
 import {
   createSlackPermalinkOpener,
   navigateToSlackPermalink,

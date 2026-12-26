@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
-import { quitHandler, showHandler } from "../../../../packages/plugins/src/desktop/client/show";
-import { RAISE_TITLE, showEvent } from "../../../../packages/plugins/src/desktop/protocol/wire";
+import { showEvent } from "../../../packages/plugins/src/desktop/protocol/wire";
+import { quitHandler, showHandler } from "../../../packages/plugins/src/desktop-window/client/show";
+import { RAISE_TITLE } from "../../../packages/plugins/src/desktop-window/contract";
 
 function harness(focused: boolean) {
   const log: string[] = [];

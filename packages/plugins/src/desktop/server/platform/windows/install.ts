@@ -1,11 +1,10 @@
 import { mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { pngToIco } from "../icon";
-import type { PlatformOptions, Run } from "../platform";
+import { type PlatformOptions, type Run, schemesFor } from "../platform";
 
 const RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const RUN_VALUE = "Slock";
-const SCHEMES = ["slack", "web+slock"];
 const classKey = (scheme: string) => `HKCU\\Software\\Classes\\${scheme}`;
 
 const quote = (part: string) => `"${part}"`;
@@ -41,7 +40,15 @@ function mustRun(run: Run) {
 // The link comes after `--`, where nothing in it can be mistaken for a flag.
 export const protocolCommand = (self: string[]) => commandLine(self, ["--app", "--", '"%1"']);
 
-export async function install({ env, icon, run, self }: PlatformOptions) {
+// Another app may have taken the scheme since, and that registration is not ours to remove.
+async function release({ run, self }: PlatformOptions, scheme: string) {
+  const command = `${classKey(scheme)}\\shell\\open\\command`;
+  if ((await run(["reg", "query", command, "/f", self[0] ?? "", "/d"])) === 0)
+    await run(["reg", "delete", classKey(scheme), "/f"]);
+}
+
+export async function install(options: PlatformOptions, slackLinks: boolean) {
+  const { env, icon, run, self } = options;
   const paths = installPaths(env);
   const must = mustRun(run);
   if (icon) {
@@ -56,7 +63,8 @@ export async function install({ env, icon, run, self }: PlatformOptions) {
   });
   const set = (key: string, value: string, name?: string) =>
     must(["reg", "add", key, ...(name === undefined ? ["/ve"] : ["/v", name]), "/d", value, "/f"]);
-  for (const scheme of SCHEMES) {
+  if (!slackLinks) await release(options, "slack");
+  for (const scheme of schemesFor(slackLinks)) {
     await set(classKey(scheme), `URL:${scheme}`);
     await set(classKey(scheme), "", "URL Protocol");
     if (icon) await set(`${classKey(scheme)}\\DefaultIcon`, paths.icon);
@@ -64,23 +72,13 @@ export async function install({ env, icon, run, self }: PlatformOptions) {
   }
 }
 
-export async function uninstall({ env, run, self }: PlatformOptions) {
+export async function uninstall(options: PlatformOptions) {
+  const { env, run } = options;
   const paths = installPaths(env);
   await rm(paths.shortcut, { force: true });
   await rm(paths.icon, { force: true });
   await run(["reg", "delete", RUN_KEY, "/v", RUN_VALUE, "/f"]);
-  for (const scheme of SCHEMES) {
-    // Another app may have taken the scheme since, and that registration is not ours to remove.
-    const ours = await run([
-      "reg",
-      "query",
-      `${classKey(scheme)}\\shell\\open\\command`,
-      "/f",
-      self[0] ?? "",
-      "/d",
-    ]);
-    if (ours === 0) await run(["reg", "delete", classKey(scheme), "/f"]);
-  }
+  for (const scheme of schemesFor(true)) await release(options, scheme);
 }
 
 export function autostart({ run, self }: PlatformOptions) {

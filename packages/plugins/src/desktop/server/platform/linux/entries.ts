@@ -23,20 +23,22 @@ function quote(arg: string) {
   return `"${arg.replace(/["`$\\]/g, "\\$&").replaceAll("%", "%%")}"`;
 }
 
-// `link` makes this the handler for slack:// addresses, passed where no flag can follow them.
+// `schemes` makes this the handler for those addresses, passed where no flag can follow them.
 export function desktopEntry(
   command: string[],
   icon: string | undefined,
-  { link = false } = {},
+  { schemes = [] }: { schemes?: string[] } = {},
 ): string {
-  const exec = [...command.map(quote), ...(link ? ["--", "%u"] : [])];
+  const exec = [...command.map(quote), ...(schemes.length ? ["--", "%u"] : [])];
   return [
     "[Desktop Entry]",
     "Type=Application",
     "Name=Slock",
     `Exec=${exec.join(" ")}`,
     ...(icon ? [`Icon=${icon}`] : []),
-    ...(link ? ["MimeType=x-scheme-handler/slack;x-scheme-handler/web+slock;"] : []),
+    ...(schemes.length
+      ? [`MimeType=${schemes.map((scheme) => `x-scheme-handler/${scheme};`).join("")}`]
+      : []),
     "Terminal=false",
     "Categories=Network;Chat;",
     "",

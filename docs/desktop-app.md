@@ -8,20 +8,45 @@ your browser.
 
 ## Install
 
-Needs Bun 1.5 and a Chromium-based browser.
+Needs Bun 1.5 and a Chromium-based browser. No git, and no checkout of this repository.
 
 ```sh
-bun plugin install core desktop curl-login --compile --dir ~/slock
-~/slock/slock --install   # app menu entry and slack:// links
+curl -fsSL https://raw.githubusercontent.com/itsfelix5/slock/HEAD/packages/installer/src/bootstrap.ts |
+  bun run - install desktop-app --compile --dir ~/slock
+~/slock/slock --install   # app menu entry, asks about slack:// links
 ~/slock/slock --app
 ```
 
-`curl-login` is how you sign in: you paste a request copied from your browser's devtools. The build
-refuses to go without a sign-in plugin. In the Hack Club Slack, add `hackclub-login` for email codes.
+On Windows, in PowerShell, the first command is
+`irm <the same address> | bun run - install desktop-app --compile --dir $HOME\slock`, and the
+program is `slock.exe`. `--compile` is optional. Without it, run `bun ~/slock/server.js --app`; it
+uses about 15 MB more memory. Once an instance has a binary, later installs and updates rebuild it.
 
-On Windows the program is `slock.exe`. `--compile` is optional. Without it, run
-`bun ~/slock/server.js --app`; it uses about 15 MB more memory. Once an instance has a binary,
-later installs and updates rebuild it.
+## Update and plugins
+
+```sh
+bun ~/slock/plugin.js update                  # everything, external plugins too
+bun ~/slock/plugin.js update <id>             # one plugin
+bun ~/slock/plugin.js install <id|path|url>   # add one, from slock or from elsewhere
+bun ~/slock/plugin.js uninstall <id>
+bun ~/slock/plugin.js list
+```
+
+Each run downloads slock from GitHub into a temporary folder, builds the instance with it and
+deletes it. `--ref <branch|tag|commit>` takes another version, and the instance remembers it.
+External plugins are fetched again from the address they were installed from. Start Slock again
+afterwards: the new build takes over from the running one, and the open window reloads.
+
+## Signing in
+
+- **Your browser.** "Sign in with your browser" opens Slack's sign-in page. It ends on a `slack://`
+  link that the app trades for a session. If Slock does not own `slack://`, paste that link.
+- **A copied request** (`curl-login`): you paste a request from your browser's devtools.
+- In the Hack Club Slack, add `hackclub-login` for email codes.
+
+Browser sign-in does what Slack's own desktop app does, which Slack does not document, so it can
+stop working. A sign-in link that arrives unasked waits for you to confirm it, so that a page
+cannot sign you into somebody else's account by opening one.
 
 | Flag | |
 |---|---|
@@ -29,13 +54,10 @@ later installs and updates rebuild it.
 | `--background` | No window at first, and stay running even without a tray. Used at login |
 | `--browser=<path>` | Which browser to use, or set `SLOCK_BROWSER` |
 | `--install`, `--uninstall` | Add or remove the app menu entry, `slack://` and login entries |
+| `--slack-links`, `--no-slack-links` | With `--install`, take `slack://` or not, without asking |
 | `-- <link>` | Open a `slack://` link. Nothing after `--` is read as a flag |
 
 Without one of these flags the plugin does nothing, so it is harmless on a shared server.
-
-To update, `git pull`, run `bun plugin update --dir ~/slock` and start Slock again. The new build
-takes over from the running one, and the open window reloads. See
-[desktop-updates.md](desktop-updates.md) for the plan to automate this.
 
 "Notify me when Slock is closed", in Settings under Notifications, starts Slock at login and keeps
 your sign-in so it can notify you. It is off until you turn it on.
@@ -80,9 +102,9 @@ Where it could not be raised, the page shows an "already open" notification to c
 
 ## slack:// links
 
-`--install` makes the app the handler for `slack://`, **in place of the official Slack app** if you
-have it. `--uninstall` gives it back. The same links work when clicked inside a message, in the app
-and in the web app.
+`--install` asks whether the app should handle `slack://` **in place of the official Slack app**.
+Without an answer, as in a script, it does not. `--uninstall` gives it back. The same links work
+when clicked inside a message, in the app and in the web app.
 
 | Link | Opens |
 |---|---|
@@ -92,8 +114,8 @@ and in the web app.
 | `slack://app?team=&id=` | The app, with `&tab=home` its Home tab |
 | `slack://open` | The window |
 
-A link into another workspace you are signed in to switches to it. The official app's sign-in links
-(`slack://…/magic-login/…`) are not supported.
+A link into another workspace you are signed in to switches to it. Sign-in links
+(`slack://…/magic-login/…`) sign you in.
 
 ## Cost
 
@@ -162,7 +184,7 @@ signed in to Slack and cannot click anything. These still need a real machine:
 - The tray icon on KDE, on GNOME with its extension, and on others.
 - Raising the window.
 - The Linux keyring entry. Those for macOS and Windows are tested.
-- Every sign-in method from `slock.localhost`.
+- Every sign-in method from `slock.localhost`. Browser sign-in has only met a fake Slack.
 - Real Slack.
 
 ## Later

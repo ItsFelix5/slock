@@ -9,6 +9,13 @@ export function handleLink(
   return [...handlers].some((handle) => handle(anchor, event));
 }
 
+// Opens an address the way clicking it in a message would.
+export function openLink(href: string): boolean {
+  const anchor = document.createElement("a");
+  anchor.href = href;
+  return handleLink(anchor);
+}
+
 export function opensBeside(event: MouseEvent): boolean {
   return event.shiftKey || event.ctrlKey || event.metaKey || event.button === 1;
 }

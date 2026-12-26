@@ -32,15 +32,26 @@ type Located = {
   from(dir: string): string;
 };
 
+// What git says, or nothing where there is no git or no repository.
+async function git(dir: string, ...args: string[]): Promise<string | undefined> {
+  if (!Bun.which("git")) return;
+  const child = Bun.spawn(["git", "-C", dir, ...args], { stderr: "ignore", stdout: "pipe" });
+  const output = (await new Response(child.stdout).text()).trim();
+  return (await child.exited) === 0 ? output : undefined;
+}
+
 async function gitCommit(dir: string): Promise<string> {
-  const run = (...args: string[]) =>
-    Bun.spawn(["git", "-C", dir, ...args], { stderr: "ignore", stdout: "pipe" });
-  const head = run("rev-parse", "--short", "HEAD");
-  const sha = (await new Response(head.stdout).text()).trim();
-  if ((await head.exited) !== 0) return "local";
-  const status = run("status", "--porcelain", "--", ".");
-  const dirty = (await new Response(status.stdout).text()).trim() !== "";
-  return dirty ? `${sha}+dirty` : sha;
+  const sha = await git(dir, "rev-parse", "--short", "HEAD");
+  if (!sha) return "local";
+  return (await git(dir, "status", "--porcelain", "--", ".")) ? `${sha}+dirty` : sha;
+}
+
+// Where an instance's later updates come from: what was downloaded, or this checkout's branch.
+export async function origin() {
+  return {
+    ref: Bun.env.SLOCK_REF ?? (await git(REPO, "rev-parse", "--abbrev-ref", "HEAD")) ?? "HEAD",
+    repo: Bun.env.SLOCK_REPO ?? "itsfelix5/slock",
+  };
 }
 
 export async function openSession(): Promise<Session> {
@@ -48,7 +59,7 @@ export async function openSession(): Promise<Session> {
   return {
     cleanup: () => rm(tmp, { force: true, recursive: true }),
     downloads: [],
-    slock: await gitCommit(REPO),
+    slock: Bun.env.SLOCK_COMMIT ?? (await gitCommit(REPO)),
     tmp,
   };
 }
