@@ -169,7 +169,7 @@ async function start(
       build,
       // The windows stay open, and carry on with the process that replaces this one.
       replaced: () => void env.setTimeout(() => process.exit(0), 200),
-      state: () => ({ window: lifecycle.hasWindow() }),
+      state: () => ({ tray: shell.trayShown(), window: lifecycle.hasWindow() }),
       viewed: lifecycle.viewed,
       pageReady: lifecycle.ready,
       session,

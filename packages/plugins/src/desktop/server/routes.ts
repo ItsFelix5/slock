@@ -12,7 +12,7 @@ export function desktopRoutes(deps: {
   pageReady: () => void;
   // Another start of the app, handing over what it was asked to do.
   asked: (url: string | undefined) => void;
-  state: () => { window: boolean };
+  state: () => { tray: boolean; window: boolean };
   build: number;
   // A different build has started and is taking over.
   replaced: () => void;
