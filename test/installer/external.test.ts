@@ -52,6 +52,13 @@ test(
     commit = "b".repeat(40);
     await run("update");
     expect(await installed()).toBe("bbbbbbb");
+
+    const before = Bun.env.SLOCK_REF;
+    Bun.env.SLOCK_REF = "next";
+    await run("update");
+    if (before === undefined) delete Bun.env.SLOCK_REF;
+    else Bun.env.SLOCK_REF = before;
+    expect(await Bun.file(join(instance, "slock.json")).json()).toMatchObject({ ref: "next" });
   },
   BUILD_TIMEOUT,
 );

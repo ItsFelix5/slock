@@ -119,6 +119,12 @@ async function assemble(dir: string, plan: Plan, compile: boolean): Promise<void
   );
 }
 
+// A ref with nothing new to build is still the one later updates should follow.
+export async function followOrigin(dir: string): Promise<void> {
+  const file = join(instancePaths(dir).root, ORIGIN);
+  if (existsSync(file)) await Bun.write(file, JSON.stringify(await origin()));
+}
+
 export async function applyPlan(dir: string, plan: Plan, compile = false): Promise<void> {
   const { next, previous, root } = instancePaths(dir);
   await recover(dir);

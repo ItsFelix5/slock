@@ -1,8 +1,8 @@
 import { resolve } from "node:path";
-import { applyPlan, instancePaths, recover } from "./apply";
+import { applyPlan, followOrigin, instancePaths, recover } from "./apply";
 import { buildPlugin } from "./buildPlugin";
 import { confirmPlan, formatBytes, type Prompter } from "./confirm";
-import { buildPlan, type Plan, sameContent } from "./plan";
+import { buildPlan, hasChanges, type Plan, sameContent } from "./plan";
 import { type Candidate, openSession, resolveSpec, type Session } from "./sources";
 import { type Command, parseTargets, type Spec } from "./spec";
 import { type Staged, stage } from "./stage";
@@ -49,7 +49,10 @@ async function run(
   const session = await openSession();
   try {
     const plan = await makePlan(await readUnits(instancePaths(dir).plugins), session);
-    if (!(await confirmPlan(plan, prompter, command.yes))) return;
+    if (!(await confirmPlan(plan, prompter, command.yes))) {
+      if (!hasChanges(plan)) await followOrigin(dir);
+      return;
+    }
     await applyPlan(dir, plan, command.compile);
   } finally {
     await session.cleanup();
