@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  CHECK_AFTER,
   createListener,
   launchUrl,
 } from "../../../../packages/plugins/src/desktop/server/listener";
@@ -8,7 +9,7 @@ import type { Session } from "../../../../packages/plugins/src/desktop/server/se
 import { createFakeEnv } from "../../../support/core";
 import { session } from "./fixtures";
 
-function harness(current: Session) {
+function harness(current: Session, expired = false) {
   const env = createFakeEnv();
   const notices: Notice[] = [];
   let socket: { send(data: string): void } | undefined;
@@ -23,6 +24,7 @@ function harness(current: Session) {
       },
     },
     notify: (notice) => notices.push(notice),
+    signedOut: () => Promise.resolve(expired),
   });
   listener.start(current);
   return {
@@ -57,6 +59,7 @@ test("builds the address a new window opens a link with", () => {
   const link = "slack://channel?id=C0000000001&message=1700000009.000100";
   expect(new URL(launchUrl(origin, link)).searchParams.get("url")).toBe(link);
   expect(launchUrl(origin, undefined)).toBe(origin);
+  expect(launchUrl(origin, undefined, "/C0000000001")).toBe(`${origin}/C0000000001`);
 });
 
 test("follows the page's rules", () => {
@@ -96,4 +99,15 @@ test("does not connect when notifications are off, and lets go when stopped", ()
   expect(on.listening()).toBe(true);
   on.listener.stop();
   expect(on.listening()).toBe(false);
+});
+
+test("says so once when Slack no longer takes the sign-in, and stays quiet when offline", async () => {
+  for (const expired of [true, false]) {
+    const { listening, notices, receive } = harness(session(), expired);
+    for (let tries = 0; tries < CHECK_AFTER; tries++)
+      receive({ connected: false, type: "_status" });
+    await Bun.sleep(0);
+    expect(notices.map(({ title }) => title)).toEqual(expired ? ["Signed out of Slack"] : []);
+    expect(listening()).toBe(!expired);
+  }
 });

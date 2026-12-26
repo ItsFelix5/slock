@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Platform, PlatformOptions } from "../platform";
 import { autostart, install, uninstall } from "./install";
-import { raiseWindow } from "./raise";
+import { closeWindow, raiseWindow } from "./raise";
 import { connectWindows } from "./shell";
 
 const BROWSERS = [
@@ -27,6 +27,7 @@ export function windowsPlatform(options: PlatformOptions): Platform {
     fallback: (url) => ["rundll32.exe", "url.dll,FileProtocolHandler", url],
     install: () => install(options),
     raise: () => Promise.resolve(void raiseWindow()),
+    close: () => Promise.resolve(void closeWindow()),
     uninstall: () => uninstall(options),
   };
 }

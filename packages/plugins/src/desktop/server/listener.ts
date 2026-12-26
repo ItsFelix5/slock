@@ -27,9 +27,12 @@ function notificationEvent(event: Record<string, unknown>): DesktopNotificationE
   };
 }
 
-// The address that opens a new window, on the linked message if there is one.
-export function launchUrl(origin: string, link: string | undefined) {
-  return link ? `${origin}/?url=${encodeURIComponent(link)}` : origin;
+// Failed connections before asking Slack whether the sign-in is still good.
+export const CHECK_AFTER = 4;
+
+// The address that opens a new window: on the linked message, or where the last one was.
+export function launchUrl(origin: string, link: string | undefined, view?: string) {
+  return link ? `${origin}/?url=${encodeURIComponent(link)}` : `${origin}${view ?? ""}`;
 }
 
 function messageLink(channelId: ChannelId, ts: Ts, threadTs: Ts | undefined) {
@@ -71,6 +74,7 @@ export function createListener(deps: {
   env: Env;
   gateway: Gateway;
   notify: (notice: Notice) => void;
+  signedOut: (creds: Credentials) => Promise<boolean>;
 }) {
   let socket: Socket | undefined;
 
@@ -79,18 +83,37 @@ export function createListener(deps: {
     socket = undefined;
   }
 
+  // Without this an expired sign-in would only ever look like a quiet day.
+  async function check(current: Socket, creds: Credentials) {
+    if (!(await deps.signedOut(creds).catch(() => false)) || socket !== current) return;
+    stop();
+    deps.notify({
+      body: "Open Slock to sign in again.",
+      title: "Signed out of Slack",
+      url: undefined,
+    });
+  }
+
   function start(session: Session) {
     stop();
     if (!session.snapshot.enabled) return;
     const read = createReader(session, deps.env);
-    socket = {
+    let failures = 0;
+    const opened: Socket = {
       send: (data) => {
         const event: unknown = JSON.parse(data);
-        const notice = isRecord(event) ? read(event) : undefined;
+        if (!isRecord(event)) return;
+        if (event.type === "_status") {
+          failures = event.connected === true ? 0 : failures + 1;
+          if (failures > 0 && failures % CHECK_AFTER === 0) void check(opened, session.creds);
+          return;
+        }
+        const notice = read(event);
         if (notice) deps.notify(notice);
       },
     };
-    deps.gateway.open(socket, session.creds);
+    socket = opened;
+    deps.gateway.open(opened, session.creds);
   }
 
   return { start, stop };

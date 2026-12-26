@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { showHandler } from "../../../../packages/plugins/src/desktop/client/show";
+import { quitHandler, showHandler } from "../../../../packages/plugins/src/desktop/client/show";
 import { RAISE_TITLE, showEvent } from "../../../../packages/plugins/src/desktop/protocol/wire";
 
 function harness(focused: boolean) {
@@ -54,4 +54,20 @@ test("keeps that title while opening the link changes it, then lets the change t
   await Bun.sleep(5);
   titles.push(document.title);
   expect(titles).toEqual([RAISE_TITLE, "random"]);
+});
+
+test("closes itself on quit, under a title the app can find it by", () => {
+  const log: string[] = [];
+  const waiting: (() => void)[] = [];
+  const run = quitHandler({
+    close: () => log.push(`close as ${document.title}`),
+    gone: () => log.push("gone"),
+    later: (next) => waiting.push(next),
+  });
+  document.title = "general";
+  run(showEvent(undefined));
+  run({ type: "desktop_quit" });
+  for (const next of waiting.splice(0)) next();
+  expect(log).toEqual(["gone", `close as ${RAISE_TITLE}`]);
+  expect(document.title).toBe("general");
 });

@@ -1,13 +1,15 @@
 import type { Env, TimerHandle } from "@slock/core";
-import { showEvent } from "../protocol/wire";
+import { quitEvent, showEvent } from "../protocol/wire";
 
 // Long enough for a reload to reconnect before anything happens.
-export const LISTEN_AFTER_MS = 5000;
+export const LISTEN_AFTER_MS = 1500;
 export const EXIT_AFTER_MS = 30_000;
 // A browser starting up takes a while to connect, and asking again meanwhile must not add a window.
 export const OPENING_MS = 8000;
 // The page needs a moment to take its new title before the window can be found by it.
 export const RAISE_MS = 300;
+// Time for a window that was asked to close to go.
+export const CLOSE_MS = 500;
 
 export type AppWindow = { send(data: string): unknown };
 
@@ -15,7 +17,9 @@ export type AppWindow = { send(data: string): unknown };
 export function createLifecycle(deps: {
   env: Env;
   exit: () => void;
-  launch: (url: string | undefined) => void;
+  close: () => void;
+  // `view` is where the last window was, for when there is no link to open instead.
+  launch: (url: string | undefined, view: string | undefined) => void;
   listen: () => void;
   raise: () => void;
   remember: (open: boolean) => void;
@@ -29,6 +33,8 @@ export function createLifecycle(deps: {
   let exitTimer: TimerHandle | undefined;
   let openingUntil = 0;
   let waiting: string | undefined;
+  let view: string | undefined;
+  let quitting = false;
 
   function cancel() {
     env.clearTimeout(listenTimer);
@@ -61,7 +67,22 @@ export function createLifecycle(deps: {
         return;
       }
       openingUntil = env.now() + OPENING_MS;
-      deps.launch(url);
+      deps.launch(url, view);
+    },
+    viewed(path: string | undefined) {
+      view = path;
+    },
+    // A window left behind would be a page with nothing behind it.
+    quit() {
+      cancel();
+      quitting = true;
+      if (windows.size === 0) return deps.exit();
+      for (const window of windows) window.send(JSON.stringify(quitEvent()));
+      // The page needs a moment to close itself, or to take the title it can be found by.
+      env.setTimeout(() => {
+        if (windows.size > 0) deps.close();
+        env.setTimeout(deps.exit, CLOSE_MS);
+      }, RAISE_MS);
     },
     // The page can act on messages now, not merely receive them.
     ready() {
@@ -79,7 +100,7 @@ export function createLifecycle(deps: {
     closed(window: AppWindow) {
       if (!windows.delete(window) || windows.size > 0) return;
       deps.remember(false);
-      idle();
+      if (!quitting) idle();
     },
   };
 }

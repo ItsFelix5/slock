@@ -1,5 +1,6 @@
 import type { Pointer } from "bun:ffi";
 import type { Env } from "@slock/core";
+import { iconPng } from "../icon";
 import { openWin32, type Win32, wide } from "./ffi";
 import { CALLBACK_MESSAGE, iconData, NIM } from "./notifyData";
 
@@ -33,9 +34,11 @@ function createMenu({ ptr, user32 }: Win32) {
 export function createTray(png: Uint8Array | undefined, clock: Clock, events: TrayEvents) {
   const win32 = openWin32();
   const { JSCallback, ptr, shell32, user32 } = win32;
-  const hicon =
-    (png && user32.CreateIconFromResourceEx(ptr(png), png.length, 1, 0x30000, 16, 16, 0)) ||
-    user32.LoadIconW(null, STOCK_APPLICATION_ICON);
+  const load = (image: Uint8Array) =>
+    user32.CreateIconFromResourceEx(ptr(image), image.length, 1, 0x30000, 16, 16, 0);
+  const hicon = (png && load(png)) || user32.LoadIconW(null, STOCK_APPLICATION_ICON);
+  const missed = load(iconPng(32, true));
+  let marked = false;
   const restarted = user32.RegisterWindowMessageW(ptr(wide("TaskbarCreated")));
   const menu = createMenu(win32);
   const data = iconData("slock");
@@ -118,6 +121,12 @@ export function createTray(png: Uint8Array | undefined, clock: Clock, events: Tr
     shown: () => added,
     notify(balloon: Buffer): boolean {
       return shell32.Shell_NotifyIconW(NIM.modify, ptr(balloon)) !== 0;
+    },
+    unread(on: boolean) {
+      if (on === marked) return;
+      marked = on;
+      data.writeBigUInt64LE(BigInt((on ? missed : hicon) ?? 0), 32);
+      if (added) shell32.Shell_NotifyIconW(NIM.modify, ptr(data));
     },
     remove() {
       clock.clearInterval(pump);

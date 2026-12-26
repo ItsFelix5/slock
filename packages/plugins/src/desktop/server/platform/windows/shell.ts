@@ -27,5 +27,6 @@ export async function connectWindows(
         : Promise.reject(new Error("Shell_NotifyIconW refused the notification"));
     },
     trayShown: tray.shown,
+    unread: tray.unread,
   };
 }

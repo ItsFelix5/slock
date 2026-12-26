@@ -23,14 +23,22 @@ async function connect({ activate, quit }: ShellActions): Promise<Shell> {
   const bus = await connectSession().catch((error) => {
     console.error("no session bus, so no tray or background notifications", error);
   });
-  if (!bus) return { close: () => {}, notify: undefined, trayShown: () => false };
+  if (!bus) return { close: () => {}, notify: undefined, trayShown: () => false, unread: () => {} };
   const notify = await createNotifier(bus, activate).catch(() => undefined);
   const tray = await createTray(bus, { open: () => activate(), quit }).catch(() => undefined);
-  return { close: bus.close, notify, trayShown: () => !!tray?.shown() };
+  return {
+    close: bus.close,
+    notify,
+    trayShown: () => !!tray?.shown(),
+    unread: (on) => tray?.unread(on),
+  };
 }
 
 export function linuxPlatform({ env, icon, run, self }: PlatformOptions): Platform {
   const paths = entryPaths(env);
+  const wmctrl = async (action: string) => {
+    if (env.DISPLAY && !env.WAYLAND_DISPLAY) await run(["wmctrl", "-x", action, "slock.localhost"]);
+  };
   return {
     autostart: {
       enabled: () => Promise.resolve(existsSync(paths.autostart)),
@@ -51,9 +59,8 @@ export function linuxPlatform({ env, icon, run, self }: PlatformOptions): Platfo
       await writeEntry(paths.launcher, undefined);
       await writeEntry(paths.autostart, undefined);
     },
-    // Only X11 lets another program raise a window. On Wayland the page asks for a click instead.
-    async raise() {
-      if (env.DISPLAY && !env.WAYLAND_DISPLAY) await run(["wmctrl", "-x", "-a", "slock.localhost"]);
-    },
+    // Only X11 lets another program touch a window. On Wayland the page asks for a click instead.
+    raise: () => wmctrl("-a"),
+    close: () => wmctrl("-c"),
   };
 }

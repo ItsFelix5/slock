@@ -9,6 +9,7 @@ on:
       - "packages/plugins/src/desktop/**"
       - "packages/plugins/src/message-links/**"
       - "test/plugins/desktop/**"
+      - "test/installer/retire.test.ts"
 
 permissions:
   contents: read
@@ -36,11 +37,12 @@ jobs:
           bun test/support/ciReport.ts tests
           bun test --conditions browser --conditions development --timeout 30000
           test/plugins/desktop test/plugins/message-links
+          test/installer/retire.test.ts
       - name: Build
         shell: bash
         run: >-
           bun test/support/ciReport.ts build
-          bun run plugin install core desktop --yes --force --compile --dir "$DIR"
+          bun run plugin install core desktop curl-login --yes --force --compile --dir "$DIR"
       - name: Run the app
         if: runner.os != 'Linux'
         shell: bash

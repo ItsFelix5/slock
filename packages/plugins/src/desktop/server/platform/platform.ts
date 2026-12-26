@@ -8,6 +8,8 @@ export type Shell = {
   notify: ((notice: Notice) => Promise<void>) | undefined;
   // True while there is an icon to quit the app from.
   trayShown: () => boolean;
+  // Marks the icon, for notifications that came while no window was open.
+  unread: (on: boolean) => void;
   close: () => void;
 };
 
@@ -27,6 +29,8 @@ export type Platform = {
   uninstall: () => Promise<void>;
   // Best effort: brings the open window in front of the others.
   raise: () => Promise<void>;
+  // Best effort: closes it, which the page cannot do itself once it has navigated.
+  close: () => Promise<void>;
   connect: (actions: ShellActions) => Promise<Shell>;
 };
 

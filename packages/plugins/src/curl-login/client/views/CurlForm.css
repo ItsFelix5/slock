@@ -1,0 +1,8 @@
+/* "or" only makes sense after another way to sign in. */
+.curl-divider:first-child::first-letter {
+  text-transform: uppercase;
+}
+
+.curl-divider:not(:first-child)::before {
+  content: "or ";
+}

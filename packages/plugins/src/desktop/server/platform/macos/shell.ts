@@ -14,6 +14,18 @@ function run(argv) {
     methods: {
       "open:": { types: ["void", ["id"]], implementation: () => say("open") },
       "quit:": { types: ["void", ["id"]], implementation: () => say("quit") },
+      "read:": {
+        types: ["void", ["id"]],
+        implementation: (note) => {
+          const data = note.userInfo.objectForKey($.NSFileHandleNotificationDataItem);
+          if (Number(data.length) === 0) return;
+          const text = $.NSString.alloc.initWithDataEncoding(data, $.NSUTF8StringEncoding).js;
+          const marked = text.trim().split("\\n").pop() === "unread 1";
+          item.button.title = $(marked ? "●" : image.isNil() ? "slock" : "");
+          say(marked ? "marked" : "cleared");
+          input.readInBackgroundAndNotify;
+        },
+      },
       "check:": {
         types: ["void", ["id"]],
         implementation: () => { if ($.getppid() === 1) app.terminate(app); },
@@ -21,6 +33,7 @@ function run(argv) {
     },
   });
   const target = $.SlockTray.alloc.init;
+  const input = $.NSFileHandle.fileHandleWithStandardInput;
   const item = $.NSStatusBar.systemStatusBar.statusItemWithLength(-1);
   const image = $.NSImage.alloc.initWithContentsOfFile($(argv[0] || ""));
   if (image.isNil()) item.button.title = $("slock");
@@ -36,6 +49,10 @@ function run(argv) {
   }
   item.menu = menu;
   $.NSTimer.scheduledTimerWithTimeIntervalTargetSelectorUserInfoRepeats(2, target, "check:", $(), true);
+  $.NSNotificationCenter.defaultCenter.addObserverSelectorNameObject(
+    target, "read:", $.NSFileHandleReadCompletionNotification, input,
+  );
+  input.readInBackgroundAndNotify;
   say("ready");
   app.run;
 }
@@ -74,7 +91,7 @@ export function connectMac(
   let shown = false;
   const tray = Bun.spawn(
     ["/usr/bin/osascript", "-l", "JavaScript", "-e", TRAY_SCRIPT, icon ?? ""],
-    { stderr: "inherit", stdin: "ignore", stdout: "pipe" },
+    { stderr: "inherit", stdin: "pipe", stdout: "pipe" },
   );
   void lines(tray.stdout, (line) => {
     if (line === "ready") shown = true;
@@ -86,5 +103,12 @@ export function connectMac(
   });
   const stop = () => tray.kill();
   process.on("exit", stop);
-  return Promise.resolve({ close: stop, notify, trayShown: () => shown });
+  let marked = false;
+  const unread = (on: boolean) => {
+    if (on === marked || !shown) return;
+    marked = on;
+    tray.stdin.write(`unread ${on ? 1 : 0}\n`);
+    tray.stdin.flush();
+  };
+  return Promise.resolve({ close: stop, notify, trayShown: () => shown, unread });
 }

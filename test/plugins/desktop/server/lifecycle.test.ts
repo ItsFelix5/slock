@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import {
+  CLOSE_MS,
   createLifecycle,
   EXIT_AFTER_MS,
   LISTEN_AFTER_MS,
@@ -13,8 +14,9 @@ function harness(staysAlive = true) {
   const log: string[] = [];
   const lifecycle = createLifecycle({
     env,
+    close: () => log.push("close"),
     exit: () => log.push("exit"),
-    launch: (url) => log.push(`launch ${url ?? ""}`.trim()),
+    launch: (url, view) => log.push(`launch ${url ?? view ?? ""}`.trim()),
     listen: () => log.push("listen"),
     raise: () => log.push("raise"),
     remember: (open) => log.push(open ? "remember" : "forget"),
@@ -98,4 +100,35 @@ test("exits when nothing would show that it is still running", () => {
   lifecycle.idle();
   env.advance(EXIT_AFTER_MS);
   expect(log).toEqual(["listen", "exit"]);
+});
+
+test("opens where the last window was, unless there is a link", () => {
+  const { env, launches, lifecycle } = harness();
+  lifecycle.viewed("/C1");
+  lifecycle.open();
+  env.advance(OPENING_MS);
+  lifecycle.open(link);
+  expect(launches()).toEqual(["launch /C1", `launch ${link}`]);
+});
+
+test("closes the window before quitting, and not one that closed itself", () => {
+  for (const closesItself of [false, true]) {
+    const { env, lifecycle, log, window } = harness();
+    const open = window();
+    lifecycle.opened(open);
+    log.length = 0;
+    lifecycle.quit();
+    expect(open.sent).toEqual([{ type: "desktop_quit" }]);
+    if (closesItself) lifecycle.closed(open);
+    env.advance(RAISE_MS);
+    env.advance(CLOSE_MS);
+    env.advance(EXIT_AFTER_MS);
+    expect(log).toEqual(closesItself ? ["forget", "exit"] : ["close", "exit"]);
+  }
+});
+
+test("quits at once with no window", () => {
+  const { lifecycle, log } = harness();
+  lifecycle.quit();
+  expect(log).toEqual(["exit"]);
 });

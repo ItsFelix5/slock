@@ -3,6 +3,7 @@
   "category": "Notifications",
   "name": "Desktop app",
   "requires": [
+    "curl-login",
     "message-links",
     "notification-groups",
     "notifications",

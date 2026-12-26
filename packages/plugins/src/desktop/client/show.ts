@@ -48,6 +48,22 @@ export function showHandler(deps: {
   };
 }
 
+// The app is quitting. A page may only close itself before it has navigated anywhere, so the
+// app closes it from outside, and this says why if neither works.
+export function quitHandler(deps: {
+  close: () => void;
+  gone: () => void;
+  later: (run: () => void, ms: number) => void;
+}) {
+  return (event: GatewayEvent) => {
+    if (event.type !== "desktop_quit") return;
+    const release = holdTitle(RAISE_TITLE);
+    deps.gone();
+    deps.close();
+    deps.later(release, HOLD_MS);
+  };
+}
+
 // Browsers ignore a page raising itself unasked, but allow it from a click on its notification.
 export function offerSwitch(): void {
   if (globalThis.Notification?.permission !== "granted") return;

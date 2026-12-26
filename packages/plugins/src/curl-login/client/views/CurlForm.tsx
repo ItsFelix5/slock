@@ -1,12 +1,14 @@
 import { errorMessage } from "@slock/core";
 import type { ConnectMethodProps } from "@slock/plugins/account/client/api";
 import { connectWith } from "@slock/slack/client";
+import "./CurlForm.css";
 
 export default function CurlForm(props: ConnectMethodProps) {
   return (
     <>
-      <p class="connect-account-divider">
-        or paste a Slack request from devtools (right-click → Copy as cURL)
+      <p class="connect-account-divider curl-divider">
+        paste a Slack request: open Slack in your browser, press F12, pick any “api” request under
+        Network, then right-click → Copy as cURL
       </p>
       <textarea
         autocomplete="off"

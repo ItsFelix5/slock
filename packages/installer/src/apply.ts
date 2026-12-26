@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { cp, mkdir, readdir, rename, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { BINARY, compileServer } from "./binary";
 import { buildBase, type ClientBuild, linkClient } from "./client";
@@ -19,6 +19,22 @@ export const instancePaths = (dir: string) => ({
   previous: join(dir, ".previous"),
   root: dir,
 });
+
+const OLD = ".old-";
+
+// Sets the replaced version aside in one step, so nothing can put it back, then deletes what it
+// can. Windows will not delete a program that is still running, which the next change retries.
+export async function retire(root: string): Promise<void> {
+  const { previous } = instancePaths(root);
+  if (existsSync(previous))
+    await rename(previous, join(await mkdtemp(join(root, OLD)), "previous"));
+  for (const name of await readdir(root)) {
+    if (!name.startsWith(OLD)) continue;
+    await rm(join(root, name), { force: true, recursive: true }).catch((error) =>
+      console.warn(`could not delete ${name} yet: ${error}`),
+    );
+  }
+}
 
 export async function recover(dir: string): Promise<void> {
   const { previous, root } = instancePaths(dir);
@@ -113,5 +129,5 @@ export async function applyPlan(dir: string, plan: Plan, compile = false): Promi
   } finally {
     await rm(next, { force: true, recursive: true });
   }
-  await rm(previous, { force: true, recursive: true });
+  await retire(root);
 }

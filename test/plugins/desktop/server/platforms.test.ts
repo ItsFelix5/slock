@@ -2,8 +2,15 @@ import { expect, test } from "bun:test";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pngToIcns, pngToIco } from "../../../../packages/plugins/src/desktop/server/platform/icon";
-import { raiseApp } from "../../../../packages/plugins/src/desktop/server/platform/macos";
+import {
+  iconPng,
+  pngToIcns,
+  pngToIco,
+} from "../../../../packages/plugins/src/desktop/server/platform/icon";
+import {
+  raiseApp,
+  windowScript,
+} from "../../../../packages/plugins/src/desktop/server/platform/macos";
 import {
   appletScript,
   launchAgent,
@@ -108,4 +115,18 @@ test("asks each running browser for the window, and brings one forward if none a
     "script",
     "-a Chromium",
   ]);
+});
+
+test("closes the app's window and no other", () => {
+  const script = windowScript("Chromium", ["close w"]);
+  expect(script.indexOf("close w")).toBeGreaterThan(
+    script.indexOf("if URL of active tab of w starts with (item 1 of argv) then"),
+  );
+});
+
+test("draws the missed-something icon as a PNG", () => {
+  const png = Buffer.from(iconPng(32, true));
+  expect(png.subarray(1, 4).toString()).toBe("PNG");
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([32, 32]);
+  expect(png.equals(Buffer.from(iconPng(32)))).toBe(false);
 });

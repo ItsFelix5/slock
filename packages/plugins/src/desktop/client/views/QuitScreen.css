@@ -1,0 +1,5 @@
+.desktop-quit {
+  height: 100vh;
+  padding: var(--space-lg);
+  text-align: center;
+}

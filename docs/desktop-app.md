@@ -11,10 +11,13 @@ your browser.
 Needs Bun 1.5 and a Chromium-based browser.
 
 ```sh
-bun plugin install core desktop --compile --dir ~/slock
+bun plugin install core desktop curl-login --compile --dir ~/slock
 ~/slock/slock --install   # app menu entry and slack:// links
 ~/slock/slock --app
 ```
+
+`curl-login` is how you sign in: you paste a request copied from your browser's devtools. The build
+refuses to go without a sign-in plugin. In the Hack Club Slack, add `hackclub-login` for email codes.
 
 On Windows the program is `slock.exe`. `--compile` is optional. Without it, run
 `bun ~/slock/server.js --app`; it uses about 15 MB more memory. Once an instance has a binary,
@@ -30,7 +33,12 @@ later installs and updates rebuild it.
 
 Without one of these flags the plugin does nothing, so it is harmless on a shared server.
 
-"Start at login" and "Stay signed in for notifications" are in Settings, under Notifications.
+To update, `git pull`, run `bun plugin update --dir ~/slock` and start Slock again. The new build
+takes over from the running one, and the open window reloads. See
+[desktop-updates.md](desktop-updates.md) for the plan to automate this.
+
+"Notify me when Slock is closed", in Settings under Notifications, starts Slock at login and keeps
+your sign-in so it can notify you. It is off until you turn it on.
 
 ## Shape
 
@@ -49,7 +57,13 @@ One background process, and one window when you want it.
 | Session kept in | libsecret keyring | Keychain | Credential Manager |
 
 Without a tray (GNOME needs an extension for one) it exits 30 seconds after the last window closes,
-unless started with `--background`.
+unless that setting is on.
+
+Quit in the tray menu closes the window too. Where the system will not allow that, the window says
+that Slock has quit, and comes back to life when you start it again. The next window opens where the
+last one was.
+
+If another program holds the port (5175), a notification says so.
 
 ## One window
 
@@ -104,6 +118,10 @@ This does not include an open window, which is a browser page.
 | A window is open | The page, as in the browser |
 | No window | The server, using the same rules |
 
+The tray icon turns red when something arrived while no window was open (macOS shows a dot beside
+it), and the window title starts with the number of mentions and unread direct messages. If Slack
+stops accepting your sign-in, one notification says so.
+
 The server opens its own Slack gateway only while no window is connected. It never sends `tickle`,
 so it does not make you look active. The page sends the server a copy of your rules whenever they
 change. Anything temporary in it carries its end time, so an old copy cannot silence you for good.
@@ -113,15 +131,15 @@ change. Anything temporary in it carries its end time, so an old copy cannot sil
 - The address is `http://slock.localhost:<port>`, not `localhost`. Cookies ignore ports, so on
   plain `localhost` any other local web server you visit would receive your Slack tokens.
 - It listens on `127.0.0.1` and `::1` only, and refuses other host names and origins.
-- Nothing about your sign-in is stored unless you turn on "Stay signed in for notifications", which
+- Nothing about your sign-in is stored unless you turn on "Notify me when Slock is closed", which
   puts it in the system keyring. Signing out deletes it.
 - The browser, including its extensions, can read the page. Someone who does not trust that should
   use a browser profile without extensions.
 
 ## Limits
 
-- Without "Stay signed in", there are no notifications after a restart until a window has been
-  opened.
+- With "Notify me when Slock is closed" off, there are no notifications after a restart until a
+  window has been opened.
 - Huddle invites do not ring with no window open.
 - Focus schedules do not start by themselves with no window open.
 - Changes to your rules or preferences made on another device reach the server only after a window

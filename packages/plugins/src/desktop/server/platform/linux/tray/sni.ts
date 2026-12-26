@@ -1,6 +1,6 @@
+import { iconArgb } from "../../icon";
 import type { Bus } from "../dbus/bus";
 import type { Interface } from "../dbus/interface";
-import { iconArgb } from "./icon";
 import { menuInterface } from "./menu";
 
 const ITEM_PATH = "/StatusNotifierItem";
@@ -9,7 +9,7 @@ const WATCHER = "org.kde.StatusNotifierWatcher";
 const ICON_SIZE = 48;
 const TITLE = "Slock";
 
-function itemInterface(open: () => void): Interface {
+function itemInterface(open: () => void, unread: () => boolean): Interface {
   const text = (value: string) => ({ get: () => value, sig: "s" });
   const activate = () => {
     open();
@@ -31,7 +31,7 @@ function itemInterface(open: () => void): Interface {
       Category: text("ApplicationStatus"),
       IconName: text(""),
       IconPixmap: {
-        get: () => [[ICON_SIZE, ICON_SIZE, iconArgb(ICON_SIZE)]],
+        get: () => [[ICON_SIZE, ICON_SIZE, iconArgb(ICON_SIZE, unread())]],
         sig: "a(iiay)",
       },
       IconThemePath: text(""),
@@ -52,7 +52,11 @@ function itemInterface(open: () => void): Interface {
 export async function createTray(bus: Bus, actions: { open(): void; quit(): void }) {
   const name = `org.kde.StatusNotifierItem-${process.pid}-1`;
   let shown = false;
-  bus.export(ITEM_PATH, itemInterface(actions.open));
+  let marked = false;
+  bus.export(
+    ITEM_PATH,
+    itemInterface(actions.open, () => marked),
+  );
   bus.export(
     MENU_PATH,
     menuInterface([
@@ -79,5 +83,12 @@ export async function createTray(bus: Bus, actions: { open(): void; quit(): void
   await bus.subscribe("org.freedesktop.DBus", "NameOwnerChanged", follow, WATCHER);
   await register();
 
-  return { shown: () => shown };
+  return {
+    shown: () => shown,
+    unread(on: boolean) {
+      if (on === marked) return;
+      marked = on;
+      bus.emit(ITEM_PATH, "org.kde.StatusNotifierItem", "NewIcon");
+    },
+  };
 }

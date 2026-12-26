@@ -9,16 +9,17 @@ const APPS = ["Google Chrome", "Chromium", "Brave Browser", "Microsoft Edge", "V
 
 const executable = (root: string, name: string) => join(root, `${name}.app/Contents/MacOS/${name}`);
 
-// Brings the window showing the app to the front of its browser, and fails if it has none.
-export const raiseScript = (app: string) => [
+const ORIGIN = "http://slock.localhost:";
+
+// Acts on the window showing the app, and fails if this browser has none.
+export const windowScript = (app: string, action: string[]) => [
   "on run argv",
   // The first time, macOS asks for permission. Do not hang on the answer.
   "with timeout of 10 seconds",
   `tell application "${app}"`,
   "repeat with w in windows",
   "if URL of active tab of w starts with (item 1 of argv) then",
-  "set index of w to 1",
-  "activate",
+  ...action,
   "return",
   "end if",
   "end repeat",
@@ -28,17 +29,25 @@ export const raiseScript = (app: string) => [
   "end run",
 ];
 
+const RAISE = ["set index of w to 1", "activate"];
+const CLOSE = ["close w"];
+
 // Which browser holds the window is not known, so each running one is asked, the chosen one
 // first. Only running ones, because talking to the others would start them.
-export async function raiseApp(run: Run, apps: string[]) {
-  let fallback: string | undefined;
+async function onWindow(run: Run, apps: string[], action: string[]) {
+  const running: string[] = [];
   for (const app of apps) {
     if ((await run(["/usr/bin/pgrep", "-x", app])) !== 0) continue;
-    const script = raiseScript(app).flatMap((line) => ["-e", line]);
-    if ((await run(["/usr/bin/osascript", ...script, "http://slock.localhost:"])) === 0) return;
-    fallback ??= app;
+    const script = windowScript(app, action).flatMap((line) => ["-e", line]);
+    if ((await run(["/usr/bin/osascript", ...script, ORIGIN])) === 0) return;
+    running.push(app);
   }
+  return running[0];
+}
+
+export async function raiseApp(run: Run, apps: string[]) {
   // Without permission to script a browser, bringing it forward is what is left.
+  const fallback = await onWindow(run, apps, RAISE);
   if (fallback) await run(["/usr/bin/open", "-a", fallback]);
 }
 
@@ -78,5 +87,6 @@ export function macPlatform(options: PlatformOptions): Platform {
       await removeBundle(bundle, run);
     },
     raise: () => raiseApp(run, installed()),
+    close: async () => void (await onWindow(run, installed(), CLOSE)),
   };
 }
