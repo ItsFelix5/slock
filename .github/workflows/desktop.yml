@@ -44,13 +44,13 @@ jobs:
           test/plugins/browser-login test/plugins/desktop test/plugins/desktop-window
           test/plugins/message-links
           test/installer/bootstrap.test.ts test/installer/retire.test.ts
-      # The way the docs install it: the script piped to Bun from outside any checkout.
+      # The way the docs install it: the one script, run from outside any checkout.
       - name: Install and update without a checkout
         shell: bash
         run: |
-          script="$PWD/packages/installer/src/bootstrap.ts"
+          cp packages/installer/src/bootstrap.ts "$RUNNER_TEMP"
           cd "$RUNNER_TEMP"
-          SLOCK_REF=${{ github.sha }} bun run - install desktop-app --yes --force --dir "no checkout" < "$script"
+          SLOCK_REF=${{ github.sha }} bun bootstrap.ts install desktop-app --yes --force --dir "no checkout"
           bun "no checkout/plugin.js" update --yes
       - name: Build
         shell: bash

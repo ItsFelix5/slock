@@ -11,15 +11,14 @@ your browser.
 Needs Bun 1.5 and a Chromium-based browser. No git, and no checkout of this repository.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/itsfelix5/slock/HEAD/packages/installer/src/bootstrap.ts |
-  bun run - install desktop-app --compile --dir ~/slock
+curl -fsSLO https://raw.githubusercontent.com/itsfelix5/slock/HEAD/packages/installer/src/bootstrap.ts
+bun bootstrap.ts install desktop-app --compile --dir ~/slock   # shows the plan and asks
 ~/slock/slock --install   # app menu entry, asks about slack:// links
 ~/slock/slock --app
 ```
 
-On Windows, in PowerShell, the first command is
-`irm <the same address> | bun run - install desktop-app --compile --dir $HOME\slock`, and the
-program is `slock.exe`. `--compile` is optional. Without it, run `bun ~/slock/server.js --app`; it
+On Windows, in PowerShell, type `curl.exe` and `--dir $HOME\slock`, and the program is
+`slock.exe`. `bootstrap.ts` can be deleted afterwards: the instance keeps its own copy. `--compile` is optional. Without it, run `bun ~/slock/server.js --app`; it
 uses about 15 MB more memory. Once an instance has a binary, later installs and updates rebuild it.
 
 ## Update and plugins
