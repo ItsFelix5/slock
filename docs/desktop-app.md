@@ -39,13 +39,13 @@ afterwards: the new build takes over from the running one, and the open window r
 ## Signing in
 
 - **Your browser.** "Sign in with your browser" opens Slack's sign-in page. It ends on a `slack://`
-  link that the app trades for a session. If Slock does not own `slack://`, paste that link.
+  link, and you are signed in as soon as it reaches the app. If Slock does not own `slack://`,
+  paste that link.
 - **A copied request** (`curl-login`): you paste a request from your browser's devtools.
 - In the Hack Club Slack, add `hackclub-login` for email codes.
 
 Browser sign-in does what Slack's own desktop app does, which Slack does not document, so it can
-stop working. A sign-in link that arrives unasked waits for you to confirm it, so that a page
-cannot sign you into somebody else's account by opening one.
+stop working.
 
 | Flag | |
 |---|---|

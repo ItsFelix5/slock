@@ -3,38 +3,30 @@ import { createSignIn } from "../../../packages/plugins/src/browser-login/client
 
 const link = "slack://T0000000001/magic-login/abc";
 
-function harness() {
+test("signs in with a link as soon as it arrives, once", async () => {
   const connected: string[] = [];
-  const offered: (string | undefined)[] = [];
+  const busy: boolean[] = [];
   const signIn = createSignIn({
+    busy: (on) => busy.push(on),
     connect: (value) => Promise.resolve(connected.push(value)),
     failed: () => {},
-    offer: (value) => offered.push(value),
   });
-  return { connected, offered, signIn };
-}
-
-test("finishes by itself only a sign-in that was started here, and once", () => {
-  const { connected, offered, signIn } = harness();
-  signIn.arrived(link);
-  expect(connected).toEqual([]);
-  expect(offered).toEqual([link]);
-
-  signIn.expect();
-  signIn.arrived("slack://open");
-  signIn.arrived(link);
+  await signIn("slack://open");
+  await Promise.all([signIn(link), signIn(` ${link} `)]);
   expect(connected).toEqual([link]);
-  signIn.arrived(link);
-  expect(connected).toEqual([link]);
+  expect(busy).toEqual([true, false]);
 });
 
-test("reports why a link did not work", async () => {
+test("reports why a link did not work, and lets it be tried again", async () => {
   const reasons: unknown[] = [];
+  let attempts = 0;
   const signIn = createSignIn({
-    connect: () => Promise.reject(new Error("used already")),
+    busy: () => {},
+    connect: () => (++attempts === 1 ? Promise.reject(new Error("offline")) : Promise.resolve()),
     failed: (reason) => reasons.push(reason),
-    offer: () => {},
   });
-  await signIn.use(link);
-  expect(reasons).toEqual([undefined, new Error("used already")]);
+  await signIn(link);
+  await signIn(link);
+  expect(attempts).toBe(2);
+  expect(reasons).toEqual([undefined, new Error("offline"), undefined]);
 });

@@ -1,29 +1,25 @@
 import { parseMagicLogin } from "../protocol/link";
 
 export function createSignIn(deps: {
+  busy: (on: boolean) => void;
   connect: (link: string) => Promise<unknown>;
+  // Called with undefined to take down the last failure.
   failed: (reason: unknown) => void;
-  offer: (link: string | undefined) => void;
 }) {
-  // Only a sign-in this page started finishes by itself: any web page can open a slack:// link.
-  let expected = false;
+  // A link works once, and can arrive twice: from the system and pasted.
+  let used: string | undefined;
 
-  async function use(link: string) {
-    expected = false;
-    deps.offer(undefined);
+  return async (link: string) => {
+    const next = link.trim();
+    if (next === used || !parseMagicLogin(next)) return;
+    used = next;
     deps.failed(undefined);
-    await deps.connect(link).catch(deps.failed);
-  }
-
-  return {
-    expect() {
-      expected = true;
-    },
-    arrived(link: string) {
-      if (!parseMagicLogin(link)) return;
-      if (expected) void use(link);
-      else deps.offer(link);
-    },
-    use,
+    deps.busy(true);
+    await deps.connect(next).catch((reason) => {
+      // Slack may never have seen it, so the same link can be tried again.
+      used = undefined;
+      deps.failed(reason);
+    });
+    deps.busy(false);
   };
 }

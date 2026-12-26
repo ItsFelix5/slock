@@ -1,6 +1,4 @@
 import { Button } from "@slock/ui";
-import { Show } from "solid-js";
-import { parseMagicLogin } from "../../protocol/link";
 
 // The same page Slack's own desktop app signs in with. It ends on a slack:// link.
 function signInPage() {
@@ -14,40 +12,32 @@ function signInPage() {
 }
 
 export default function BrowserForm(props: {
+  busy: boolean;
   error: string | undefined;
-  offered: string | undefined;
-  onExpect: () => void;
   onLink: (link: string) => void;
 }) {
+  let paste: HTMLInputElement | undefined;
   return (
     <div class="connect-account-fields flex-col">
-      <Show when={props.offered}>
-        {(link) => (
-          <>
-            <p class="text-dim">A sign-in link arrived. Continue only if you just asked for one.</p>
-            <Button onClick={() => props.onLink(link())} variant="primary">
-              Finish signing in
-            </Button>
-          </>
-        )}
-      </Show>
       <Button
+        disabled={props.busy}
         onClick={() => {
-          props.onExpect();
+          // Ready for Ctrl+V on coming back, for when the link does not arrive by itself.
+          paste?.focus();
           window.open(signInPage(), "_blank", "noopener");
         }}
         variant="primary"
       >
-        Sign in with your browser
+        {props.busy ? "Signing in…" : "Sign in with your browser"}
       </Button>
       <input
         autocomplete="off"
         class="connect-account-input field-surface"
-        onInput={(event) => {
-          const link = event.currentTarget.value;
-          if (parseMagicLogin(link)) props.onLink(link);
-        }}
+        onInput={(event) => props.onLink(event.currentTarget.value)}
         placeholder="Nothing happens? Paste the slack:// link here"
+        ref={(element) => {
+          paste = element;
+        }}
         spellcheck={false}
       />
       <p class="connect-account-error">{props.error}</p>

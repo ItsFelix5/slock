@@ -56,7 +56,7 @@ test(
     const before = Bun.env.SLOCK_REF;
     Bun.env.SLOCK_REF = "next";
     await run("update");
-    if (before === undefined) delete Bun.env.SLOCK_REF;
+    if (before === undefined) Reflect.deleteProperty(Bun.env, "SLOCK_REF");
     else Bun.env.SLOCK_REF = before;
     expect(await Bun.file(join(instance, "slock.json")).json()).toMatchObject({ ref: "next" });
   },
